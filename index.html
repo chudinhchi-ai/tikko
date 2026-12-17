@@ -439,38 +439,45 @@ async function shareText(t) {
 }
 // ---- Run & gun level "Orchard Dash" (world x in pixels, ground at GY) ----
 const RUN = {
-  len: 6400, gate: 6250,
+  len: 9600, gate: 9450, zone: 6400, zoneName: 'OLD MILL FARM',
   // ground strips; the gaps between them are pits (a fall costs 1 HP, then you pop back up)
-  ground: [[0, 1500], [1680, 2600], [2800, 3250], [3420, 3900], [4100, 4600], [4780, 5200], [5380, 6400]],
+  ground: [[0, 1500], [1680, 2600], [2800, 3250], [3420, 3900], [4100, 4600], [4780, 5200], [5380, 6600], [6780, 7300], [7480, 8000], [8200, 8700], [8880, 9600]],
   plats: [[600,470,180],[900,400,160],[1560,480,120],[2100,430,200],[2450,330,150],[3200,450,180],[3500,360,160],
-          [3800,270,120],[4400,460,200],[4700,380,160],[5050,300,140],[5600,450,200]],
+          [3800,270,120],[4400,460,200],[4700,380,160],[5050,300,140],[5600,450,200],
+          [6620,470,140],[7000,400,160],[7330,300,140],[7700,450,180],[8050,360,140],[8400,460,180],[8740,470,120],[9050,400,160]],
   coins: [[980,330],[2525,260],[3860,200],[4000,520],[5120,230]],
-  nuts: [900,1300,2000,2350,3000,3600,4450,4850,5500,5800],
-  bees: [1700,2700,3600,4300,5300,6000],
-  sprouts: [2250,3550,4950,5950],
-  thorns: [1150,2480,2980,5650],          // bramble bushes: jump over them
-  logs: [3800,6150],                      // logs that roll toward you once they come on screen
-  hogs: [1950,4350,5850],                 // hedgehogs: curl up, then roll at you
-  crows: [2750,4900],                     // crows drop seeds from above
-  puffs: [[4250,430],[1610,380]]
+  nuts: [900,1300,2000,2350,3000,3600,4450,4850,5500,5800,7000,7600,8350,9150],
+  bees: [1700,2700,3600,4300,5300,6000,7100,7900,8800],
+  sprouts: [2250,3550,4950,5950,7850,9300],
+  thorns: [1150,2480,2980,5650,7100,8400],  // bramble bushes: jump over them
+  logs: [3800,6150,7250,9000],              // logs that roll toward you once they come on screen
+  hogs: [1950,4350,5850,7650,9050],         // hedgehogs: curl up, then roll at you
+  crows: [2750,4900,7200,8600],             // crows drop seeds from above
+  puffs: [[4250,430],[1610,380],[7500,400],[8900,360]],
+  // scenery behind the path (no effect on play)
+  props: [['tree',300],['crate',820],['tree',1250],['fence',1900],['tree',2300],['cart',3000],['tree',3600],['crate',4300],['tree',4900],
+          ['fence',5500],['tree',6000],['arch',6420],['hay',6900],['barn',7600],['hay',8050],['tower',8450],['mill',9150],['hay',9350]]
 };
 // ---- Run & gun level 2 "Cornfield Chase" (night, across the river) ----
 const RUN2 = {
-  len: 7200, gate: 7050, night: true,
-  ground: [[0, 1300], [1500, 2300], [2550, 3300], [3550, 4300], [4550, 4950], [5300, 5500], [5750, 6500], [6700, 7200]],
+  len: 10400, gate: 10250, night: true, zone: 7200, zoneName: 'LANTERN HOLLOW',
+  ground: [[0, 1300], [1500, 2300], [2550, 3300], [3550, 4300], [4550, 4950], [5300, 5500], [5750, 6500], [6700, 7500], [7700, 8300], [8500, 9000], [9250, 9700], [9900, 10400]],
   plats: [[700,460,160],[1000,380,140],[1350,470,120],[1800,440,180],[2150,330,140],[2380,450,120],[2800,440,160],[3100,310,140],
           [3400,460,110],[3800,430,180],[4100,340,140],[4400,450,110],[4980,470,150],[5200,330,150],[5580,460,120],[6000,440,180],
-          [6300,320,140],[6560,460,100]],
+          [6300,320,140],[6560,460,100],
+          [7520,460,130],[7900,380,150],[8150,300,130],[8320,460,140],[8700,430,170],[9020,470,190],[9400,330,140],[9720,460,140],[10000,400,160]],
   coins: [[1060,310],[2210,260],[3160,240],[5260,260],[6360,250]],
-  nuts: [900,1700,2000,2700,3000,3900,4200,4700,5400,6100,6400],
+  nuts: [900,1700,2000,2700,3000,3900,4200,4700,5400,6100,6400,7900,8800,9500,10100],
   bees: [],
-  moths: [1600,2600,3500,4600,5400,6200,6800],
-  sprouts: [2050,3150,4000,5440,6950],
-  thorns: [1150,2950,4660,6250],
-  logs: [3250,6450],
-  hogs: [2120,3700,5900],
-  crows: [1900,4500,6650],
-  puffs: [[1400,370],[2430,360],[4430,350],[6600,360],[5130,380]]
+  moths: [1600,2600,3500,4600,5400,6200,6800,7600,8400,9300,10000],
+  sprouts: [2050,3150,4000,5440,6950,8100,9450],
+  thorns: [1150,2950,4660,6250,7950,8750],
+  logs: [3250,6450,8900,10300],
+  hogs: [2120,3700,5900,9550,10150],
+  crows: [1900,4500,6650,7800,9100,9900],
+  puffs: [[1400,370],[2430,360],[4430,350],[6600,360],[5130,380],[8400,370],[9800,360]],
+  props: [['scare',400],['lamp',900],['cart',1700],['lamp',2200],['scare',2900],['well',3700],['lamp',4200],['scare',4800],['cart',5900],['lamp',6300],
+          ['arch',7220],['lamp',7800],['house',8100],['lamp',8650],['scare',9000],['house',9450],['lamp',9800],['lamp',10100]]
 };
 const RUNS = { run: RUN, run2: RUN2 };
 const FALL = new Set(['acorn', 'needle', 'flour']);
@@ -2821,7 +2828,13 @@ class Game {
       X.fillStyle = 'rgba(25,22,80,0.4)'; X.fillRect(0, 0, W, H); X.fillStyle = '#fff6d8';
       for (let i = 0; i < 26; i++) { const x = ((i * 211 - cx * 0.05) % W + W) % W, y = 20 + (i * 97) % 260; if ((i + Math.floor(t * 2)) % 7) { circ(x, y, i % 3 ? 1.6 : 2.6); X.fill(); } }
     }
+    const zk = this.R.zone ? clamp((cx + W / 2 - this.R.zone) / 900, 0, 1) : 0;     // the new area: sunset by day, mist by night
+    if (zk > 0) {
+      if (night) { const gr = X.createLinearGradient(0, GY - 260, 0, GY); gr.addColorStop(0, 'rgba(150,170,255,0)'); gr.addColorStop(1, 'rgba(150,170,255,' + 0.28 * zk + ')'); X.fillStyle = gr; X.fillRect(0, GY - 260, W, 260); }
+      else { X.fillStyle = 'rgba(255,130,50,' + 0.2 * zk + ')'; X.fillRect(0, 0, W, H); }
+    }
     X.save(); X.translate(-cx, 0);
+    this.drawProps(t, cx);
     X.fillStyle = '#24121e'; X.fillRect(cx, GY + 26, W, H - GY);                 // dark pits
     for (const g of this.R.ground) {
       if (g[1] < cx - 20 || g[0] > cx + W + 20) continue;
@@ -2856,6 +2869,73 @@ class Game {
     for (const e of r.ents) if (e.on && (e.act || e.x < cx + W + 80)) this.drawEnt(e, t);
     this.drawActors(t);
     X.restore();
+  }
+  drawProps(t, cx) {     // scenery behind the path, a bit dimmed so it never looks like a foe
+    const night = this.R.night;
+    for (const [k, x] of this.R.props || []) {
+      if (x < cx - 360 || x > cx + W + 360) continue;
+      X.save(); X.translate(x, GY + 4); X.globalAlpha = 0.9;
+      if (k === 'tree') {
+        rr(-12, -150, 24, 150, 6); fs('#6b4630', 4);
+        for (const [ox, oy, r] of [[-46, -160, 52], [40, -170, 56], [0, -215, 62]]) { blob(ox, oy, r, r * 0.85, 0.06, x + ox, 12); fs('#4f6b34', 4); }
+        for (let i = 0; i < 7; i++) { circ(-60 + ((i * 37) % 120), -230 + ((i * 53) % 110), 7); fs('#d8443a', 3); }
+      } else if (k === 'crate' || k === 'cart') {
+        if (k === 'cart') { for (const wx of [-50, 50]) { circ(wx, -22, 22); fs('#7a4a30', 4); circ(wx, -22, 6); fs(C.ink, 0); } rr(-80, -80, 160, 50, 6); fs('#a0694e', 4); }
+        else { rr(-70, -60, 70, 60, 4); fs('#b07a4c', 4); rr(4, -60, 70, 60, 4); fs('#b07a4c', 4); rr(-34, -116, 70, 56, 4); fs('#c28a58', 4); }
+        const top = k === 'cart' ? -84 : -120;
+        for (let i = 0; i < 6; i++) { circ(-50 + i * 20, top - (i % 2) * 8, 11); fs(night ? '#e8742a' : '#d8443a', 3); }
+      } else if (k === 'fence') {
+        X.fillStyle = '#8a5a44'; for (let i = 0; i < 6; i++) { rr(-150 + i * 60, -80, 14, 80, 3); fs('#8a5a44', 3); }
+        rr(-160, -66, 330, 12, 4); fs('#a0694e', 3); rr(-160, -36, 330, 12, 4); fs('#a0694e', 3);
+      } else if (k === 'hay') {
+        blob(0, -48, 74, 50, 0.08, x, 12); fs('#e3b04a', 4);
+        X.strokeStyle = 'rgba(28,16,24,0.35)'; X.lineWidth = 2.5; for (let i = -2; i <= 2; i++) { X.beginPath(); X.moveTo(i * 22, -90); X.lineTo(i * 26, -6); X.stroke(); }
+      } else if (k === 'barn') {
+        rr(-150, -190, 300, 190, 4); fs('#b03a30', 5);
+        X.beginPath(); X.moveTo(-170, -186); X.lineTo(-90, -270); X.lineTo(90, -270); X.lineTo(170, -186); X.closePath(); fs('#5a2f55', 5);
+        rr(-50, -120, 100, 120, 4); fs('#7a2420', 4); X.beginPath(); X.moveTo(-50, -120); X.lineTo(50, 0); X.moveTo(50, -120); X.lineTo(-50, 0); X.lineWidth = 6; X.strokeStyle = '#f3e9d2'; X.stroke();
+        rr(-26, -230, 52, 36, 4); fs('#f7d37a', 4);
+      } else if (k === 'tower') {
+        for (const s of [-1, 1]) { X.beginPath(); X.moveTo(s * 50, 0); X.lineTo(s * 30, -200); X.lineWidth = 10; X.strokeStyle = '#6b4630'; X.stroke(); }
+        X.beginPath(); X.moveTo(-45, -40); X.lineTo(40, -120); X.moveTo(45, -40); X.lineTo(-40, -120); X.lineWidth = 5; X.stroke();
+        rr(-70, -300, 140, 110, 10); fs('#a0694e', 5); X.beginPath(); X.moveTo(-80, -296); X.lineTo(0, -350); X.lineTo(80, -296); X.closePath(); fs('#5a2f55', 5);
+        txt('MILL FARM', 0, -244, 20, C.cream, 'center', 4);
+      } else if (k === 'mill') {
+        rr(-40, -230, 80, 230, 6); fs('#d8c8a8', 5); X.beginPath(); X.moveTo(-50, -226); X.lineTo(0, -290); X.lineTo(50, -226); X.closePath(); fs('#5a2f55', 5);
+        X.save(); X.translate(0, -240); X.rotate(t * 0.8);
+        for (let i = 0; i < 4; i++) { X.rotate(Math.PI / 2); rr(-12, -150, 24, 140, 4); fs('#f3e9d2', 4); }
+        X.restore(); circ(0, -240, 12); fs(C.ink, 0);
+      } else if (k === 'lamp') {
+        rr(-6, -190, 12, 190, 3); fs('#3a2a30', 3); rr(-20, -222, 40, 40, 8); fs('#2a1c26', 4);
+        const gl = 0.75 + Math.sin(t * 3 + x) * 0.15; circ(0, -202, 54); X.fillStyle = 'rgba(255,200,90,' + 0.22 * gl + ')'; X.fill();
+        circ(0, -202, 13); X.fillStyle = 'rgba(255,214,120,' + gl + ')'; X.fill();
+      } else if (k === 'scare') {
+        rr(-6, -200, 12, 200, 3); fs('#6b4630', 3); rr(-70, -160, 140, 12, 4); fs('#6b4630', 3);
+        X.beginPath(); X.moveTo(-60, -168); X.lineTo(60, -168); X.lineTo(40, -90); X.lineTo(-40, -90); X.closePath(); fs('#4a5a8a', 4);
+        circ(0, -192, 26); fs('#e3c07a', 4); X.beginPath(); X.moveTo(-40, -208); X.lineTo(40, -208); X.lineTo(14, -250); X.lineTo(-14, -250); X.closePath(); fs('#3a2a30', 4);
+        X.fillStyle = C.ink; circ(-9, -194, 4); X.fill(); circ(9, -194, 4); X.fill();
+      } else if (k === 'well') {
+        rr(-60, -70, 120, 70, 8); fs('#8a8a96', 5); for (const s of [-1, 1]) { rr(s * 50 - 6, -160, 12, 92, 3); fs('#6b4630', 3); }
+        X.beginPath(); X.moveTo(-74, -150); X.lineTo(0, -196); X.lineTo(74, -150); X.closePath(); fs('#5a2f55', 4);
+      } else if (k === 'house') {
+        rr(-140, -170, 280, 170, 6); fs('#5e4a5a', 5);
+        X.beginPath(); X.moveTo(-160, -166); X.lineTo(0, -270); X.lineTo(160, -166); X.closePath(); fs('#2f2238', 5);
+        for (const wx of [-90, 50]) { rr(wx, -130, 44, 44, 4); X.fillStyle = 'rgba(255,210,110,' + (0.8 + Math.sin(t * 2 + wx) * 0.15) + ')'; X.fill(); X.lineWidth = 4; X.strokeStyle = C.ink; X.stroke(); }
+        rr(-24, -90, 48, 90, 6); fs('#3a2a30', 4);
+      } else if (k === 'arch') {        // the sign at the start of the new area
+        for (const sx of [-110, 110]) { rr(sx - 10, -250, 20, 250, 5); fs('#7a4a30', 4); }
+        rr(-150, -290, 300, 64, 12); fs(night ? '#3a2a50' : C.gold, 5);
+        txt(this.R.zoneName || '', 0, -257, 30, night ? '#ffd679' : C.ink, 'center', night ? 4 : 0);
+      }
+      X.restore();
+    }
+    if (night && this.R.zone && cx + W > this.R.zone) {        // fireflies in Lantern Hollow
+      for (let i = 0; i < 18; i++) {
+        const fx = this.R.zone + ((i * 613) % (this.R.len - this.R.zone)), fy = GY - 80 - ((i * 131) % 260) + Math.sin(t * 1.7 + i) * 20;
+        if (fx < cx - 20 || fx > cx + W + 20) continue;
+        const a = 0.5 + 0.5 * Math.sin(t * 4 + i * 2); circ(fx + Math.sin(t + i) * 26, fy, 4); X.fillStyle = 'rgba(255,240,140,' + a + ')'; X.fill();
+      }
+    }
   }
   drawEnt(e, t) {
     const fl = e.flash > 0, col = c => fl ? '#fff3df' : c;
