@@ -53,8 +53,11 @@ const FONT = '"Lilita One","Arial Black",Impact,sans-serif';
 // ---- Difficulty: tweak boss HP, attack speed (spd), warning length (tel) here ----
 const DIFF = {
   easy:   { hp: 450, spd: 0.82, tel: 1.3, idle: 1.3, flies: 5, slams: 1 },
-  normal: { hp: 600, spd: 1.00, tel: 1.0, idle: 1.0, flies: 6, slams: 2 }
+  normal: { hp: 600, spd: 1.00, tel: 1.0, idle: 1.0, flies: 6, slams: 2 },
+  hard:   { hp: 720, spd: 1.22, tel: 0.85, idle: 0.75, flies: 8, slams: 3, extra: 1, hard: true }   // faster, more shots, new boss moves
 };
+const MODES = ['easy', 'normal', 'hard'], MODE_NAME = { easy:'Easy', normal:'Normal', hard:'Hard' };
+const nextMode = m => MODES[(MODES.indexOf(m) + 1) % MODES.length];
 // ---- Touch button size multipliers ----
 const CTRL_SIZE = { small: 0.85, medium: 1, large: 1.2 };
 // ---- Weapons: rate = seconds between shots. Damage is set in Game.fireWeapon ----
@@ -483,8 +486,8 @@ const RUNS = { run: RUN, run2: RUN2 };
 const FALL = new Set(['acorn', 'needle', 'flour']);
 // boss wind-ups: shown with a big "!" and, for attacks along one lane, a red band (low = jump, high = stay low)
 const WARN = {
-  1: { puff:() => ({}), slamUp:() => ({ lane:'low' }) },
-  2: { caw:() => ({}), windup:() => ({}), hatUp:B => ({ lane:B.hatLow ? 'low' : 'high' }) },
+  1: { puff:() => ({}), slamUp:() => ({ lane:'low' }), stormUp:() => ({}) },
+  2: { caw:() => ({}), windup:() => ({}), hatUp:B => ({ lane:B.hatLow ? 'low' : 'high' }), flockUp:() => ({ lane:'high' }) },
   3: { spinUp:() => ({}), doorOpen:() => ({ lane:'low' }), galeUp:() => ({ wind:true }), bladeUp:B => ({ lane:B.bladeLow ? 'low' : 'high' }) }
 };   // things that drop from the sky with a shadow warning
 // ---- World map "Hollowmere Farm\": nodes, walkable roads, places to visit ----
@@ -1098,15 +1101,23 @@ class Boss {
     p.vx = (clamp(tx, 40, 820) - sx) / T; p.vy = (GY - 12 - sy - 0.5 * gr * T * T) / T;
     p.golden = (++this.seeds % 4 === 0);
   }
+  seedShot(g, a, spd) {         // a seed flying in a straight line (Seed Storm)
+    const p = g.eb.get(); if (!p) return;
+    p.kind = 'pseed'; p.x = this.cx - 80; p.y = this.cy + 20; p.vx = Math.cos(a) * spd; p.vy = Math.sin(a) * spd; p.r = 13; p.t = 0; p.tel = 0; p.ang = a;
+    p.golden = (++this.seeds % 6 === 0);
+  }
   acorn(g, x) {
     const p = g.eb.get(); if (!p) return;
     p.kind = 'acorn'; p.x = clamp(x, 50, 810); p.y = -40; p.vy = 0; p.vx = 0; p.r = 16; p.t = 0; p.ang = rand(0, 6);
     p.tel = p.tel0 = 0.75 * g.d.tel; p.golden = (++this.acornN % 5 === 0);
   }
   next(g) {     // choose the next attack pattern for the current phase
-    const d = g.d, P = g.target();
+    const d = g.d, P = g.target(), ex = d.extra || 0;
+    if (d.hard && this.phase >= 2 && (this.hardN = (this.hardN || 0) + 1) % 3 === 0) {   // Hard: Seed Storm
+      this.st = 'stormUp'; this.t = 0.85 * d.tel; this.shots = 3; return;
+    }
     if (this.phase === 1) {
-      this.fan = this.cycle % 3 === 2; this.shots = 3; this.st = 'puff'; this.t = 0.7 * d.tel;
+      this.fan = this.cycle % 3 === 2; this.shots = 3 + ex; this.st = 'puff'; this.t = 0.7 * d.tel;
     } else if (this.phase === 2) {
       const c = this.cycle % 4;
       if (c === 0) {
@@ -1116,7 +1127,7 @@ class Boss {
         const o = rand(-60, 60); for (let i = 0; i < 3; i++) g.addVine(130 + i * 300 + o, i * 0.25);
         this.st = 'wait'; this.t = 0.85 * d.tel + 1.9;
       } else {
-        this.st = 'acorns'; this.shots = this.shots0 = c === 1 ? 5 : 4; this.vineAfter = c === 3; this.t = 0;
+        this.st = 'acorns'; this.shots = this.shots0 = (c === 1 ? 5 : 4) + ex * 2; this.vineAfter = c === 3; this.t = 0;
       }
     } else {
       if (this.cycle % 2 === 0) { g.swarm(d.flies); this.st = 'flyWait'; this.t = 1.0; }
@@ -1127,7 +1138,7 @@ class Boss {
     const P = g.target(), d = g.d;
     this.t -= dt; this.flash -= dt; this.flashCd -= dt; this.rumble -= dt;
     this.sq += (1 - this.sq) * Math.min(1, dt * 7);
-    this.cheek = this.st === 'puff' ? Math.min(1, this.cheek + dt * 3) : Math.max(0, this.cheek - dt * 4);
+    this.cheek = this.st === 'puff' || this.st === 'stormUp' ? Math.min(1, this.cheek + dt * 3) : Math.max(0, this.cheek - dt * 4);
     this.cy = GY - 128 + this.sink; this.orbX = this.cx; this.orbY = this.cy - 50;
     this.eyeX += (clamp((P.x - this.cx) / 40, -9, 9) - this.eyeX) * Math.min(1, dt * 6);
     this.eyeY += (clamp((P.y - 90 - this.cy) / 30, -7, 9) - this.eyeY) * Math.min(1, dt * 6);
@@ -1140,6 +1151,15 @@ class Boss {
         break;
       case 'idle': if (this.t <= 0) this.next(g); break;
       case 'puff': if (this.t <= 0) { this.st = 'spit'; this.t = 0; } break;
+      case 'stormUp': if (this.t <= 0) { this.st = 'storm'; this.t = 0; } break;
+      case 'storm':                                   // fans of seeds straight from the mouth: find the gap
+        if (this.t <= 0) {
+          const n = 7, off = this.shots % 2 ? 0.5 : 0;
+          for (let i = 0; i < n; i++) { const a = Math.PI - 0.62 + (i + off) * (0.95 / (n - 1)); this.seedShot(g, a, 400 * d.spd); }
+          g.sfx.play('spit'); g.shake = Math.max(g.shake, 4); this.shots--; this.t = 0.7 / d.spd;
+          if (this.shots <= 0) { this.st = 'idle'; this.t = 1.2 * d.idle; }
+        }
+        break;
       case 'spit':
         if (this.t <= 0) {
           if (this.fan) {
@@ -1355,15 +1375,19 @@ class Boss3 extends Boss {
     p.kind = 'blade'; p.x = this.cx - 90; p.y = y; p.rad = p.x; p.spd = 2.4 / g.d.spd; p.r = 30; p.t = 0; p.tel = 0; p.ang = 0; p.golden = false;
   }
   next(g) {
-    const d = g.d;
+    const d = g.d, ex = d.extra || 0;
+    this.galeFlour = false;
+    if (d.hard && this.phase >= 2 && (this.hardN = (this.hardN || 0) + 1) % 3 === 0) {   // Hard: Flour Gale (wind + flour sacks from the sky)
+      this.st = 'galeUp'; this.t = 0.85 * d.tel; this.galeFlour = true; return;
+    }
     if (this.phase === 1) {
-      if (this.cycle % 2 === 0) { this.st = 'spinUp'; this.t = 0.7 * d.tel; this.shots = 3; }
-      else { this.st = 'sacks'; this.shots = 3; this.t = 0.3; }
+      if (this.cycle % 2 === 0) { this.st = 'spinUp'; this.t = 0.7 * d.tel; this.shots = 3 + ex; }
+      else { this.st = 'sacks'; this.shots = 3 + ex; this.t = 0.3; }
     } else if (this.phase === 2) {
       const c = this.cycle % 3;
       if (c === 0) { this.st = 'doorOpen'; this.t = 0.65 * d.tel; this.shots = d.slams; }
-      else if (c === 1) { this.st = 'flour'; this.shots = this.shots0 = 6; this.t = 0.2; }
-      else { this.st = 'spinUp'; this.t = 0.6 * d.tel; this.shots = 3; }
+      else if (c === 1) { this.st = 'flour'; this.shots = this.shots0 = 6 + ex * 3; this.t = 0.2; }
+      else { this.st = 'spinUp'; this.t = 0.6 * d.tel; this.shots = 3 + ex; }
     } else {
       const c = this.cycle % 3;
       if (c === 0) { this.st = 'galeUp'; this.t = 0.7 * d.tel; }
@@ -1392,7 +1416,7 @@ class Boss3 extends Boss {
       case 'kernels':
         if (this.t <= 0) {
           const hx = this.cx - 20, hy = GY - 372 + this.sink, a = Math.atan2(P.y - 35 - hy, P.x - hx);
-          for (const o of [-0.17, 0, 0.17]) this.kernel(g, hx, hy, a + o, 520 * d.spd);
+          for (const o of d.hard ? [-0.3, -0.15, 0, 0.15, 0.3] : [-0.17, 0, 0.17]) this.kernel(g, hx, hy, a + o, 520 * d.spd);
           g.sfx.play('spit'); this.shots--; this.t = 0.6 / d.spd;
           if (this.shots <= 0) { this.st = 'idle'; this.t = 1.2 * d.idle; this.cycle++; }
         }
@@ -1417,7 +1441,7 @@ class Boss3 extends Boss {
         }
         break;
       case 'galeUp':
-        if (this.t <= 0) { this.st = 'gale'; this.t = 3.2; this.shots = 0.5; this.windF = 165 * d.spd; g.sfx.play('dash'); }
+        if (this.t <= 0) { this.st = 'gale'; this.t = 3.2; this.shots = 0.5; this.flourT = 0.4; this.windF = 165 * d.spd; g.sfx.play('dash'); }
         break;
       case 'gale':                                   // wind pushes Tikko back while kernels fly low / high
         this.shots -= dt;
@@ -1427,7 +1451,8 @@ class Boss3 extends Boss {
           if (Math.random() < 0.6) this.lowNext = !this.lowNext;
           this.shots = 0.75 / d.spd;
         }
-        if (this.t <= 0) { this.st = 'idle'; this.t = 1.2 * d.idle; this.cycle++; }
+        if (this.galeFlour && (this.flourT -= dt) <= 0) { const P = g.target(); this.flour(g, Math.random() < 0.5 ? P.x : rand(60, 800)); this.flourT = 0.55 / d.spd; }
+        if (this.t <= 0) { this.st = 'idle'; this.t = 1.2 * d.idle; if (!this.galeFlour) this.cycle++; this.galeFlour = false; }
         break;
       case 'bladeUp':
         if (this.t <= 0) { this.blade(g, this.bladeLow ? GY - 40 : GY - 130); this.bladeOff = true; this.st = 'bladeWait'; g.sfx.play('dash'); }
@@ -1541,13 +1566,16 @@ class Boss2 extends Boss {
     return dx * dx + dy * dy < 1 && y < GY + 4;
   }
   next(g) {
-    const d = g.d;
+    const d = g.d, ex = d.extra || 0;
+    if (d.hard && this.phase >= 2 && (this.hardN = (this.hardN || 0) + 1) % 3 === 0) {   // Hard: Crow Flock
+      this.st = 'flockUp'; this.t = 0.85 * d.tel; this.shots = 5; return;
+    }
     if (this.phase === 1) {
-      if (this.cycle % 3 === 2) { this.st = 'swoop'; this.shots = 4; this.t = 0.3; }
-      else { this.st = 'caw'; this.t = 0.65 * d.tel; this.shots = this.cycle % 3 === 0 ? 3 : 4; }
+      if (this.cycle % 3 === 2) { this.st = 'swoop'; this.shots = 4 + ex; this.t = 0.3; }
+      else { this.st = 'caw'; this.t = 0.65 * d.tel; this.shots = (this.cycle % 3 === 0 ? 3 : 4) + ex; }
     } else if (this.phase === 2) {
       if (this.cycle % 2 === 0) { this.st = 'windup'; this.t = 0.7 * d.tel; this.shots = d.slams; }
-      else { this.st = 'needles'; this.shots = this.shots0 = 6; this.t = 0.2; }
+      else { this.st = 'needles'; this.shots = this.shots0 = 6 + ex * 3; this.t = 0.2; }
     } else {
       const c = this.cycle % 3;
       if (c === 1) { g.swarm(d.flies); this.st = 'flyWait'; this.t = 1.0; }
@@ -1557,7 +1585,7 @@ class Boss2 extends Boss {
   update(dt, g) {
     const P = g.target(), d = g.d;
     this.t -= dt; this.flash -= dt; this.flashCd -= dt; this.rumble -= dt;
-    const lift = (this.st === 'caw' || this.st === 'windup' || this.st === 'hatUp') ? 1 : 0;
+    const lift = (this.st === 'caw' || this.st === 'windup' || this.st === 'hatUp' || this.st === 'flockUp') ? 1 : 0;
     this.arm += (lift - this.arm) * Math.min(1, dt * 8);
     this.cy = GY - 230 + this.sink; this.orbX = this.cx; this.orbY = GY - 350 + this.sink;
     this.eyeX += (clamp((P.x - this.cx) / 50, -6, 6) - this.eyeX) * Math.min(1, dt * 6);
@@ -1571,6 +1599,15 @@ class Boss2 extends Boss {
         break;
       case 'idle': if (this.t <= 0) this.next(g); break;
       case 'caw': if (this.t <= 0) { this.st = 'crows'; this.t = 0; g.sfx.play('caw'); } break;
+      case 'flockUp': if (this.t <= 0) { this.st = 'flock'; this.t = 0; g.sfx.play('caw'); } break;
+      case 'flock':                                   // a wall of crows up high (stay low), then one skimming the ground (jump)
+        if (this.t <= 0) {
+          if (this.shots % 2) for (const y of [GY - 140, GY - 210, GY - 280]) g.crow(y);
+          else g.crow(GY - 30);
+          this.shots--; this.t = 0.55 / d.spd;
+          if (this.shots <= 0) { this.st = 'idle'; this.t = 1.3 * d.idle; }
+        }
+        break;
       case 'crows':
         if (this.t <= 0) {
           g.crow(this.lowNext ? GY - 30 : GY - 135);
@@ -2029,6 +2066,7 @@ class Game {
     this.state = 'title'; this.t = 0; this.shake = 0; this.hitStop = 0; this.boilT = 0; this.ui = [];
     this.toastMsg = ''; this.toastT = 0; this.readyT = 0; this.fightTime = 0; this.endT = 0; this.prev = 'fight';
     this.touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+    if (!DIFF[this.settings.diff]) this.settings.diff = 'normal';
     this.d = DIFF[this.settings.diff]; this.diffName = this.settings.diff;
     this.player.reset(); this.p2.reset(); this.p3.reset(); this.showBoss();
     const play0 = this.sfx.play.bind(this.sfx);                      // the host also tells the guest which sounds to play
@@ -2140,7 +2178,7 @@ class Game {
       Q.spec = I.spec || 'blast';
     }
     if (this.duo) { P.x = 260; this.p2.x = 160; this.p3.x = 360; }
-    this.boss.reset(this.d); this.boss.st = this.mode === 'boss' ? 'rise' : 'hidden';
+    this.boss.reset(this.d); this.boss.hardN = 0; this.boss.galeFlour = false; this.boss.st = this.mode === 'boss' ? 'rise' : 'hidden';
     const n = this.duo ? this.plist.length : 1;
     if (n > 1 && this.mode === 'boss') {       // more heroes, a tougher boss
       const B = this.boss, k = BOSS_HP_MULT[Math.min(n, 3)]; B.max = B.hp = Math.round(B.max * k);
@@ -2180,8 +2218,8 @@ class Game {
     const P = this.player, tm = this.fightTime, run = this.mode === 'run';
     if (this.duo) for (const q of this.plist) if (q !== P) { P.hits += q.hits; P.bounces += q.bounces; P.specials += q.specials; q.hits = q.bounces = q.specials = 0; }
     const got = run ? this.run.got.filter(Boolean).length : 0;
-    let s = run ? 100 - P.hits * 14 - Math.max(0, tm - 110) / 2 + got * 2 - (this.diffName === 'easy' ? 12 : 0)
-                : 100 - P.hits * 14 - Math.max(0, tm - 80) / 2 + Math.min(3, P.bounces) * 4 - (this.diffName === 'easy' ? 12 : 0);
+    let s = run ? 100 - P.hits * 14 - Math.max(0, tm - 110) / 2 + got * 2 - (this.diffName === 'easy' ? 12 : 0) + (this.diffName === 'hard' ? 8 : 0)
+                : 100 - P.hits * 14 - Math.max(0, tm - 80) / 2 + Math.min(3, P.bounces) * 4 - (this.diffName === 'easy' ? 12 : 0) + (this.diffName === 'hard' ? 8 : 0);
     const G = [[96, 'A+'], [88, 'A'], [80, 'A-'], [72, 'B+'], [64, 'B'], [56, 'B-'], [48, 'C+'], [-999, 'C']];
     this.grade = G.find(g => s >= g[0])[1]; this.score = s;
     // rewards: new run coins, or 3 coins the first time a boss is beaten
@@ -2615,7 +2653,7 @@ class Game {
           p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.ang += dt * (p.kind === 'sack' ? 4 : 8);
           if (p.y > GY - 6) { p.on = false; puff(p.x, GY, p.kind === 'sack' ? 9 : 5, p.golden ? C.gold : p.kind === 'sack' ? '#f7f2e6' : C.seed, 160, p.kind === 'sack' ? 9 : 5, 600); }
           break;
-        case 'kern':
+        case 'kern': case 'pseed':
           p.x += p.vx * dt; p.y += p.vy * dt; p.ang += dt * 10;
           if (p.x < -40 || p.x > W + 40 || p.y < -60 || p.y > GY) p.on = false;
           break;
@@ -2761,7 +2799,7 @@ class Game {
       X.lineWidth = 4; X.strokeStyle = '#fff1dc'; X.stroke();
     }
     X.scale(big, big);
-    if (p.kind === 'seed') {
+    if (p.kind === 'seed' || p.kind === 'pseed') {
       X.rotate(p.ang); X.beginPath(); X.moveTo(-p.r, 0); X.quadraticCurveTo(0, -p.r * 0.95, p.r, 0); X.quadraticCurveTo(0, p.r * 0.95, -p.r, 0);
       fs(p.golden ? C.gold : C.seed, 3.5); X.beginPath(); X.moveTo(-5, 0); X.lineTo(5, 0); X.lineWidth = 2; X.stroke();
     } else if (p.kind === 'acorn') {
@@ -3768,7 +3806,7 @@ class Game {
     const fsOn = document.fullscreenElement || document.webkitFullscreenElement;
     const S = this.settings, SV = this.save;
     this.button(330, 360, 300, 88, fsOn ? 'Exit full screen' : 'Full screen', () => this.fullscreen(), false, 32);
-    this.button(650, 360, 300, 88, 'Mode: ' + (S.diff === 'easy' ? 'Easy' : 'Normal'), () => { S.diff = S.diff === 'easy' ? 'normal' : 'easy'; this.saveSettings(); this.showBoss(); }, false, 32);
+    this.button(650, 360, 300, 88, 'Mode: ' + (MODE_NAME[S.diff] || 'Normal'), () => { S.diff = nextMode(S.diff); this.saveSettings(); this.showBoss(); if (S.diff === 'hard') this.toast('Hard: faster, more shots, and every boss learns a new move!'); }, S.diff === 'hard', 32);
     this.button(490, 560, 300, 80, this.net.host() ? 'Co-op: ' + this.net.gs.map(k => PNAME[k]).join('+') + ' here' : SRV_OK ? 'Co-op (online)' : 'Co-op (2 phones)', () => { this.state = 'coop'; this.typed = ''; this.joining = false; }, this.net.host(), 30);
     this.button(24, 24, 206, 64, 'Setup', () => { this.setup = true; this.eraseArm = 0; }, false, 28);
     const done = ['run', 'b1', 'b2', 'run2', 'b3'].filter(k => SV.clear[k]).length;
@@ -3816,7 +3854,7 @@ class Game {
     this.button(R, y0, bw, bh, 'Sound: ' + (S.sound ? 'On' : 'Off'), () => { S.sound = !S.sound; this.saveSettings(); });
     this.button(R, y0 + gap, bw, bh, 'Vibration: ' + (S.vib ? 'On' : 'Off'), () => { S.vib = !S.vib; this.saveSettings(); if (S.vib) this.vibrate(40); });
     this.button(R, y0 + gap * 2, bw, bh, 'Controls: ' + S.ctrl[0].toUpperCase() + S.ctrl.slice(1), () => { S.ctrl = S.ctrl === 'small' ? 'medium' : S.ctrl === 'medium' ? 'large' : 'small'; this.saveSettings(); });
-    this.button(R, y0 + gap * 3, bw, bh, 'Mode: ' + (S.diff === 'easy' ? 'Easy' : 'Normal'), () => { S.diff = S.diff === 'easy' ? 'normal' : 'easy'; this.saveSettings(); });
+    this.button(R, y0 + gap * 3, bw, bh, 'Mode: ' + (MODE_NAME[S.diff] || 'Normal'), () => { S.diff = nextMode(S.diff); this.saveSettings(); });
     txt(onMap ? 'Equip changes your gun and charm' : S.diff !== this.diffName ? 'New mode starts on restart' : 'Tap Resume to keep going', L + bw / 2, y0 + gap * 3 + 42, 28, C.ink);
   }
   drawWin() {
@@ -3824,7 +3862,7 @@ class Game {
     this.panel(190, 60, 900, 600);
     const run = this.mode === 'run';
     txt(run ? (this.level === 'run2' ? 'FIELD CLEARED!' : 'LANE CLEARED!') : this.boss.koText, W / 2, 130, 72, C.gold, 'center', 12);
-    const P = this.player, mode = ['Mode', this.diffName === 'easy' ? 'Easy' : 'Normal'];
+    const P = this.player, mode = ['Mode', MODE_NAME[this.diffName] || 'Normal'];
     const rows = run ? [['Time', this.fmt(this.fightTime)], ['Coins found', this.run.got.filter(Boolean).length + ' / 5'], ['Damage taken', String(P.hits)], ['Ring-bounces', String(P.bounces)], mode]
                      : [['Time', this.fmt(this.fightTime)], ['Damage taken', String(P.hits)], ['Ring-bounces', String(P.bounces)], ['Specials used', String(P.specials)], mode];
     rows.forEach((r, i) => { txt(r[0], 260, 220 + i * 56, 36, C.ink, 'left'); txt(r[1], 700, 220 + i * 56, 36, C.plum2, 'right'); });
