@@ -361,7 +361,13 @@ const RUN2 = {
   puffs: [[1400,370],[2430,360],[4430,350],[6600,360],[5130,380]]
 };
 const RUNS = { run: RUN, run2: RUN2 };
-const FALL = new Set(['acorn', 'needle', 'flour']);   // things that drop from the sky with a shadow warning
+const FALL = new Set(['acorn', 'needle', 'flour']);
+// boss wind-ups: shown with a big "!" and, for attacks along one lane, a red band (low = jump, high = stay low)
+const WARN = {
+  1: { puff:() => ({}), slamUp:() => ({ lane:'low' }) },
+  2: { caw:() => ({}), windup:() => ({}), hatUp:B => ({ lane:B.hatLow ? 'low' : 'high' }) },
+  3: { spinUp:() => ({}), doorOpen:() => ({ lane:'low' }), galeUp:() => ({ wind:true }), bladeUp:B => ({ lane:B.bladeLow ? 'low' : 'high' }) }
+};   // things that drop from the sky with a shadow warning
 // ---- World map "Hollowmere Farm\": nodes, walkable roads, places to visit ----
 const MAPW = 2000, MAPH = 1250;
 const MAPN = { house:[300,950], j1:[600,880], shop:[620,690], j2:[900,800], run:[930,1010], b1:[1150,640],
@@ -577,6 +583,7 @@ class Sound {
       case 'coin': this.tone(1320, 0.08, 'square', 0.05); this.tone(1760, 0.2, 'square', 0.05, 0, t + 0.08); break;
       case 'caw': this.tone(700, 0.18, 'sawtooth', 0.06, -380); this.tone(600, 0.16, 'sawtooth', 0.05, -300, t + 0.2); break;
       case 'spit': this.tone(500, 0.08, 'square', 0.04, -250); break;
+      case 'warn': this.tone(988, 0.09, 'square', 0.05); if (this.ac) this.tone(988, 0.09, 'square', 0.05, 0, this.ac.currentTime + 0.14); break;
       case 'vine': this.noise(0.25, 0.16, 700); break;
       case 'buzz': this.tone(660, 0.12, 'sawtooth', 0.025, 120); break;
       case 'phase': this.tone(196, 0.6, 'sawtooth', 0.08, -120); this.noise(0.6, 0.15, 500); break;
@@ -2267,7 +2274,10 @@ class Game {
     this.wind = this.mode === 'boss' && B.st === 'gale' ? -B.windF : 0;
     P.update(dt, this);
     if (this.duo) { this.p2in.feed(this.net.ok && this.net.peerData() ? this.net.peerData().i : null); this.p2.spec = this.p2in.spec || 'blast'; this.p2.update(dt, this); this.updDuo(dt); }
-    if (this.mode === 'run') this.updRun(dt); else B.update(dt, this);
+    if (this.mode === 'run') this.updRun(dt); else {
+      B.update(dt, this);
+      if (B.st !== this.lastBossSt) { this.lastBossSt = B.st; const w = WARN[this.stage] && WARN[this.stage][B.st]; if (w && !B.dead) this.sfx.play('warn'); }
+    }
     this.updBullets(dt); this.updEnemies(dt); this.updVines(dt);
   }
   updBullets(dt) {
@@ -2416,7 +2426,8 @@ class Game {
       X.beginPath(); X.moveTo(v.x - 28, GY + 2); X.lineTo(v.x - 10, GY - 4); X.lineTo(v.x + 3, GY + 5); X.lineTo(v.x + 26, GY - 2);
       X.lineWidth = 3; X.strokeStyle = C.ink; X.stroke();
       if (k > 0.35) { blob(v.x + s, GY - 8 * k, 8 * k, 11 * k, 0.1, v.x, 8); fs(C.moss, 3); }
-      txt('!', v.x, GY - 40 - k * 10, 34, C.gold, 'center', 6);
+      X.fillStyle = 'rgba(255,60,40,' + (0.1 + 0.18 * k * (0.6 + 0.4 * Math.sin(t * 24))) + ')'; X.fillRect(v.x - 30, GY - v.H, 60, v.H);
+      circ(v.x, GY - 70 - k * 10, 24); fs('#ff4a36', 4); txt('!', v.x, GY - 68 - k * 10, 40, C.cream, 'center', 0);
       return;
     }
     const h = v.h; if (h < 2) return;
@@ -2431,13 +2442,48 @@ class Game {
     blob(14, -h * 0.55, 16, 8, 0.05, 7, 10); fs(C.moss, 3);
     X.restore();
   }
+  drawWarn(t) {          // boss is about to attack: "!" over the boss, red screen edge, and the lane to avoid
+    const B = this.boss, f = WARN[this.stage] && WARN[this.stage][B.st];
+    if (!f || B.dead || this.state !== 'fight') return;
+    const w = f(B), pl = 0.5 + 0.5 * Math.sin(t * 20);
+    X.fillStyle = 'rgba(255,50,30,' + (0.3 + 0.3 * pl) + ')';            // red frame around the screen
+    X.fillRect(0, 0, W, 14); X.fillRect(0, H - 14, W, 14); X.fillRect(0, 0, 14, H); X.fillRect(W - 14, 0, 14, H);
+    const bx = clamp(B.cx - 60, 680, 1120), by = 112, s = 1 + pl * 0.12;  // "!" badge over the boss
+    X.save(); X.translate(bx, by); X.scale(s, s);
+    circ(0, 0, 46); fs('#ff4a36', 6); txt('!', 0, 4, 70, C.cream, 'center', 0); X.restore();
+    if (w.lane) {
+      const y0 = w.lane === 'low' ? GY - 74 : GY - 170, y1 = w.lane === 'low' ? GY : GY - 84, x1 = B.cx - 120;
+      X.fillStyle = 'rgba(255,60,40,' + (0.16 + 0.16 * pl) + ')'; X.fillRect(0, y0, x1, y1 - y0);
+      X.strokeStyle = 'rgba(255,90,70,0.9)'; X.lineWidth = 4; X.strokeRect(-4, y0, x1 + 4, y1 - y0);
+      X.fillStyle = 'rgba(255,240,225,0.85)';                               // chevrons running toward the player
+      for (let x = x1 - 40 - ((t * 260) % 90); x > 20; x -= 90) { const m = (y0 + y1) / 2; X.beginPath(); X.moveTo(x, m); X.lineTo(x + 22, m - 16); X.lineTo(x + 22, m - 6); X.lineTo(x + 12, m); X.lineTo(x + 22, m + 6); X.lineTo(x + 22, m + 16); X.closePath(); X.fill(); }
+      txt(w.lane === 'low' ? 'JUMP!' : 'STAY LOW!', 300, w.lane === 'low' ? GY - 108 : GY - 204, 54, '#ff4a36', 'center', 9);
+    }
+    if (w.wind) {
+      txt('WIND!', 300, 200, 54, '#ff4a36', 'center', 9);
+      X.strokeStyle = 'rgba(255,240,225,0.8)'; X.lineWidth = 5;
+      for (let i = 0; i < 5; i++) { const y = 260 + i * 60, x = W - ((t * 420 + i * 230) % (W + 200)); X.beginPath(); X.moveTo(x, y); X.lineTo(x + 120, y); X.moveTo(x, y); X.lineTo(x + 18, y - 12); X.moveTo(x, y); X.lineTo(x + 18, y + 12); X.stroke(); }
+    }
+  }
   drawEnemy(p, t) {
     if (FALL.has(p.kind) && p.tel > 0) {     // falling warning shadow
-      const k = 1 - p.tel / p.tel0; X.fillStyle = 'rgba(28,16,24,' + (0.2 + 0.4 * k) + ')';
-      X.beginPath(); X.ellipse(p.x, GY + 4, 10 + k * 18, 4 + k * 4, 0, 0, TAU); X.fill(); return;
+      const k = 1 - p.tel / p.tel0, pl = 0.5 + 0.5 * Math.sin(t * 22); X.fillStyle = 'rgba(28,16,24,' + (0.3 + 0.4 * k) + ')';
+      X.beginPath(); X.ellipse(p.x, GY + 4, 18 + k * 24, 6 + k * 6, 0, 0, TAU); X.fill();
+      X.beginPath(); X.ellipse(p.x, GY + 4, 30 + (1 - k) * 30, 10 + (1 - k) * 8, 0, 0, TAU); X.lineWidth = 4; X.strokeStyle = 'rgba(255,70,50,' + (0.5 + 0.5 * pl) + ')'; X.stroke();
+      X.save(); X.translate(p.x, 34 + pl * 6);                     // arrow at the top of the screen
+      X.beginPath(); X.moveTo(-16, -10); X.lineTo(16, -10); X.lineTo(0, 12); X.closePath(); fs('#ff4a36', 3); X.restore();
+      return;
     }
     X.save(); X.translate(p.x, p.y);
-    if (p.golden) { circ(0, 0, (p.r + 11) * (1 + 0.15 * Math.sin(t * 14))); X.lineWidth = 4; X.strokeStyle = 'rgba(255,224,120,0.95)'; X.stroke(); }
+    const big = p.r < 22 ? 1.5 : 1.15, hr = p.r * big + 10;      // drawn bigger than the hitbox, with a glow so it stands out
+    if (p.golden) {
+      circ(0, 0, hr * (1 + 0.1 * Math.sin(t * 14))); X.fillStyle = 'rgba(255,214,90,0.3)'; X.fill();
+      X.lineWidth = 5; X.strokeStyle = 'rgba(255,236,150,1)'; X.stroke();
+    } else {
+      circ(0, 0, hr * (1 + 0.08 * Math.sin(t * 16 + p.x * 0.05))); X.fillStyle = 'rgba(255,70,40,0.5)'; X.fill();
+      X.lineWidth = 4; X.strokeStyle = '#fff1dc'; X.stroke();
+    }
+    X.scale(big, big);
     if (p.kind === 'seed') {
       X.rotate(p.ang); X.beginPath(); X.moveTo(-p.r, 0); X.quadraticCurveTo(0, -p.r * 0.95, p.r, 0); X.quadraticCurveTo(0, p.r * 0.95, -p.r, 0);
       fs(p.golden ? C.gold : C.seed, 3.5); X.beginPath(); X.moveTo(-5, 0); X.lineTo(5, 0); X.lineWidth = 2; X.stroke();
@@ -2545,6 +2591,7 @@ class Game {
     else if (runView) this.drawRunWorld(t);
     else this.drawBossWorld(t);
     drawLeaves();
+    if (!mapView && !runView && this.mode === 'boss') this.drawWarn(t);
     if (this.auraT > 0 && !mapView) {   // special aura: lilac glow around the screen + a ring around the hero
       const k = Math.min(1, this.auraT), ax = P.x - (runView ? this.run.camX : 0);
       X.globalAlpha = k; X.drawImage(this.bg.aura, 0, 0, W, H);
