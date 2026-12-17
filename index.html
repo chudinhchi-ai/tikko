@@ -99,6 +99,7 @@ const PNAME = ['P1', 'P2', 'P3'], PNICK = ['Tikko', 'Pip', 'Fizz'], PCOL = ['#bf
 const SRV_DEFAULT = 'wss://tikko-coop.onrender.com';
 const SRV_OK = typeof WebSocket === 'function' && !window.claude;
 // keys sent over the network for each player (the host runs the game, the guest draws it)
+const MOVEK = new Set(['x','y','face','vx','vy','ground','dashT','spinT','spinDur','shooting','aimX','aimY','walk','sx','sy','shY']);
 const PK = ['x','y','face','vx','vy','ground','inv','dashT','spinT','spinDur','specT','shooting','aimX','aimY','dead','hp','weapon','spark','walk','sx','sy','shY','revT','hits','bounces','specials','shield','block'];
 const BKEYS = new Map();
 function bossKeys(B) {      // the boss fields shared with the guest, in a fixed order
@@ -1888,7 +1889,7 @@ class Game {
     this.mp = { x:this.save.mx, y:this.save.my, face:1, walk:0, moving:false }; this.overlay = null; this.near = null;
     this.mode = 'boss'; this.level = 'b1'; this.mapK = 0; this.tg = { x:0, y:0 }; this.R = RUN; this.coinKey = 'runCoins'; this.wind = 0;
     this.sfx = new Sound(); this.sfx.on = this.settings.sound;
-    this.player = new Player(); this.p2 = new Player(); this.p2in = new NetInput(); this.p3 = new Player(); this.p3in = new NetInput(); this.ps = [this.player, this.p2, this.p3]; this.ins = [null, this.p2in, this.p3in]; this.solo = [this.player]; this.setAct([true, true, false]); this.duo = false; this.aimIdx = 0; this.aimT = 0; this.net = new Net(this); this.bosses = [new Boss(), new Boss2(), new Boss3()]; this.boss = this.bosses[0]; this.input = new Input(this);
+    this.player = new Player(); this.p2 = new Player(); this.p2in = new NetInput(); this.p3 = new Player(); this.p3in = new NetInput(); this.ps = [this.player, this.p2, this.p3]; this.ins = [null, this.p2in, this.p3in]; this.solo = [this.player]; this.predIn = { mx:0, ay:0, lock:false, jumpHeld:false, shoot:false, q:{}, take(k) { const v = this.q[k]; this.q[k] = false; return v; } }; this.setAct([true, true, false]); this.duo = false; this.aimIdx = 0; this.aimT = 0; this.net = new Net(this); this.bosses = [new Boss(), new Boss2(), new Boss3()]; this.boss = this.bosses[0]; this.input = new Input(this);
     this.pb = new Pool(40); this.eb = new Pool(80);
     this.vines = []; for (let i = 0; i < 6; i++) this.vines.push({ on:false, x:0, t:0, st:'', warn:1, H:250, h:0 });
     this.pops = []; for (let i = 0; i < 6; i++) this.pops.push({ on:false, s:'', x:0, y:0, t:0 });
@@ -3388,7 +3389,7 @@ class Game {
     this.level = level; this.diffName = DIFF[diff] ? diff : 'normal'; this.d = DIFF[this.diffName];
     this.mode = RUNS[level] ? 'run' : 'boss'; this.R = RUNS[level] || RUN; this.coinKey = level === 'run2' ? 'runCoins2' : 'runCoins';
     this.stage = { b1:1, b2:2, b3:3 }[level] || 1; this.boss = this.bosses[this.stage - 1]; this.boss.reset(this.d);
-    this.player.reset(); this.p2.reset(); this.p2.pal = P2PAL; this.p3.reset(); this.p3.pal = P3PAL; this.eb.clear(); this.pb.clear(); for (const v of this.vines) v.on = false;
+    for (const q of this.ps) { q.reset(); q._snap = true; q._tx = undefined; } this.p2.pal = P2PAL; this.p3.pal = P3PAL; this.boss._tx = undefined; this.eb.clear(); this.pb.clear(); for (const v of this.vines) v.on = false;
     if (this.mode === 'run') this.initRun();
   }
   guestTick(dt) {
@@ -3396,15 +3397,40 @@ class Game {
     if (!this.mySave) this.mySave = this.save;
     this.toastT -= dt; updLeaves(dt, this.t); updParts(dt);
     // send my buttons
-    I.poll(); ['jump', 'dash', 'special', 'swap'].forEach((k, i) => { if (I.take(k)) N.cnt[i]++; });
+    I.poll(); const PI = this.predIn;
+    ['jump', 'dash', 'special', 'swap'].forEach((k, i) => { if (I.take(k)) { N.cnt[i]++; if (i < 2) PI.q[k] = true; } });
+    PI.mx = I.mx; PI.ay = I.ay; PI.lock = I.lock; PI.jumpHeld = I.jumpHeld; PI.shoot = I.shoot;
     const inp = [I.mx, I.ay, I.lock ? 1 : 0, I.jumpHeld ? 1 : 0, I.shoot ? 1 : 0].concat(N.cnt, [Math.max(0, SPECIALS.findIndex(q => q.id === this.mySpec())), this.myBag()]), key = inp.join();
     if (key !== N.sentIn && N.r) { N.sentIn = key; N.r.presence({ i: inp }).catch(() => {}); }
     this.sfx.music(this.settings.sound && N.ok && (this.state === 'fight' || this.state === 'ready' || this.state === 'map'));
     const pd = N.peerData(), s = pd && pd.s;
     if (!s || typeof s !== 'object') { if (this.state !== 'coop' && !N.ok) this.state = 'coop'; return; }
-    if (s === N.lastSnap) return;
-    N.lastSnap = s;
-    try { this.guestApply(s); } catch (e) { /* a bad snapshot is skipped */ }
+    const fresh = s !== N.lastSnap;
+    if (fresh) { N.lastSnap = s; try { this.guestApply(s); } catch (e) { /* a bad snapshot is skipped */ } }
+    this.guestStep(dt, fresh);
+  }
+  predOn() { const st = this.state; return this.duo && this.act[this.net.slot] && (st === 'fight' || st === 'ready'); }
+  // Between snapshots the guest keeps things moving on its own, so its screen is smooth:
+  // its own hero moves right away from its own buttons (and is gently corrected by P1's phone),
+  // the other heroes glide toward where P1's phone says they are, and shots keep flying.
+  guestStep(dt, fresh) {
+    if (!this.gStub) {
+      const g = this; this.gStub = Object.create(this);
+      Object.assign(this.gStub, { sfx: { play() {} }, fireWeapon() {}, fireSpecial() {}, pop() {}, ownedGuns() { return [g.me().weapon]; } });
+    }
+    const my = this.net.slot, pred = this.predOn();
+    this.ps.forEach((q, i) => {
+      if (!this.act[i] || !this.duo) return;
+      if (i === my && pred) { q.I = this.predIn; const hs = this.hitStop; q.update(dt, this.gStub); this.hitStop = hs; return; }
+      if (q._tx === undefined) return;
+      if (!q.dead) { q._tx += q.vx * dt; if (!q.ground) { q._ty += q.vy * dt; q.vy += 2200 * dt; } }
+      const k = Math.min(1, dt * 18); q.x += (q._tx - q.x) * k; q.y += (q._ty - q.y) * k;
+    });
+    const B = this.boss;
+    if (B._tx !== undefined) { const k = Math.min(1, dt * 18); B.cx += (B._tx - B.cx) * k; B.cy += (B._ty - B.cy) * k; }
+    if (fresh) return;
+    for (const p of this.eb.a) if (p.on) { p.t += dt; if (p.tel > 0) p.tel = Math.max(0, p.tel - dt); else { p.x += p.vx * dt; p.y += p.vy * dt; } }
+    for (const b of this.pb.a) if (b.on) { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; }
   }
   guestApply(s) {
     const str = v => typeof v === 'string' ? v.slice(0, 24) : '', num = v => (typeof v === 'number' && isFinite(v)) ? v : 0;
@@ -3428,9 +3454,27 @@ class Game {
     const lv = ['run', 'run2', 'b1', 'b2', 'b3'].includes(s.lv) ? s.lv : 'b1';
     if (num(s.id) !== this.gId || lv !== this.level || this.mode === 'map') { this.gId = num(s.id); this.guestSetup(lv, str(s.d)); }
     this.duo = !!s.du; const du = s.du | 0; this.setAct([true, du === 1 || !!(du & 2), !!(du & 4)]);
-    if (Array.isArray(s.p)) this.ps.forEach((q, i) => { const a = s.p[i]; if (Array.isArray(a)) PK.forEach((k, j) => { const v = a[j]; q[k] = typeof q[k] === 'boolean' ? !!v : num(v); }); });
-    const B = this.boss;
+    const my = this.net.slot, pred = this.predOn();
+    if (Array.isArray(s.p)) this.ps.forEach((q, i) => {
+      const a = s.p[i]; if (!Array.isArray(a)) return;
+      const m = {}; PK.forEach((k, j) => { m[k] = typeof q[k] === 'boolean' ? !!a[j] : num(a[j]); });
+      const hp0 = q.hp, b0 = q.bounces, far = Math.abs(m.x - q.x) > 160 || Math.abs(m.y - q.y) > 170;
+      if (i === my && pred && !q._snap) {        // my hero: keep my own movement, take everything else from P1's phone
+        for (const k of PK) if (!MOVEK.has(k)) q[k] = m[k];
+        if (q.dead || q.hp < hp0 || q.bounces !== b0 || far) for (const k of MOVEK) q[k] = m[k];     // hit, bounce or way off: jump to P1's view
+        else if (Math.abs(m.x - q.x) > 36 || (!this.predIn.mx && q.ground && m.ground)) q.x += (m.x - q.x) * (this.predIn.mx ? 0.2 : 0.35);   // standing still: settle onto P1's spot
+        q._tx = undefined;
+      } else {
+        const snap = q._snap || far || q._tx === undefined, dx = q.x, dy = q.y;
+        for (const k of PK) q[k] = m[k];
+        q._tx = m.x; q._ty = m.y;
+        if (!snap) { q.x = dx; q.y = dy; }     // keep showing where it was; it glides to the new spot
+      }
+      q._snap = false;
+    });
+    const B = this.boss, bx = B.cx, by = B.cy;
     if (Array.isArray(s.b)) bossKeys(B).forEach((k, j) => { const v = s.b[j]; if (typeof B[k] === 'string') B[k] = str(v); else if (typeof B[k] === 'boolean') B[k] = !!v; else B[k] = num(v); });
+    if (typeof B.cx === 'number' && typeof bx === 'number' && Math.abs(B.cx - bx) < 120 && Math.abs(B.cy - by) < 120) { B._tx = B.cx; B._ty = B.cy; B.cx = bx; B.cy = by; } else B._tx = undefined;
     this.vines.forEach((v, i) => { const a = Array.isArray(s.v) && s.v[i]; v.on = !!a; if (a) { v.x = num(a[0]); v.st = str(a[1]); v.t = num(a[2]); v.h = num(a[3]); v.H = num(a[4]); v.warn = num(a[5]); } });
     this.eb.clear(); if (Array.isArray(s.e)) for (const a of s.e) { const p = this.eb.get(); if (!p || !Array.isArray(a)) break;
       Object.assign(p, { kind:str(a[0]), x:num(a[1]), y:num(a[2]), r:num(a[3]), ang:num(a[4]), golden:!!a[5], tel:num(a[6]), tel0:num(a[7]) || 1, st:str(a[8]), vx:num(a[9]), vy:num(a[10]), crow:!!a[11], t:num(a[12]) }); }
