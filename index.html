@@ -88,12 +88,13 @@ const SPECIALS = [
   { id:'guard', name:'Bubble Guard', short:'Guard', col:'#9fe0f0', desc:'A bubble keeps you safe for 3 seconds, then 8 orbs burst out.' },
   { id:'swarm', name:'Star Swarm',   short:'Swarm', col:'#fff3a8', desc:'Five little stars fly out and chase the nearest foe.' }
 ];
+const CHARMS = SHOP.filter(i => i.charm);
 const ITEMS = SHOP.filter(i => i.item), ITEM_MAX = 9;
 const GOLD_STEPS = [0, 5, 10, 20, 30, 50, 99];
 const shopTab = it => it.gun ? 'gun' : it.charm ? 'charm' : it.spec ? 'spec' : 'item';
-const CHARMS = SHOP.filter(i => i.charm);
 const P2PAL = { hair:'#b5487a', jacket:'#4a78a8', pants:'#2f3a5a' };   // Pip, player 2
 const P3PAL = { hair:'#d9a03a', jacket:'#a8524a', pants:'#3a4a2f' };   // Fizz, player 3
+const BOSS_HP_MULT = [1, 1, 1.7, 2.4];   // boss HP for 1, 2 or 3 heroes
 const PNAME = ['P1', 'P2', 'P3'], PNICK = ['Tikko', 'Pip', 'Fizz'], PCOL = ['#bfe3a0', '#9fc8f0', '#f3c27a'];
 // online co-op server (see the server/ folder). Change it in the co-op screen, or add ?server=... to the page link.
 const SRV_DEFAULT = 'wss://tikko-coop.onrender.com';
@@ -119,6 +120,9 @@ class NetInput {
     this.last = a;
     if (a.length > 9) this.spec = SPECIALS[n(a[9], 0, SPECIALS.length - 1)].id;
     this.bag = a.length > 10 ? n(a[10], 0, (1 << ITEMS.length) - 1) : 0;
+    this.gun = a.length > 11 ? n(a[11], 0, WEAPONS.length - 1) : 0;            // the guest's own gun, charm and guns
+    const c = a.length > 12 ? n(a[12], 0, CHARMS.length) : 0; this.charm = c ? CHARMS[c - 1].id : null;
+    this.guns = a.length > 13 ? n(a[13], 1, (1 << WEAPONS.length) - 1) : 1;
   }
   take(n) { const v = this.q[n]; this.q[n] = false; return v; }
 }
@@ -905,7 +909,7 @@ class Player {
       g.sfx.play('dash'); puff(this.x, this.y - 20, 6, C.cream, 160, 7);
     }
     if (I.take('swap')) {                 // cycle through the guns you own
-      const own = g.ownedGuns(); this.weapon = own[(own.indexOf(this.weapon) + 1) % own.length]; this.fire = Math.max(this.fire, 0.08);
+      const own = this.guns || g.ownedGuns(); this.weapon = own[(own.indexOf(this.weapon) + 1) % own.length]; this.fire = Math.max(this.fire, 0.08);
       g.sfx.play('swap'); g.pop(WEAPONS[this.weapon].name, this.x, this.y - 100);
     }
     if (I.take('special') && this.spark >= 100) { this.spark -= 100; this.specials++; g.fireSpecial(this); }
@@ -1889,7 +1893,7 @@ class Game {
     this.mp = { x:this.save.mx, y:this.save.my, face:1, walk:0, moving:false }; this.overlay = null; this.near = null;
     this.mode = 'boss'; this.level = 'b1'; this.mapK = 0; this.tg = { x:0, y:0 }; this.R = RUN; this.coinKey = 'runCoins'; this.wind = 0;
     this.sfx = new Sound(); this.sfx.on = this.settings.sound;
-    this.player = new Player(); this.p2 = new Player(); this.p2in = new NetInput(); this.p3 = new Player(); this.p3in = new NetInput(); this.ps = [this.player, this.p2, this.p3]; this.ins = [null, this.p2in, this.p3in]; this.solo = [this.player]; this.predIn = { mx:0, ay:0, lock:false, jumpHeld:false, shoot:false, q:{}, take(k) { const v = this.q[k]; this.q[k] = false; return v; } }; this.setAct([true, true, false]); this.duo = false; this.aimIdx = 0; this.aimT = 0; this.net = new Net(this); this.bosses = [new Boss(), new Boss2(), new Boss3()]; this.boss = this.bosses[0]; this.input = new Input(this);
+    this.player = new Player(); this.p2 = new Player(); this.p2in = new NetInput(); this.p3 = new Player(); this.p3in = new NetInput(); this.p2.pal = P2PAL; this.p3.pal = P3PAL; this.wDisp = {}; this.ps = [this.player, this.p2, this.p3]; this.ins = [null, this.p2in, this.p3in]; this.solo = [this.player]; this.predIn = { mx:0, ay:0, lock:false, jumpHeld:false, shoot:false, q:{}, take(k) { const v = this.q[k]; this.q[k] = false; return v; } }; this.setAct([true, true, false]); this.duo = false; this.aimIdx = 0; this.aimT = 0; this.net = new Net(this); this.bosses = [new Boss(), new Boss2(), new Boss3()]; this.boss = this.bosses[0]; this.input = new Input(this);
     this.pb = new Pool(40); this.eb = new Pool(80);
     this.vines = []; for (let i = 0; i < 6; i++) this.vines.push({ on:false, x:0, t:0, st:'', warn:1, H:250, h:0 });
     this.pops = []; for (let i = 0; i < 6; i++) this.pops.push({ on:false, s:'', x:0, y:0, t:0 });
@@ -1911,7 +1915,19 @@ class Game {
     addEventListener('contextmenu', e => e.preventDefault());
     document.addEventListener('gesturestart', e => e.preventDefault());
   }
-  saveGame() { if (!this.net.guest()) store.set('tikko-save', this.save); }
+  saveGame() {
+    if (!this.net.guest()) { store.set('tikko-save', this.save); return; }
+    const M = this.mySave; if (!M) return;              // a guest shops with its own coins
+    if (this.save !== M) for (const k of ['coins', 'own', 'charm', 'items', 'bring']) M[k] = this.save[k];
+    store.set('tikko-save', M);
+  }
+  walkers() {     // [slot, map spot] of the other co-op players on the map
+    const N = this.net;
+    if (N.guest()) return this.walkersIn || [];
+    if (N.role !== 'host') return [];
+    const out = []; for (const k of N.gs) { const pd = N.peerData(k), w = pd && pd.w; if (Array.isArray(w)) out.push([k, { x:+w[0] || 0, y:+w[1] || 0, face:w[2] < 0 ? -1 : 1, moving:!!w[3] }]); }
+    return out;
+  }
   setAct(a) { this.act = a; this.plist = this.ps.filter((q, i) => a[i]); }      // which of P1, P2, P3 are in this level
   players() { return this.duo ? this.plist : this.solo; }
   me() { return this.net.guest() ? (this.ps[this.net.slot] || this.p2) : this.player; }
@@ -1975,10 +1991,7 @@ class Game {
     P.weapon = own.includes(this.settings.weapon | 0) ? this.settings.weapon | 0 : 0;
     const ch = this.save.own[this.save.charm] ? this.save.charm : null;      // the one charm you wear
     const S = this.save, hp0 = this.startHp(); P.hp = hp0;
-    if (ch === 'gear') P.hp++;
-    if (ch === 'boots') { P.maxAir = 2; P.airJumps = 2; }
-    if (ch === 'clover') P.spark = 100;
-    if (ch === 'scarf') P.invHit = 2.6;
+    this.wearCharm(P, ch);
     P.spec = this.mySpec();
     const used = this.bagStart(P, id => S.bring[id] !== false && (S.items[id] | 0) > 0, id => { S.items[id]--; });   // items in the bag
     if (used.length) { this.saveGame(); this.toast(used.join(' · ')); }
@@ -1987,9 +2000,11 @@ class Game {
     const gs = this.duo ? this.net.guestSlots() : [];
     this.setAct([true, gs.includes(1), gs.includes(2)]);
     for (const k of [1, 2]) {
-      const Q = this.ps[k], I = this.ins[k]; Q.reset(); Q.pal = k === 1 ? P2PAL : P3PAL; Q.I = I; Q.weapon = 0; Q.hp = Q.maxHp = hp0;
-      if (this.duo && this.act[k]) {     // the guest's items, from the guest's own bag
+      const Q = this.ps[k], I = this.ins[k]; Q.reset(); Q.pal = k === 1 ? P2PAL : P3PAL; Q.I = I; Q.weapon = 0; Q.hp = Q.maxHp = hp0; Q.guns = null;
+      if (this.duo && this.act[k]) {     // the guest's own gun, charm and items, from the guest's own save
         const pd = this.net.peerData(k); if (pd) I.feed(pd.i);
+        Q.guns = []; WEAPONS.forEach((w, i) => { if (i === 0 || (I.guns & (1 << i))) Q.guns.push(i); });
+        Q.weapon = Q.guns.includes(I.gun) ? I.gun : 0; this.wearCharm(Q, I.charm);
         const bag = I.bag | 0; this.bagStart(Q, id => !!(bag & (1 << ITEMS.findIndex(it => it.id === id))), id => this.useItem(id, Q));
         Q.maxHp = Q.hp;
       }
@@ -1997,6 +2012,11 @@ class Game {
     }
     if (this.duo) { P.x = 260; this.p2.x = 160; this.p3.x = 360; }
     this.boss.reset(this.d); this.boss.st = this.mode === 'boss' ? 'rise' : 'hidden';
+    const n = this.duo ? this.plist.length : 1;
+    if (n > 1 && this.mode === 'boss') {       // more heroes, a tougher boss
+      const B = this.boss, k = BOSS_HP_MULT[Math.min(n, 3)]; B.max = B.hp = Math.round(B.max * k);
+      this.toast((used.length ? used.join(' · ') + ' · ' : '') + 'Boss HP x' + k + ' for ' + n + ' heroes!');
+    }
     if (this.mode === 'run') this.initRun();
     this.pb.clear(); this.eb.clear(); parts.clear(); for (const v of this.vines) v.on = false; for (const p of this.pops) p.on = false;
     this.input.release(); this.state = 'ready'; this.readyT = 0; this.fightTime = 0; this.endT = 0; this.newBest = false;
@@ -2104,13 +2124,14 @@ class Game {
       const q = MAPN[sp.at], dd = (m.x - q[0]) * (m.x - q[0]) + (m.y - q[1]) * (m.y - q[1]);
       if (dd < bd) { bd = dd; this.near = sp; }
     }
-    if (!this.save.mapCoin && Math.hypot(m.x - 480, m.y - 430) < 45) {        // the mole's buried secret
+    if (!this.net.guest() && !this.save.mapCoin && Math.hypot(m.x - 480, m.y - 430) < 45) {        // the mole's buried secret
       this.save.mapCoin = true; this.save.coins++; this.saveGame(); this.sfx.play('coin'); this.toast('You dug up a hidden coin! (+1 coin)');
     }
     if (I.take('jump')) this.mapAction();
   }
   mapAction() {
     const sp = this.near; if (!sp || this.overlay || this.state !== 'map') return;
+    if (this.net.guest() && sp.kind !== 'talk' && sp.kind !== 'shop') { this.toast('Only P1 can start a level. P1 will pick it!'); return; }
     this.sfx.play('click'); this.input.release();
     if (sp.kind === 'talk') this.overlay = { type:'talk', s:sp, i:0 };
     else if (sp.kind === 'shop') this.overlay = { type:'shop', msg:"Welcome, little ticker! Everything's for sale. Coins only." };
@@ -2127,6 +2148,12 @@ class Game {
     this.mp.x = this.save.mx; this.mp.y = this.save.my; this.saveGame(); this.overlay = null; this.start(level);
   }
   owns(id) { return !!this.save.own[id]; }
+  wearCharm(P, ch) {
+    if (ch === 'gear') P.hp++;
+    if (ch === 'boots') { P.maxAir = 2; P.airJumps = 2; }
+    if (ch === 'clover') P.spark = 100;
+    if (ch === 'scarf') P.invHit = 2.6;
+  }
   startHp() { return clamp(Math.round(+this.settings.hp) || 3, 1, 9); }
   mySpec() { const id = this.settings.spec, S = this.mySave || this.save; return id === 'blast' || (S.own && S.own[id] && SPECIALS.some(q => q.id === id)) ? id : 'blast'; }
   freshSave() { return { coins:GOLD_STEPS.includes(+this.settings.gold0) ? +this.settings.gold0 : 0, own:{}, charm:null, items:{}, bring:{}, clear:{}, paid:{}, runCoins:[0, 0, 0, 0, 0], runCoins2:[0, 0, 0, 0, 0], mapCoin:false, mx:300, my:950 }; }
@@ -3010,8 +3037,17 @@ class Game {
       txt(this.save.clear[sp.level], fx + 18, fy - 47, 17, C.ink);
     }
     // Tikko, drawn a little smaller on the map
-    const P = this.player; Object.assign(P, { x:0, y:GY, vy:0, face:m.face, ground:true, vx:m.moving ? 100 : 0, walk:m.walk, shY:GY, inv:0, shooting:false, dashT:0, spinT:9, specT:0, dead:false, sx:1, sy:1 });
-    X.save(); X.translate(m.x, m.y); X.scale(0.72, 0.72); X.translate(0, -GY); P.draw(t); X.restore();
+    const doll = (P, w, walk) => { Object.assign(P, { x:0, y:GY, vy:0, face:w.face, ground:true, vx:w.moving ? 100 : 0, walk, shY:GY, inv:0, shooting:false, dashT:0, spinT:9, specT:0, dead:false, sx:1, sy:1, shield:0 });
+      X.save(); X.translate(w.x, w.y); X.scale(0.72, 0.72); X.translate(0, -GY); P.draw(t); X.restore(); };
+    for (const [k, w] of this.walkers()) {        // co-op friends walking around the map
+      const d = this.wDisp[k] = this.wDisp[k] || { x:w.x, y:w.y }; if (Math.hypot(w.x - d.x, w.y - d.y) > 300) { d.x = w.x; d.y = w.y; }
+      d.x += (w.x - d.x) * 0.25; d.y += (w.y - d.y) * 0.25;
+      doll(this.ps[k], { x:d.x, y:d.y, face:w.face, moving:w.moving }, w.moving ? t * 12 : 0);
+      txt(PNAME[k], d.x, d.y - 92, 20, PCOL[k], 'center', 4);
+    }
+    const me = this.net.guest() ? this.ps[this.net.slot] || this.p2 : this.player;
+    doll(me, m, m.walk);
+    if (this.duo || this.net.role) txt(PNAME[this.ps.indexOf(me)], m.x, m.y - 92, 20, PCOL[this.ps.indexOf(me)], 'center', 4);
     if (this.near && !this.overlay) {
       const s = (this.touch ? '' : 'Z: ') + this.near.label, w = s.length * 15 + 34, bx = m.x - w / 2, by = m.y - 118 + Math.sin(t * 5) * 3;
       rr(bx, by, w, 40, 12); fs(C.cream, 4); txt(s, m.x, by + 21, 24, C.ink);
@@ -3073,7 +3109,7 @@ class Game {
     const st = this.state, P = this.player, B = this.boss;
     if (st === 'coop') { this.drawTitle(t); this.ui.length = 0; this.drawCoop(t); return; }
     const mapView = st === 'map' || (st === 'pause' && this.prev === 'map');
-    if (mapView) this.drawMapUI(t);
+    if (mapView) { if (this.net.guest() && st === 'map' && !this.gMenu) this.guestOK = true; this.drawMapUI(t); this.guestOK = false; }
     else if (st === 'fight' || st === 'ready' || st === 'pause') {
       this.drawHUD(t); this.drawWeaponCard();
       if (this.mode === 'run') { rr(552, 22, 140, 60, 14); fs(C.cream, 5); this.coinIcon(586, 52, 17); txt(this.run.got.filter(Boolean).length + '/5', 640, 54, 30, C.ink); }
@@ -3365,6 +3401,7 @@ class Game {
     if (this.state === 'win') s.w = [this.grade, rnd2(this.score), this.gained || 0, this.newBest ? 1 : 0];
     if (this.state === 'map' || (this.state === 'pause' && this.prev === 'map') || this.state === 'title' || this.state === 'coop') {
       const m = this.mp; s.m = [Math.round(m.x), Math.round(m.y), m.face, rnd2(m.walk), m.moving ? 1 : 0];
+      s.mw = []; for (const k of N.gs) { const pd = N.peerData(k), w = pd && pd.w; if (Array.isArray(w)) s.mw.push([k].concat(w.slice(0, 4))); }
       s.sv = { c:this.save.clear, mc:this.save.mapCoin ? 1 : 0, co:this.save.coins };
     } else {
       s.p = this.ps.slice(0, this.duo && this.act[2] ? 3 : 2).map(q => PK.map(k => rnd2(q[k])));
@@ -3397,10 +3434,18 @@ class Game {
     if (!this.mySave) this.mySave = this.save;
     this.toastT -= dt; updLeaves(dt, this.t); updParts(dt);
     // send my buttons
+    if (this.state === 'map' && !this.gMenu) {
+      this.updateMap(dt);
+      const m = this.mp, w = [Math.round(m.x), Math.round(m.y), m.face, m.moving ? 1 : 0], wk = w.join(), now = performance.now();
+      if (wk !== N.sentW && now - (N.wT || 0) > 90 && N.r) { N.sentW = wk; N.wT = now; N.r.presence({ w }).catch(() => {}); }
+    }
     I.poll(); const PI = this.predIn;
     ['jump', 'dash', 'special', 'swap'].forEach((k, i) => { if (I.take(k)) { N.cnt[i]++; if (i < 2) PI.q[k] = true; } });
     PI.mx = I.mx; PI.ay = I.ay; PI.lock = I.lock; PI.jumpHeld = I.jumpHeld; PI.shoot = I.shoot;
-    const inp = [I.mx, I.ay, I.lock ? 1 : 0, I.jumpHeld ? 1 : 0, I.shoot ? 1 : 0].concat(N.cnt, [Math.max(0, SPECIALS.findIndex(q => q.id === this.mySpec())), this.myBag()]), key = inp.join();
+    const M = this.mySave || this.save, own = i => i === 0 || !!(M.own && M.own[WEAPONS[i].id]);
+    let guns = 0; WEAPONS.forEach((w, i) => { if (own(i)) guns |= 1 << i; });
+    const gun = own(this.settings.weapon | 0) ? this.settings.weapon | 0 : 0, ch = M.charm && M.own && M.own[M.charm] ? CHARMS.findIndex(c => c.id === M.charm) + 1 : 0;
+    const inp = [I.mx, I.ay, I.lock ? 1 : 0, I.jumpHeld ? 1 : 0, I.shoot ? 1 : 0].concat(N.cnt, [Math.max(0, SPECIALS.findIndex(q => q.id === this.mySpec())), this.myBag(), gun, ch, guns]), key = inp.join();
     if (key !== N.sentIn && N.r) { N.sentIn = key; N.r.presence({ i: inp }).catch(() => {}); }
     this.sfx.music(this.settings.sound && N.ok && (this.state === 'fight' || this.state === 'ready' || this.state === 'map'));
     const pd = N.peerData(), s = pd && pd.s;
@@ -3434,7 +3479,7 @@ class Game {
   }
   guestApply(s) {
     const str = v => typeof v === 'string' ? v.slice(0, 24) : '', num = v => (typeof v === 'number' && isFinite(v)) ? v : 0;
-    const ST = ['title', 'coop', 'map', 'ready', 'fight', 'pause', 'win', 'lose'];
+    const ST = ['title', 'coop', 'map', 'ready', 'fight', 'pause', 'win', 'lose'], prevSt = this.state;
     this.state = ST.includes(s.st) ? s.st : 'title'; this.prev = ST.includes(s.pv) ? s.pv : 'map';
     if (this.state === 'coop' || this.state === 'title') this.state = 'coop';
     if (Array.isArray(s.f)) for (const f of s.f) if (Array.isArray(f) && num(f[0]) > this.net.seenFx) { this.net.seenFx = num(f[0]); this.sfx.play(str(f[1])); }
@@ -3444,11 +3489,22 @@ class Game {
       if (it && M && M.items) { M.items[it.id] = Math.max(0, (M.items[it.id] | 0) - 1); store.set('tikko-save', M); this.toast('Your ' + it.name + ' was used (' + M.items[it.id] + ' left).'); }
     }
     this.auraT = num(s.au); this.shake = num(s.sh); this.wind = num(s.wi); this.readyT = num(s.rt); this.fightTime = num(s.ft);
-    if (Array.isArray(s.w)) { this.grade = str(s.w[0]); this.score = num(s.w[1]); this.gained = num(s.w[2]); this.newBest = !!s.w[3]; }
+    if (this.state !== 'map') this.overlay = null;
+    if (Array.isArray(s.w)) {
+      this.grade = str(s.w[0]); this.score = num(s.w[1]); this.gained = num(s.w[2]); this.newBest = !!s.w[3];
+      const M = this.mySave;      // the team won: the guest gets the same coins in its own save
+      if (this.state === 'win' && num(s.id) !== this.gPaid && M) { this.gPaid = num(s.id); if (this.gained > 0 && this.act[this.net.slot]) { M.coins = (M.coins | 0) + this.gained; store.set('tikko-save', M); this.toast('You got ' + this.gained + ' coin' + (this.gained > 1 ? 's' : '') + ' too!'); } }
+    }
     if (Array.isArray(s.m)) {
-      this.mode = 'map'; this.ensureMap(); this.overlay = null; this.near = null; this.hostOv = str(s.ov);
-      Object.assign(this.mp, { x:num(s.m[0]), y:num(s.m[1]), face:num(s.m[2]) < 0 ? -1 : 1, walk:num(s.m[3]), moving:!!s.m[4] });
-      if (s.sv && typeof s.sv === 'object') this.save = Object.assign({}, this.mySave, { clear:(s.sv.c && typeof s.sv.c === 'object') ? s.sv.c : {}, mapCoin:!!s.sv.mc, coins:num(s.sv.co) });
+      this.mode = 'map'; this.ensureMap(); this.hostOv = str(s.ov);
+      if (s.sv && typeof s.sv === 'object') this.save = Object.assign({}, this.mySave, { clear:(s.sv.c && typeof s.sv.c === 'object') ? s.sv.c : {}, mapCoin:!!s.sv.mc });   // coins stay my own
+      const hm = { x:num(s.m[0]), y:num(s.m[1]), face:num(s.m[2]) < 0 ? -1 : 1, walk:num(s.m[3]), moving:!!s.m[4] };
+      this.walkersIn = [[0, hm]];
+      if (Array.isArray(s.mw)) for (const a of s.mw) { const k = Array.isArray(a) ? num(a[0]) : 0; if ((k === 1 || k === 2) && k !== this.net.slot) this.walkersIn.push([k, { x:num(a[1]), y:num(a[2]), face:num(a[3]) < 0 ? -1 : 1, moving:!!a[4] }]); }
+      if (this.state !== 'map') { this.overlay = null; this.near = null; }
+      if (this.state !== 'map' || (prevSt !== 'map' && prevSt !== 'pause') || !this.walkable(this.mp.x, this.mp.y)) {   // start next to P1
+        const sl = this.net.slot, ox = [hm.x - 40 * sl, hm.x + 40 * sl, hm.x - 20 * sl, hm.x + 20 * sl].find(x => this.walkable(x, hm.y)); Object.assign(this.mp, hm, ox !== undefined ? { x:ox } : {});
+      }
       return;
     }
     const lv = ['run', 'run2', 'b1', 'b2', 'b3'].includes(s.lv) ? s.lv : 'b1';
@@ -3489,16 +3545,18 @@ class Game {
     }
   }
   drawGuestUI(t) {     // what the guest sees on top of the mirrored game
-    const st = this.state, msg = st === 'map' ? (this.hostOv === 'shop' ? 'P1 is shopping at Bramble\'s...' : 'P1 is picking a level on the map...')
+    const st = this.state, msg = st === 'map' ? (this.overlay || this.near ? '' : 'Walk and shop as you like. P1 starts the levels.')
       : st === 'pause' ? 'P1 paused the game.' : st === 'win' || st === 'lose' ? 'Waiting for P1 to choose what is next...'
       : (st === 'fight' || st === 'ready') && !(this.duo && this.act[this.net.slot]) ? 'You join at the next level. Watch for now!' : '';
     if (msg) { X.font = '28px ' + FONT; const w = X.measureText(msg).width + 60; rr(W / 2 - w / 2, st === 'map' ? 600 : 660 - 6, w, 52, 16); fs(C.plum, 4); txt(msg, W / 2, (st === 'map' ? 600 : 654) + 27, 28, C.cream); }
     if (this.gMenu) {
       this.guestOK = true;
-      X.fillStyle = 'rgba(28,16,24,0.5)'; X.fillRect(0, 0, W, H); this.panel(340, 200, 600, 300);
-      txt('Leave co-op?', W / 2, 270, 46, C.pump, 'center', 8);
-      this.button(380, 360, 250, 84, 'Stay', () => { this.gMenu = false; }, true, 32);
-      this.button(650, 360, 250, 84, 'Leave', () => { this.gMenu = false; this.net.close(); }, false, 32);
+      const onMap = st === 'map';
+      X.fillStyle = 'rgba(28,16,24,0.5)'; X.fillRect(0, 0, W, H); this.panel(340, 180, 600, onMap ? 380 : 300);
+      txt(onMap ? 'Menu' : 'Leave co-op?', W / 2, 250, 46, C.pump, 'center', 8);
+      this.button(380, 340, 250, 84, 'Stay', () => { this.gMenu = false; }, true, 32);
+      this.button(650, 340, 250, 84, 'Leave co-op', () => { this.gMenu = false; this.net.close(); }, false, 28);
+      if (onMap) this.button(515, 444, 250, 76, 'Equip', () => { this.gMenu = false; this.overlay = { type:'equip' }; }, false, 30);
       this.guestOK = false;
     }
   }
