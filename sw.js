@@ -1,6 +1,6 @@
 // Keeps a copy of the game on the phone so it still opens without Internet.
 // Always tries the network first, so updates show up when online.
-const CACHE = 'tikko-v1';
+const CACHE = 'tikko-v2';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'])).catch(() => {}));
   self.skipWaiting();

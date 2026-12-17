@@ -1,0 +1,11 @@
+# Render.com blueprint: one free web service that runs the co-op server (server/ folder)
+services:
+  - type: web
+    name: tikko-coop
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: server
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /health
