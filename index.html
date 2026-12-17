@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Tikko and the Harvest Grudge</title>
-<meta name="claude:search" content="An original mobile boss-fight game: Tikko, a chibi kid with goggles who shoots glowing orbs from a pointed finger, battles Lord Gourdon, a grumpy giant pumpkin, at dusk, then Baron Strawbones, a giant scarecrow, at night. Run, somersault-jump, dash and switch between four orb weapons with on-screen touch controls through three attack phases. Hand-drawn vintage cartoon look with film grain. Explore a farm world map with a shop, two run-and-gun levels and three bosses, including Old Whirlwick, a grumpy windmill. Two players can team up, each on their own phone: online, or on the same Wi-Fi by scanning each other's QR codes.">
+<meta name="claude:search" content="An original mobile boss-fight game: Tikko, a chibi kid with goggles who shoots glowing orbs from a pointed finger, battles Lord Gourdon, a grumpy giant pumpkin, at dusk, then Baron Strawbones, a giant scarecrow, at night. Run, somersault-jump, dash and switch between four orb weapons with on-screen touch controls through three attack phases. Hand-drawn vintage cartoon look with film grain. Explore a farm world map with a shop, two run-and-gun levels and three bosses, including Old Whirlwick, a grumpy windmill. Buy special moves and handy items at the shop, and pick your starting HP and coins in Setup. Two players can team up, each on their own phone: online, or on the same Wi-Fi by scanning each other's QR codes.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -69,15 +69,32 @@ const SHOP = [
   { id:'fan',  gun:1, price:3 },
   { id:'seek', gun:2, price:3 },
   { id:'coil', gun:3, price:3 },
-  { id:'gear',   charm:1, price:3, name:'Spare Gear',   short:'Gear',   desc:'Start every level with 4 HP instead of 3.' },
+  { id:'gear',   charm:1, price:3, name:'Spare Gear',   short:'Gear',   desc:'Start every level with 1 extra HP.' },
   { id:'boots',  charm:1, price:3, name:'Spring Boots', short:'Boots',  desc:'Jump three times in the air: a triple somersault!' },
   { id:'clover', charm:1, price:3, name:'Lucky Clover', short:'Clover', desc:'Start every level with one special card already full.' },
-  { id:'scarf',  charm:1, price:2, name:'Cozy Scarf',   short:'Scarf',  desc:'After a hit you stay safe (blinking) for longer.' }
+  { id:'scarf',  charm:1, price:2, name:'Cozy Scarf',   short:'Scarf',  desc:'After a hit you stay safe (blinking) for longer.' },
+  { id:'rain',  spec:1, price:4 },
+  { id:'guard', spec:2, price:3 },
+  { id:'swarm', spec:3, price:4 },
+  { id:'honey',  item:1, price:1, name:'Honey Jar',   short:'Honey',  desc:'+1 HP when a level starts.' },
+  { id:'candy',  item:1, price:1, name:'Spark Candy', short:'Candy',  desc:'Start a level with 2 special cards full.' },
+  { id:'lid',    item:1, price:2, name:'Tin Lid',     short:'Lid',    desc:'Blocks the first hit you take in a level.' },
+  { id:'key',    item:1, price:2, name:'Spare Key',   short:'Key',    desc:'Wound down? Spring back up with 2 HP, once.' }
 ];
+// ---- Special moves (the first one is free) ----
+const SPECIALS = [
+  { id:'blast', name:'Lilac Blast',  short:'Blast', col:'#b48ef0', desc:'One big orb flies where you aim and smashes through.' },
+  { id:'rain',  name:'Orb Rain',     short:'Rain',  col:'#f7c95a', desc:'Golden orbs pour down from the sky onto the foe.' },
+  { id:'guard', name:'Bubble Guard', short:'Guard', col:'#9fe0f0', desc:'A bubble keeps you safe for 3 seconds, then 8 orbs burst out.' },
+  { id:'swarm', name:'Star Swarm',   short:'Swarm', col:'#fff3a8', desc:'Five little stars fly out and chase the nearest foe.' }
+];
+const ITEMS = SHOP.filter(i => i.item), ITEM_MAX = 9;
+const GOLD_STEPS = [0, 5, 10, 20, 30, 50, 99];
+const shopTab = it => it.gun ? 'gun' : it.charm ? 'charm' : it.spec ? 'spec' : 'item';
 const CHARMS = SHOP.filter(i => i.charm);
 const P2PAL = { hair:'#b5487a', jacket:'#4a78a8', pants:'#2f3a5a' };   // Pip, player 2
 // keys sent over the network for each player (the host runs the game, the guest draws it)
-const PK = ['x','y','face','vx','vy','ground','inv','dashT','spinT','spinDur','specT','shooting','aimX','aimY','dead','hp','weapon','spark','walk','sx','sy','shY','revT','hits','bounces','specials'];
+const PK = ['x','y','face','vx','vy','ground','inv','dashT','spinT','spinDur','specT','shooting','aimX','aimY','dead','hp','weapon','spark','walk','sx','sy','shY','revT','hits','bounces','specials','shield','block'];
 const BKEYS = new Map();
 function bossKeys(B) {      // the boss fields shared with the guest, in a fixed order
   if (!BKEYS.has(B.constructor)) { const o = new B.constructor(); o.reset(DIFF.normal); BKEYS.set(B.constructor, Object.keys(o).filter(k => typeof o[k] !== 'object')); }
@@ -94,6 +111,7 @@ class NetInput {
     this.mx = n(a[0], -1, 1); this.ay = n(a[1], -1, 1); this.lock = !!a[2]; this.jumpHeld = !!a[3]; this.shoot = !!a[4];
     ['jump', 'dash', 'special', 'swap'].forEach((k, i) => { if (this.last && (+a[5 + i] || 0) > (+this.last[5 + i] || 0)) this.q[k] = true; });
     this.last = a;
+    if (a.length > 9) this.spec = SPECIALS[n(a[9], 0, SPECIALS.length - 1)].id;
   }
   take(n) { const v = this.q[n]; this.q[n] = false; return v; }
 }
@@ -732,7 +750,8 @@ class Player {
   reset() {
     Object.assign(this, { x:230, y:GY, vx:0, vy:0, ground:true, face:1, hp:3, inv:0, dashT:0, dashCd:0, airDash:true,
       fire:0, spark:0, bounceT:0, sx:1, sy:1, walk:0, aimX:1, aimY:0, shooting:false, hits:0, bounces:0, specials:0,
-      dead:false, jumpBuf:0, noCut:false, zig:1, weapon:0, spinT:9, spinDur:0.42, specT:0, airJumps:1, maxAir:1, invHit:1.6, shY:GY });
+      dead:false, jumpBuf:0, noCut:false, zig:1, weapon:0, spinT:9, spinDur:0.42, specT:0, airJumps:1, maxAir:1, invHit:1.6, shY:GY,
+      spec:'blast', shield:0, block:0, keyUp:false, maxHp:3 });
   }
   box() { return [this.x - 15, this.y - 58, this.x + 15, this.y - 4]; }
   update(dt, g) {
@@ -743,7 +762,7 @@ class Player {
       const f = this.vy >= 0 ? g.floorAt(this.x, py, this.y) : null; if (f !== null) { this.y = f; this.vy = 0; }
       return;
     }
-    this.inv = Math.max(0, this.inv - dt); this.spinT += dt; this.specT -= dt; this.dashCd -= dt; this.bounceT -= dt; this.fire -= dt; this.jumpBuf -= dt;
+    this.inv = Math.max(0, this.inv - dt); this.shield = Math.max(0, this.shield - dt); this.spinT += dt; this.specT -= dt; this.dashCd -= dt; this.bounceT -= dt; this.fire -= dt; this.jumpBuf -= dt;
     if (I.take('jump')) {
       this.jumpBuf = 0.12;
       if (!this.ground) {
@@ -797,7 +816,15 @@ class Player {
     if (this.shooting && this.fire <= 0) g.fireWeapon(this);
   }
   hurt(g) {
-    if (this.inv > 0 || this.dead) return;
+    if (this.inv > 0 || this.dead || this.shield > 0) return;
+    if (this.block > 0) {                 // Tin Lid item soaks up this hit
+      this.block--; this.inv = this.invHit; g.useItem('lid'); g.sfx.play('bounce'); g.pop('BLOCKED!', this.x, this.y - 100);
+      ring(this.x, this.y - 30, C.cream, 50); puff(this.x, this.y - 30, 8, '#c8c8d0', 240, 7); return;
+    }
+    if (this.hp <= 1 && this.keyUp) {     // Spare Key item: wind back up
+      this.keyUp = false; this.hp = 2; this.inv = 2.4; this.vy = -600; this.ground = false; g.useItem('key');
+      g.sfx.play('ready'); g.pop('WOUND BACK UP!', this.x, this.y - 100); ring(this.x, this.y - 30, C.gold, 70); puff(this.x, this.y - 30, 12, C.gold, 300, 8); return;
+    }
     this.hp--; this.hits++; this.inv = this.invHit; this.vy = -420; this.ground = false; this.dashT = 0;
     g.hitStop = 0.07; g.shake = 10; g.sfx.play('hit'); g.vibrate(90);
     puff(this.x, this.y - 30, 10, C.ink, 260, 8);
@@ -810,7 +837,15 @@ class Player {
     g.pop('DING!', p.x, p.y - 30);
   }
   draw(t) {
-    if (this.inv > 0 && !this.dead && Math.floor(this.inv * 16) % 2 === 0) return;  // hurt flicker
+    if (!(this.inv > 0 && !this.dead && Math.floor(this.inv * 16) % 2 === 0)) this.drawBody(t);  // hurt flicker
+    if (this.shield > 0 && !this.dead) {   // Bubble Guard
+      const k = Math.min(1, this.shield * 2), w = 1 + Math.sin(t * 9) * 0.04;
+      X.save(); X.globalAlpha = k; X.beginPath(); X.ellipse(this.x, this.y - 32, 52 * w, 56 / w, 0, 0, TAU);
+      X.fillStyle = 'rgba(159,224,240,0.22)'; X.fill(); X.lineWidth = 4; X.strokeStyle = 'rgba(220,250,255,0.9)'; X.stroke();
+      X.beginPath(); X.arc(this.x - 16, this.y - 56, 12, Math.PI * 1.1, Math.PI * 1.6); X.lineWidth = 5; X.strokeStyle = '#fff'; X.stroke(); X.restore();
+    }
+  }
+  drawBody(t) {
     const f = this.face, moving = this.ground && Math.abs(this.vx) > 1 && this.dashT <= 0;
     const sw = moving ? Math.sin(this.walk) : 0, bob = moving ? -Math.abs(Math.cos(this.walk)) * 4 : Math.sin(t * 3) * 1.2;
     const pal = this.pal || {}, SKIN = '#f8d9c4', HAIR = pal.hair || '#2f5d62', JACKET = pal.jacket || C.moss, PANTS = pal.pants || C.plum;
@@ -1721,9 +1756,10 @@ function makeGrain() {
 // ---------------------------------------------------------------------
 class Game {
   constructor(data) {
-    this.settings = Object.assign({ sound:true, vib:true, ctrl:'medium', diff:'normal', weapon:0, stage:1 }, store.get('tikko-settings', {}), (data && data.settings) || {});
+    this.settings = Object.assign({ sound:true, vib:true, ctrl:'medium', diff:'normal', weapon:0, stage:1, spec:'blast', hp:3, gold0:0 }, store.get('tikko-settings', {}), (data && data.settings) || {});
     this.best = store.get('tikko-best', {});
     this.save = Object.assign({ coins:0, own:{}, clear:{}, paid:{}, runCoins:[0, 0, 0, 0, 0], runCoins2:[0, 0, 0, 0, 0], mapCoin:false, mx:300, my:950 }, store.get('tikko-save', {}));
+    if (!this.save.items) this.save.items = {}; if (!this.save.bring) this.save.bring = {};
     if (this.save.charm === undefined) this.save.charm = this.save.own.gear && this.save.gearOn ? 'gear' : null;   // older saves
     this.mp = { x:this.save.mx, y:this.save.my, face:1, walk:0, moving:false }; this.overlay = null; this.near = null;
     this.mode = 'boss'; this.level = 'b1'; this.mapK = 0; this.tg = { x:0, y:0 }; this.R = RUN; this.coinKey = 'runCoins'; this.wind = 0;
@@ -1808,12 +1844,21 @@ class Game {
     const P = this.player, own = this.ownedGuns(); P.reset();
     P.weapon = own.includes(this.settings.weapon | 0) ? this.settings.weapon | 0 : 0;
     const ch = this.save.own[this.save.charm] ? this.save.charm : null;      // the one charm you wear
-    if (ch === 'gear') P.hp = 4;
+    const S = this.save, hp0 = this.startHp(); P.hp = hp0;
+    if (ch === 'gear') P.hp++;
     if (ch === 'boots') { P.maxAir = 2; P.airJumps = 2; }
     if (ch === 'clover') P.spark = 100;
     if (ch === 'scarf') P.invHit = 2.6;
+    P.spec = this.mySpec();
+    const bring = id => S.bring[id] !== false && (S.items[id] | 0) > 0, used = [];   // items in the bag
+    if (bring('honey')) { P.hp++; S.items.honey--; used.push('Honey +1 HP'); }
+    if (bring('candy')) { P.spark = Math.min(500, P.spark + 200); S.items.candy--; used.push('Candy +2 cards'); }
+    if (bring('lid')) { P.block = 1; used.push('Tin Lid ready'); }
+    if (bring('key')) { P.keyUp = true; used.push('Spare Key ready'); }
+    if (used.length) { this.saveGame(); this.toast(used.join(' · ')); }
+    P.maxHp = P.hp;
     this.duo = this.net.host();
-    const Q = this.p2; Q.reset(); Q.pal = P2PAL; Q.I = this.p2in; Q.weapon = 0;
+    const Q = this.p2; Q.reset(); Q.pal = P2PAL; Q.I = this.p2in; Q.weapon = 0; Q.hp = Q.maxHp = hp0; Q.spec = this.p2in.spec || 'blast';
     if (this.duo) { P.x = 260; Q.x = 160; }
     this.boss.reset(this.d); this.boss.st = this.mode === 'boss' ? 'rise' : 'hidden';
     if (this.mode === 'run') this.initRun();
@@ -1838,7 +1883,7 @@ class Game {
     if (!S.allDone && ['run', 'b1', 'b2', 'run2', 'b3'].every(k => S.clear[k])) { S.allDone = true; this.saveGame(); this.toast('Hollowmere Farm is saved! You cleared every level!'); }
   }
   enter() {
-    if (this.state === 'title') this.toMap();
+    if (this.state === 'title') { if (this.setup) this.setup = false; else this.toMap(); }
     else if (this.state === 'pause') this.resume();
     else if (this.state === 'map') { if (this.overlay) this.overlayKey(); else this.mapAction(); }
   }
@@ -1885,7 +1930,7 @@ class Game {
       const b = this.ui[i];
       if (gx >= b.x && gx <= b.x + b.w && gy >= b.y && gy <= b.y + b.h) { this.sfx.play('click'); b.fn(); return; }
     }
-    if (this.state === 'title') this.toMap();
+    if (this.state === 'title' && !this.setup) this.toMap();
   }
 
   // ---- world map ----
@@ -1946,12 +1991,25 @@ class Game {
     this.mp.x = this.save.mx; this.mp.y = this.save.my; this.saveGame(); this.overlay = null; this.start(level);
   }
   owns(id) { return !!this.save.own[id]; }
+  startHp() { return clamp(Math.round(+this.settings.hp) || 3, 1, 9); }
+  mySpec() { const id = this.settings.spec, S = this.mySave || this.save; return id === 'blast' || (S.own && S.own[id] && SPECIALS.some(q => q.id === id)) ? id : 'blast'; }
+  freshSave() { return { coins:GOLD_STEPS.includes(+this.settings.gold0) ? +this.settings.gold0 : 0, own:{}, charm:null, items:{}, bring:{}, clear:{}, paid:{}, runCoins:[0, 0, 0, 0, 0], runCoins2:[0, 0, 0, 0, 0], mapCoin:false, mx:300, my:950 }; }
+  newGame() {
+    this.save = this.freshSave(); this.saveGame(); this.mp = { x:300, y:950, face:1, walk:0, moving:false };
+    this.settings.weapon = 0; this.settings.spec = 'blast'; this.saveSettings(); this.eraseArm = 0;
+    this.toast('A fresh start with ' + this.save.coins + ' coins!');
+  }
+  useItem(id) { if (this.net.guest()) return; const S = this.save; S.items[id] = Math.max(0, (S.items[id] | 0) - 1); this.saveGame(); }
   buy(it) {
     const S = this.save, o = this.overlay;
-    if (this.owns(it.id)) return;
+    if (it.item ? (S.items[it.id] | 0) >= ITEM_MAX : this.owns(it.id)) return;
     if (S.coins < it.price) { o.msg = 'Not enough coins, sprout. Orchard Dash has a few lying around!'; this.sfx.play('lose'); return; }
-    S.coins -= it.price; S.own[it.id] = true; if (it.charm) S.charm = it.id; this.saveGame();
-    o.msg = 'Pleasure doing business! ' + (it.gun ? 'Equip it from the map menu, or swap to it mid-fight.' : 'I put it on you already. You can wear one charm at a time; change it in Equip.');
+    S.coins -= it.price;
+    if (it.item) { S.items[it.id] = (S.items[it.id] | 0) + 1; S.bring[it.id] = true; }
+    else { S.own[it.id] = true; if (it.charm) S.charm = it.id; if (it.spec) { this.settings.spec = it.id; this.saveSettings(); } }
+    this.saveGame();
+    o.msg = 'Pleasure doing business! ' + (it.gun ? 'Equip it from the map menu, or swap to it mid-fight.' : it.spec ? 'Your special card now does that move. Change it in Equip.'
+      : it.item ? 'It goes in your bag and gets used up when it helps. Leave it home in Equip.' : 'I put it on you already. You can wear one charm at a time; change it in Equip.');
     this.sfx.play('coin');
   }
 
@@ -2043,7 +2101,28 @@ class Game {
 
   // ---- spawning helpers ----
   fireSpecial(P) {
-    P = P || this.player; const b = this.pb.get(); if (!b) return; b.own = P;
+    P = P || this.player;
+    const sp = P.spec || 'blast';
+    if (sp !== 'blast') {
+      const orbB = (kind, x, y, vx, vy, dmg, r, life) => { const b = this.pb.get(); if (!b) return null;
+        Object.assign(b, { kind, x, y, vx, vy, dmg, r, life, t:0, st:'', own:P, spec:true }); return b; };
+      const tg = this.seekTarget({ x:P.x, y:P.y - 40 });
+      if (sp === 'rain') {          // golden orbs fall around the target
+        const cx = tg ? tg.x : P.x + P.face * 360;
+        for (let k = 0; k < 9; k++) orbB('rain', cx + (k - 4) * 52 + rand(-14, 14), -40 - (k % 3) * 6, rand(-30, 30), 620 + (k % 3) * 170 + rand(0, 60), 4, 16, 3);
+        ring(P.x, P.y - 40, '#f7c95a', 60);
+      } else if (sp === 'guard') {  // bubble + a ring of orbs
+        P.shield = 3;
+        for (let k = 0; k < 8; k++) { const a = k * TAU / 8; orbB('gorb', P.x + Math.cos(a) * 30, P.y - 32 + Math.sin(a) * 30, Math.cos(a) * 780, Math.sin(a) * 780, 6, 13, 1.4); }
+        ring(P.x, P.y - 32, '#9fe0f0', 70);
+      } else {                      // homing stars
+        for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (k - 2) * 0.5 + (P.face < 0 ? -0.2 : 0.2); orbB('star', P.x, P.y - 50, Math.cos(a) * 520, Math.sin(a) * 520, 5, 12, 3); }
+        ring(P.x, P.y - 50, '#fff3a8', 60);
+      }
+      this.shake = 5; this.sfx.play('special'); P.specT = 0.7; this.auraT = 1.1; this.hitStop = 0.05;
+      return;
+    }
+    const b = this.pb.get(); if (!b) return; b.own = P; b.spec = true;
     b.kind = 'blast'; b.x = P.x + P.aimX * 40; b.y = P.y - 50 + P.aimY * 40; b.vx = P.aimX * 760; b.vy = P.aimY * 760;
     b.r = 34; b.dmg = 22; b.t = 0; this.shake = 6; this.sfx.play('special'); ring(b.x, b.y, '#d9c2ff', 60);
     P.specT = 0.7; this.auraT = 1.1; this.hitStop = 0.06;
@@ -2055,7 +2134,7 @@ class Game {
     const shot = (kind, a, spd, dmg, r, life) => {
       const b = this.pb.get(); if (!b) return null;
       b.kind = kind; b.x = ox; b.y = oy; b.vx = Math.cos(a) * spd; b.vy = Math.sin(a) * spd;
-      b.dmg = dmg; b.r = r; b.t = 0; b.life = life; b.st = ''; b.own = P; return b;
+      b.dmg = dmg; b.r = r; b.t = 0; b.life = life; b.st = ''; b.own = P; b.spec = false; return b;
     };
     if (w.id === 'ink') { const b = shot('shot', ang, 1150, 1.5, 9, 3); if (b) b.y += P.zig * 3; }
     else if (w.id === 'fan') { shot('fan', ang - 0.2, 1000, 1.15, 8, 0.4); shot('fan', ang, 1000, 1.15, 8, 0.4); shot('fan', ang + 0.2, 1000, 1.15, 8, 0.4); }
@@ -2136,7 +2215,7 @@ class Game {
     const P = this.player, B = this.boss;
     this.wind = this.mode === 'boss' && B.st === 'gale' ? -B.windF : 0;
     P.update(dt, this);
-    if (this.duo) { this.p2in.feed(this.net.ok && this.net.peerData() ? this.net.peerData().i : null); this.p2.update(dt, this); this.updDuo(dt); }
+    if (this.duo) { this.p2in.feed(this.net.ok && this.net.peerData() ? this.net.peerData().i : null); this.p2.spec = this.p2in.spec || 'blast'; this.p2.update(dt, this); this.updDuo(dt); }
     if (this.mode === 'run') this.updRun(dt); else B.update(dt, this);
     this.updBullets(dt); this.updEnemies(dt); this.updVines(dt);
   }
@@ -2145,7 +2224,7 @@ class Game {
     for (let i = 0; i < a.length; i++) {
       const b = a[i]; if (!b.on) continue;
       b.t += dt;
-      const tg = b.kind === 'seek' ? this.seekTarget(b) : null;
+      const tg = b.kind === 'seek' || (b.kind === 'star' && b.t > 0.25) ? this.seekTarget(b) : null;
       if (tg) {                                                   // steer toward the boss / nearest foe
         const want = Math.atan2(tg.y - b.y, tg.x - b.x), cur = Math.atan2(b.vy, b.vx);
         let d = want - cur; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU;
@@ -2168,7 +2247,7 @@ class Game {
           if ((b.x - e.x) * (b.x - e.x) + (b.y - ey) * (b.y - ey) > rr2 * rr2) continue;
           if (b.kind === 'blast') { if (e.hitBy === b) continue; e.hitBy = b; } else b.on = false;
           e.hp -= b.dmg; e.flash = 0.06; this.sfx.play('bhit'); puff(b.x, b.y, 3, C.ink, 150, 6);
-          if (b.kind !== 'blast') { const o = b.own || P; o.spark = Math.min(500, o.spark + b.dmg * 1.33); }
+          if (!b.spec) { const o = b.own || P; o.spark = Math.min(500, o.spark + b.dmg * 1.33); }
           if (e.hp <= 0) { e.on = false; puff(e.x, ey, 7, e.type === 'bee' ? C.gold : e.type === 'moth' ? '#d9c8f0' : e.type === 'sprout' ? C.moss : '#9a6332', 280, 9, 900, 'chunk'); ring(e.x, ey, C.cream, 40); }
           break;
         }
@@ -2177,7 +2256,7 @@ class Game {
       if (B.hitTest(b.x, b.y, b.r)) {
         b.on = false;
         if (B.damage(b.dmg, this)) {
-          if (b.kind !== 'blast') { const o = b.own || P; o.spark = Math.min(500, o.spark + b.dmg * 1.33); } this.sfx.play('bhit');
+          if (!b.spec) { const o = b.own || P; o.spark = Math.min(500, o.spark + b.dmg * 1.33); } this.sfx.play('bhit');
         }
         puff(b.x, b.y, b.kind === 'blast' ? 14 : b.kind === 'coil' ? 7 : 3, b.kind === 'coil' ? C.gold : C.ink, b.kind === 'blast' ? 320 : 150, b.kind === 'blast' ? 12 : 6);
         if (b.kind === 'blast') { ring(b.x, b.y, '#d9c2ff', 80); this.shake = 8; }
@@ -2375,6 +2454,14 @@ class Game {
       orb(b.r * 0.8, '#b48ef0');
       X.rotate(t * 10); X.strokeStyle = 'rgba(255,255,255,0.9)'; X.lineWidth = 4;
       for (let k = 0; k < 3; k++) { X.beginPath(); X.arc(0, 0, b.r + 4, k * TAU / 3, k * TAU / 3 + 1.2); X.stroke(); }
+    } else if (b.kind === 'rain' || b.kind === 'gorb') {
+      const col = b.kind === 'rain' ? '#f7c95a' : '#9fe0f0', l = Math.hypot(b.vx, b.vy) || 1;
+      for (let k = 1; k <= 3; k++) { circ(-b.vx / l * k * 9, -b.vy / l * k * 9, b.r * (0.8 - k * 0.15)); X.globalAlpha = 0.45 - k * 0.1; X.fillStyle = col; X.fill(); }
+      X.globalAlpha = 1; orb(b.r * 0.75, col);
+    } else if (b.kind === 'star') {
+      X.rotate(t * 8 + b.x * 0.01); X.beginPath();
+      for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, r = k % 2 ? 7 : 16; X.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      X.closePath(); fs('#fff3a8', 3);
     } else {
       const col = b.kind === 'fan' ? WEAPONS[1].col : b.kind === 'seek' ? WEAPONS[2].col : b.kind === 'coil' ? WEAPONS[3].col : WEAPONS[0].col;
       const r = b.kind === 'coil' ? 12 : b.kind === 'fan' ? 6 : 7;
@@ -2704,7 +2791,8 @@ class Game {
     }
     const P = this.me(), low = P.hp <= 1 && Math.floor(t * 4) % 2 === 0;
     rr(24, 22, 118, 60, 14); fs(low ? C.red : C.cream, 5);
-    txt('HP ' + Math.max(0, P.hp), 83, 54, 36, low ? C.cream : C.ink, 'center', low ? 5 : 0);
+    txt('HP ' + Math.max(0, P.hp), 83, 54, P.hp > 9 ? 30 : 36, low ? C.cream : C.ink, 'center', low ? 5 : 0);
+    if (P.block > 0) { X.save(); X.translate(136, 26); X.scale(0.45, 0.45); this.drawItem('lid', 0); X.restore(); }
     for (let i = 0; i < 5; i++) {
       const x = 158 + i * 34, k = clamp((P.spark - i * 100) / 100, 0, 1), y = 26;
       rr(x, y, 26, 52, 6); fs('rgba(243,233,210,0.35)', 4);
@@ -2737,7 +2825,7 @@ class Game {
       txt(B.koText, 0, 0, 110, C.gold, 'center', 14); X.restore();
     }
     if (this.players().every(q => q.dead) && st === 'fight') txt('WOUND DOWN!', W / 2, 280, 100, C.red, 'center', 14);
-    if (st === 'title') this.drawTitle(t);
+    if (st === 'title') { this.drawTitle(t); if (this.setup) { this.ui.length = 0; this.drawSetup(); } }
     else if (st === 'pause') { if (!this.net.guest()) this.drawPause(); }
     else if (st === 'win') this.drawWin();
     else if (st === 'lose') this.drawLose();
@@ -2785,24 +2873,38 @@ class Game {
     txt("BRAMBLE'S ODDS & ENDS", 640, 82, 46, C.pump, 'center', 8);
     this.drawBramble(235, 470, 0.85, t);
     const tab = o.tab || 'gun';
-    this.button(70, 296, 160, 62, 'Guns', () => { o.tab = 'gun'; }, tab === 'gun', 28);
-    this.button(244, 296, 160, 62, 'Charms', () => { o.tab = 'charm'; }, tab === 'charm', 28);
+    [['gun', 'Guns'], ['charm', 'Charms'], ['spec', 'Specials'], ['item', 'Items']].forEach(([k, l], i) =>
+      this.button(450 + i * 193, 104, 180, 58, l, () => { o.tab = k; }, tab === k, 28));
     const bub = this.wrap(o.msg, 300, 24);
     rr(70, 130, 330, 30 + bub.length * 30, 16); fs('#fffaf0', 4); bub.forEach((l, i) => txt(l, 235, 160 + i * 30, 24, C.ink));
     rr(80, 590, 150, 60, 14); fs(C.cream, 4); this.coinIcon(112, 620, 17); txt('× ' + S.coins, 175, 622, 30, C.ink);
     this.button(250, 584, 170, 72, 'Leave', () => { this.overlay = null; }, false, 30);
-    SHOP.filter(it => (tab === 'gun') === !!it.gun).forEach((it, i) => {
-      const x = 450 + (i % 2) * 385, y = 120 + Math.floor(i / 2) * 280, w = 365, h = 260, own = this.owns(it.id);
-      const name = it.gun ? WEAPONS[it.gun].name : it.name, desc = it.gun ? WEAPONS[it.gun].desc.split(': ')[1] : it.desc;
+    SHOP.filter(it => shopTab(it) === tab).forEach((it, i) => {
+      const x = 450 + (i % 2) * 385, y = 176 + Math.floor(i / 2) * 252, w = 365, h = 240, cnt = it.item ? (S.items[it.id] | 0) : 0;
+      const own = it.item ? cnt >= ITEM_MAX : this.owns(it.id), sp = it.spec && SPECIALS[it.spec];
+      const name = it.gun ? WEAPONS[it.gun].name : sp ? sp.name : it.name, desc = it.gun ? WEAPONS[it.gun].desc.split(': ')[1] : sp ? sp.desc : it.desc;
       rr(x, y, w, h, 18); fs(own ? '#e3d6b6' : '#fffaf0', 5);
-      if (it.gun) { X.save(); X.translate(x + 56, y + 62); orb(22, WEAPONS[it.gun].col); X.restore(); }
-      else { X.save(); X.translate(x + 56, y + 62); this.drawCharm(it.id, t); X.restore(); }
-      txt(name, x + 104, y + 52, 32, C.ink, 'left');
-      txt(it.gun ? 'Gun' : 'Charm', x + 104, y + 84, 22, C.plum2, 'left');
-      this.wrap(desc, w - 40, 22).forEach((l, k) => txt(l, x + 20, y + 130 + k * 28, 22, C.ink, 'left'));
-      if (own) txt(it.charm && S.charm === it.id ? 'Owned · Wearing' : 'Owned', x + w / 2, y + 218, 32, C.moss2);
-      else { this.coinIcon(x + 40, y + 216, 15); txt(String(it.price), x + 72, y + 218, 30, C.ink); this.button(x + 150, y + 178, 195, 72, 'Buy', () => this.buy(it), true, 30); }
+      X.save(); X.translate(x + 56, y + 58);
+      if (it.gun) orb(22, WEAPONS[it.gun].col); else if (sp) this.drawSpecIcon(sp.id, t); else if (it.item) this.drawItem(it.id, t); else this.drawCharm(it.id, t);
+      X.restore();
+      txt(name, x + 104, y + 46, 32, C.ink, 'left');
+      txt(it.gun ? 'Gun' : sp ? 'Special move' : it.item ? 'Item · used up · you have ' + cnt : 'Charm', x + 104, y + 78, 22, C.plum2, 'left');
+      this.wrap(desc, w - 40, 22).slice(0, 3).forEach((l, k) => txt(l, x + 20, y + 116 + k * 26, 22, C.ink, 'left'));
+      if (own) txt(it.item ? 'Bag full (' + ITEM_MAX + ')' : it.charm && S.charm === it.id ? 'Owned · Wearing' : sp && this.settings.spec === it.id ? 'Owned · Equipped' : 'Owned', x + w / 2, y + 204, 30, C.moss2);
+      else { this.coinIcon(x + 40, y + 204, 15); txt(String(it.price), x + 72, y + 206, 30, C.ink); this.button(x + 150, y + 174, 195, 56, 'Buy', () => this.buy(it), true, 30); }
     });
+  }
+  drawSpecIcon(id, t) {    // little icons for each special move (drawn around 0,0)
+    if (id === 'rain') { for (let k = 0; k < 3; k++) { const y = ((t * 50 + k * 22) % 60) - 30; X.save(); X.translate((k - 1) * 18, y); orb(8, '#f7c95a'); X.restore(); } }
+    else if (id === 'guard') { circ(0, 0, 28 + Math.sin(t * 6) * 2); X.fillStyle = 'rgba(159,224,240,0.35)'; X.fill(); X.lineWidth = 4; X.strokeStyle = C.ink; X.stroke(); X.beginPath(); X.arc(-8, -10, 9, Math.PI, Math.PI * 1.6); X.strokeStyle = '#fff'; X.stroke(); }
+    else if (id === 'swarm') { for (let k = 0; k < 3; k++) { X.save(); X.translate(Math.cos(t * 2 + k * 2.1) * 16, Math.sin(t * 2 + k * 2.1) * 16); X.rotate(t * 4); X.beginPath(); for (let j = 0; j < 10; j++) { const a = j * Math.PI / 5, r = j % 2 ? 4 : 10; X.lineTo(Math.cos(a) * r, Math.sin(a) * r); } X.closePath(); fs('#fff3a8', 2.5); X.restore(); } }
+    else orb(22, '#b48ef0');
+  }
+  drawItem(id, t) {        // little icons for each item (drawn around 0,0)
+    if (id === 'honey') { rr(-20, -16, 40, 40, 10); fs('#f2b43c', 4); rr(-22, -26, 44, 12, 4); fs('#c0573a', 3.5); txt('+1', 0, 6, 20, C.ink); }
+    else if (id === 'candy') { X.rotate(Math.sin(t * 2) * 0.2); X.beginPath(); X.moveTo(-14, 0); X.lineTo(-30, -12); X.lineTo(-30, 12); X.closePath(); fs('#f59ac0', 3); X.beginPath(); X.moveTo(14, 0); X.lineTo(30, -12); X.lineTo(30, 12); X.closePath(); fs('#f59ac0', 3); circ(0, 0, 16); fs(C.gold, 4); }
+    else if (id === 'lid') { X.beginPath(); X.ellipse(0, 6, 30, 22, 0, 0, TAU); fs('#c8c8d0', 4); X.beginPath(); X.ellipse(0, 4, 18, 12, 0, 0, TAU); X.lineWidth = 3; X.strokeStyle = '#8a8a96'; X.stroke(); rr(-8, -24, 16, 12, 5); fs('#8a8a96', 3); }
+    else { X.rotate(-0.5 + Math.sin(t * 3) * 0.1); circ(0, -14, 14); fs(C.gold, 4); circ(0, -14, 5); fs('#efe2c4', 2.5); rr(-4, -2, 8, 32, 3); fs(C.gold, 3.5); X.fillStyle = C.gold; X.fillRect(4, 14, 10, 6); X.fillRect(4, 24, 7, 5); }
   }
   drawCharm(id, t) {      // little icons for each charm (drawn around 0,0)
     if (id === 'gear') {
@@ -2824,23 +2926,30 @@ class Game {
     }
   }
   drawEquip() {
-    const S = this.save, st = this.settings;
-    this.panel(170, 60, 940, 600);
-    txt('EQUIP', W / 2, 120, 56, C.pump, 'center', 9);
-    txt('Starting gun (you can still swap in a fight)', W / 2, 172, 26, C.ink);
-    WEAPONS.forEach((w, i) => {
-      const own = i === 0 || S.own[w.id], x = 210 + (i % 2) * 440, y = 200 + Math.floor(i / 2) * 104;
-      this.button(x, y, 420, 88, own ? w.name : 'Locked (shop)', () => { if (own) { st.weapon = i; this.saveSettings(); } else this.toast('Buy it at Bramble\'s wagon first.'); }, own && (st.weapon | 0) === i, 32);
-    });
-    txt('Charm (wear one at a time)', W / 2, 420, 28, C.ink);
+    const S = this.save, st = this.settings, row = (opts, y, h, size) => {
+      const bw = Math.min(250, (940 - (opts.length - 1) * 10) / opts.length), x0 = W / 2 - (opts.length * (bw + 10) - 10) / 2;
+      opts.forEach((o, i) => this.button(x0 + i * (bw + 10), y, bw, h, o[0], o[1], o[2], size));
+    };
+    this.panel(120, 20, 1040, 680);
+    txt('EQUIP', W / 2, 66, 48, C.pump, 'center', 8);
+    txt('Starting gun (you can still swap in a fight)', W / 2, 110, 24, C.ink);
+    row(WEAPONS.map((w, i) => { const own = i === 0 || S.own[w.id]; return [own ? w.name : 'Locked', () => { if (own) { st.weapon = i; this.saveSettings(); } else this.toast('Buy it at Bramble\'s wagon first.'); }, own && (st.weapon | 0) === i]; }), 128, 60, 28);
+    txt('Special move', W / 2, 222, 24, C.ink);
+    const spec = this.mySpec();
+    row(SPECIALS.map(q => { const own = q.id === 'blast' || S.own[q.id]; return [own ? q.name : 'Locked', () => { if (own) { st.spec = q.id; this.saveSettings(); } else this.toast('Buy it at Bramble\'s wagon first.'); }, own && spec === q.id]; }), 240, 60, 28);
+    txt(SPECIALS.find(q => q.id === spec).desc, W / 2, 322, 22, C.plum2);
+    txt('Charm (wear one at a time)', W / 2, 362, 24, C.ink);
     const mine = CHARMS.filter(c => S.own[c.id]);
     if (mine.length) {
-      const opts = [null].concat(mine.map(c => c.id)), bw = 166, x0 = W / 2 - (opts.length * (bw + 10) - 10) / 2;
-      opts.forEach((id, i) => this.button(x0 + i * (bw + 10), 440, bw, 66, id ? CHARMS.find(c => c.id === id).short : 'None', () => { S.charm = id; this.saveGame(); }, S.charm === id || (!id && !S.own[S.charm]), 28));
+      row([[null]].concat(mine.map(c => [c.id])).map(([id]) => [id ? CHARMS.find(c => c.id === id).short : 'None', () => { S.charm = id; this.saveGame(); }, S.charm === id || (!id && !S.own[S.charm])]), 380, 58, 28);
       const cur = CHARMS.find(c => c.id === S.charm && S.own[c.id]);
-      txt(cur ? cur.name + ': ' + cur.desc : 'No charm worn.', W / 2, 536, 24, C.plum2);
-    } else txt('No charm yet. Bramble sells some!', W / 2, 480, 28, C.plum2);
-    this.button(530, 566, 220, 76, 'Done', () => { this.overlay = null; }, true, 32);
+      txt(cur ? cur.name + ': ' + cur.desc : 'No charm worn.', W / 2, 460, 22, C.plum2);
+    } else txt('No charm yet. Bramble sells some!', W / 2, 410, 24, C.plum2);
+    txt('Items to bring (tap to bring or leave home)', W / 2, 500, 24, C.ink);
+    row(ITEMS.map(it => { const n = S.items[it.id] | 0, on = n > 0 && S.bring[it.id] !== false;
+      return [it.short + ' ×' + n + (n ? (on ? ' · On' : ' · Off') : ''), () => { if (!n) { this.toast('None left. Bramble sells ' + it.name + 's.'); return; } S.bring[it.id] = !on; this.saveGame(); }, on]; }), 518, 58, 26);
+    txt('Honey and Candy are used when a level starts. Lid and Key only when they save you.', W / 2, 600, 21, C.plum2);
+    this.button(530, 622, 220, 64, 'Done', () => { this.overlay = null; }, true, 30);
   }
   // ---- co-op lobby ----
   typeDigit(d) { if (d === 'del') this.typed = (this.typed || '').slice(0, -1); else if ((this.typed || '').length < 4) this.typed = (this.typed || '') + d; }
@@ -2887,7 +2996,7 @@ class Game {
       else if (host) { txt('Your code', W / 2, 190, 32, C.ink); txt(N.code, W / 2, 270, 110, C.plum2, 'center', 0); }
       else txt('Code ' + N.code, W / 2, 220, 44, C.plum2);
       txt(N.ok ? (host ? 'P2 (Pip) is here! Tap Start.' : 'Connected! P1 picks the level.') : (host ? 'Waiting for P2 to type this code...' : 'Looking for P1...'), W / 2, 370, 34, N.ok ? C.moss2 : C.ink);
-      txt(host ? 'P1 walks the map. Coins and progress are saved on this phone.' : 'You play Pip. Stand next to a downed partner to revive them.', W / 2, 420, 24, C.plum2);
+      txt(host ? 'P1 walks the map. Both start with HP ' + this.startHp() + '. Coins are saved on this phone.' : 'You play Pip. Stand next to a downed partner to revive them.', W / 2, 420, 24, C.plum2);
       if (host && N.ok) this.button(490, 470, 300, 84, 'Start', () => this.toMap(), true, 34);
       this.button(490, 572, 300, 76, 'Leave co-op', () => N.close(), false, 28);
     }
@@ -2984,7 +3093,7 @@ class Game {
     this.toastT -= dt; updLeaves(dt, this.t); updParts(dt);
     // send my buttons
     I.poll(); ['jump', 'dash', 'special', 'swap'].forEach((k, i) => { if (I.take(k)) N.cnt[i]++; });
-    const inp = [I.mx, I.ay, I.lock ? 1 : 0, I.jumpHeld ? 1 : 0, I.shoot ? 1 : 0].concat(N.cnt), key = inp.join();
+    const inp = [I.mx, I.ay, I.lock ? 1 : 0, I.jumpHeld ? 1 : 0, I.shoot ? 1 : 0].concat(N.cnt, [Math.max(0, SPECIALS.findIndex(q => q.id === this.mySpec()))]), key = inp.join();
     if (key !== N.sentIn && N.r) { N.sentIn = key; N.r.presence({ i: inp }).catch(() => {}); }
     this.sfx.music(this.settings.sound && N.ok && (this.state === 'fight' || this.state === 'ready' || this.state === 'map'));
     const pd = N.peerData(), s = pd && pd.s;
@@ -3050,14 +3159,34 @@ class Game {
     this.button(330, 360, 300, 88, fsOn ? 'Exit full screen' : 'Full screen', () => this.fullscreen(), false, 32);
     this.button(650, 360, 300, 88, 'Mode: ' + (S.diff === 'easy' ? 'Easy' : 'Normal'), () => { S.diff = S.diff === 'easy' ? 'normal' : 'easy'; this.saveSettings(); this.showBoss(); }, false, 32);
     this.button(490, 560, 300, 80, this.net.host() ? 'Co-op: P2 here' : 'Co-op (2 phones)', () => { this.state = 'coop'; this.typed = ''; }, this.net.host(), 30);
+    this.button(24, 24, 206, 64, 'Setup', () => { this.setup = true; this.eraseArm = 0; }, false, 28);
     const done = ['run', 'b1', 'b2', 'run2', 'b3'].filter(k => SV.clear[k]).length;
     txt('Coins: ' + SV.coins + '   ·   Levels cleared: ' + done + ' / 5', W / 2, 490, 32, C.gold, 'center', 7);
     this.button(1050, 24, 206, 64, this.eraseArm > this.t ? 'Tap again!' : 'New game', () => {
-      if (this.eraseArm > this.t) { this.save = { coins:0, own:{}, charm:null, clear:{}, paid:{}, runCoins:[0, 0, 0, 0, 0], runCoins2:[0, 0, 0, 0, 0], mapCoin:false, mx:300, my:950 }; this.saveGame(); this.mp = { x:300, y:950, face:1, walk:0, moving:false }; this.settings.weapon = 0; this.saveSettings(); this.eraseArm = 0; this.toast('Save erased. A fresh start!'); }
+      if (this.eraseArm > this.t) this.newGame();
       else { this.eraseArm = this.t + 3; this.toast('Tap "New game" again to erase your progress.'); }
     }, false, 26);
     if (!this.touch) txt('Arrows move · ↑ aim · Z jump · X shoot · C dash · V special · Q swap · Esc pause', W / 2, 680, 24, C.cream, 'center', 5);
     else txt('Left thumb: move & aim  ·  Right thumb: jump, shoot, dash, special, swap', W / 2, 680, 26, C.cream, 'center', 5);
+  }
+  drawSetup() {          // starting HP and coins
+    const S = this.settings, gi = Math.max(0, GOLD_STEPS.indexOf(+S.gold0)), hp = this.startHp();
+    X.fillStyle = 'rgba(28,16,24,0.55)'; X.fillRect(0, 0, W, H);
+    this.panel(250, 50, 780, 620);
+    txt('SETUP', W / 2, 110, 52, C.pump, 'center', 9);
+    const stepper = (y, label, val, minus, plus) => {
+      txt(label, W / 2, y, 28, C.ink);
+      this.button(400, y + 26, 100, 76, '−', minus, false, 44); this.button(780, y + 26, 100, 76, '+', plus, false, 44);
+      rr(520, y + 26, 240, 76, 16); fs('#fffaf0', 4); txt(val, W / 2, y + 66, 40, C.plum2);
+    };
+    stepper(170, 'HP at the start of each level', 'HP ' + hp, () => { S.hp = Math.max(1, hp - 1); this.saveSettings(); }, () => { S.hp = Math.min(9, hp + 1); this.saveSettings(); });
+    txt('For both players in co-op (the host\'s setting counts).', W / 2, 300, 22, C.plum2);
+    stepper(350, 'Coins for a New game', GOLD_STEPS[gi] + ' coins', () => { S.gold0 = GOLD_STEPS[Math.max(0, gi - 1)]; this.saveSettings(); }, () => { S.gold0 = GOLD_STEPS[Math.min(GOLD_STEPS.length - 1, gi + 1)]; this.saveSettings(); });
+    txt('Used when you start a New game. In co-op, coins go to the host.', W / 2, 480, 22, C.plum2);
+    this.button(300, 556, 330, 80, this.eraseArm > this.t ? 'Tap again to erase!' : 'New game now', () => {
+      if (this.eraseArm > this.t) { this.newGame(); this.setup = false; } else { this.eraseArm = this.t + 3; this.toast('This erases your progress. Tap again to be sure.'); }
+    }, false, 28);
+    this.button(650, 556, 330, 80, 'Done', () => { this.setup = false; this.eraseArm = 0; }, true, 32);
   }
   drawPause() {
     X.fillStyle = 'rgba(28,16,24,0.55)'; X.fillRect(0, 0, W, H);
