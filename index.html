@@ -328,28 +328,37 @@ async function shareText(t) {
 // ---- Run & gun level "Orchard Dash" (world x in pixels, ground at GY) ----
 const RUN = {
   len: 6400, gate: 6250,
-  ground: [[0, 1500], [1680, 2600], [2800, 3900], [4100, 5200], [5380, 6400]],
+  // ground strips; the gaps between them are pits (a fall costs 1 HP, then you pop back up)
+  ground: [[0, 1500], [1680, 2600], [2800, 3250], [3420, 3900], [4100, 4600], [4780, 5200], [5380, 6400]],
   plats: [[600,470,180],[900,400,160],[1560,480,120],[2100,430,200],[2450,330,150],[3200,450,180],[3500,360,160],
           [3800,270,120],[4400,460,200],[4700,380,160],[5050,300,140],[5600,450,200]],
   coins: [[980,330],[2525,260],[3860,200],[4000,520],[5120,230]],
-  nuts: [900,1300,2000,2350,3000,3400,4500,4850,5500,5800],
+  nuts: [900,1300,2000,2350,3000,3600,4450,4850,5500,5800],
   bees: [1700,2700,3600,4300,5300,6000],
-  sprouts: [2250,3350,4950,5950],
+  sprouts: [2250,3550,4950,5950],
+  thorns: [1150,2480,2980,5650],          // bramble bushes: jump over them
+  logs: [3800,6150],                      // logs that roll toward you once they come on screen
+  hogs: [1950,4350,5850],                 // hedgehogs: curl up, then roll at you
+  crows: [2750,4900],                     // crows drop seeds from above
   puffs: [[4250,430],[1610,380]]
 };
 // ---- Run & gun level 2 "Cornfield Chase" (night, across the river) ----
 const RUN2 = {
   len: 7200, gate: 7050, night: true,
-  ground: [[0, 1300], [1500, 2300], [2550, 3300], [3550, 4300], [4550, 5500], [5750, 6500], [6700, 7200]],
+  ground: [[0, 1300], [1500, 2300], [2550, 3300], [3550, 4300], [4550, 4950], [5300, 5500], [5750, 6500], [6700, 7200]],
   plats: [[700,460,160],[1000,380,140],[1350,470,120],[1800,440,180],[2150,330,140],[2380,450,120],[2800,440,160],[3100,310,140],
-          [3400,460,110],[3800,430,180],[4100,340,140],[4400,450,110],[4900,440,160],[5200,330,150],[5580,460,120],[6000,440,180],
+          [3400,460,110],[3800,430,180],[4100,340,140],[4400,450,110],[4980,470,150],[5200,330,150],[5580,460,120],[6000,440,180],
           [6300,320,140],[6560,460,100]],
   coins: [[1060,310],[2210,260],[3160,240],[5260,260],[6360,250]],
-  nuts: [900,1700,2000,2700,3000,3900,4200,4700,5000,6100,6400],
+  nuts: [900,1700,2000,2700,3000,3900,4200,4700,5400,6100,6400],
   bees: [],
   moths: [1600,2600,3500,4600,5400,6200,6800],
-  sprouts: [2050,3150,4000,5300,6950],
-  puffs: [[1400,370],[2430,360],[4430,350],[6600,360]]
+  sprouts: [2050,3150,4000,5440,6950],
+  thorns: [1150,2950,4660,6250],
+  logs: [3250,6450],
+  hogs: [2120,3700,5900],
+  crows: [1900,4500,6650],
+  puffs: [[1400,370],[2430,360],[4430,350],[6600,360],[5130,380]]
 };
 const RUNS = { run: RUN, run2: RUN2 };
 const FALL = new Set(['acorn', 'needle', 'flour']);   // things that drop from the sky with a shadow warning
@@ -2039,6 +2048,10 @@ class Game {
     for (const x of this.R.bees) r.ents.push({ type:'bee', x, y:440, y0:rand(400, 490), vy:0, hp:2, r:18, on:true, act:false, t:rand(0, 3), flash:0, cd:0, n:0 });
     for (const x of this.R.sprouts) r.ents.push({ type:'sprout', x, y:GY, vy:0, hp:6, r:26, on:true, act:false, t:0, flash:0, cd:1.2, n:0 });
     for (const x of (this.R.moths || [])) r.ents.push({ type:'moth', x, y:320, y0:rand(260, 380), vy:0, vx:0, st:0, hp:2, r:20, on:true, act:false, t:rand(0, 3), flash:0, cd:0, n:0 });
+    for (const x of (this.R.thorns || [])) r.ents.push({ type:'thorn', x, y:GY, vy:0, hp:1, r:24, on:true, act:false, t:0, flash:0, cd:0, n:0 });
+    for (const x of (this.R.logs || [])) r.ents.push({ type:'log', x, y:GY, vy:0, hp:1, r:28, on:true, act:false, t:0, flash:0, cd:0, n:0 });
+    for (const x of (this.R.hogs || [])) r.ents.push({ type:'hog', x, y:GY, vy:0, vx:0, st:0, hp:4, r:22, on:true, act:false, t:0, flash:0, cd:0, n:0 });
+    for (const x of (this.R.crows || [])) r.ents.push({ type:'crow', x, y:150, y0:rand(130, 170), vy:0, hp:2, r:20, on:true, act:false, t:rand(0, 3), flash:0, cd:0.6, n:0 });
     for (const q of this.R.puffs) r.ents.push({ type:'puff', x:q[0], y:q[1], vy:0, hp:1, r:16, on:true, act:true, t:rand(0, 3), flash:0, cd:0, n:0 });
     this.R.coins.forEach((q, i) => r.ents.push({ type:'coin', x:q[0], y:q[1], vy:0, hp:1, r:20, on:true, act:true, t:i, flash:0, cd:0, n:i }));
     this.player.x = 120; this.p2.x = 60; this.player.lastSafe = this.p2.lastSafe = 120;
@@ -2049,8 +2062,9 @@ class Game {
     if (y >= GY && py <= GY + 2) for (const g of this.R.ground) if (x > g[0] - 8 && x < g[1] + 8) return GY;
     return null;
   }
-  entY(e) { return e.type === 'nut' ? e.y - 22 : e.type === 'sprout' ? e.y - 58 : e.y; }
-  isFoe(e) { return e.type === 'nut' || e.type === 'bee' || e.type === 'sprout' || e.type === 'moth'; }
+  entY(e) { return e.type === 'nut' || e.type === 'hog' ? e.y - 22 : e.type === 'sprout' ? e.y - 58 : e.type === 'log' ? e.y - 28 : e.type === 'thorn' ? e.y - 16 : e.y; }
+  isFoe(e) { return e.type === 'nut' || e.type === 'bee' || e.type === 'sprout' || e.type === 'moth' || e.type === 'hog' || e.type === 'crow'; }
+  onGround(x) { return this.R.ground.some(g => x > g[0] && x < g[1]); }
   updRun(dt) {
     const r = this.run, d = this.d, P = this.target(), L = this.lead(), PS = this.players();
     r.camX += (clamp(L.x - 420, 0, this.R.len - W) - r.camX) * Math.min(1, dt * 5);
@@ -2073,6 +2087,19 @@ class Game {
         if (e.y > H + 80) e.on = false;
       } else if (e.type === 'bee') {
         e.x -= 150 * d.spd * dt; e.y = e.y0 + Math.sin(e.t * 3) * 45;
+      } else if (e.type === 'thorn') {
+        // just sits there; touching it hurts (checked below)
+      } else if (e.type === 'log' || e.type === 'hog') {   // things that roll along the ground and can drop into pits
+        if (e.type === 'log') e.x -= 200 * d.spd * dt;
+        else if (e.st === 0) { e.x -= 55 * d.spd * dt; if (Math.abs(P.x - e.x) < 420 && !P.dead && e.cd <= 0) { e.st = 1; e.cd = 0.7 * d.tel; this.sfx.play('buzz'); } else e.cd -= dt; }
+        else if (e.st === 1) { e.cd -= dt; if (e.cd <= 0) { e.st = 2; e.vx = (P.x < e.x ? -1 : 1) * 380 * d.spd; e.cd = 2.2; } }
+        else { e.x += e.vx * dt; e.cd -= dt; if (e.cd <= 0) { e.st = 0; e.cd = 1.5; } }
+        e.vy += 2000 * dt; e.y += e.vy * dt;
+        if (this.onGround(e.x) && e.y >= GY && e.y < GY + 40) { e.y = GY; e.vy = 0; }
+        if (e.y > H + 80) e.on = false;
+      } else if (e.type === 'crow') {                   // flies over and drops seeds
+        e.x -= 120 * d.spd * dt; e.y = e.y0 + Math.sin(e.t * 2) * 20; e.cd -= dt;
+        if (e.cd <= 0 && Math.abs(e.x - P.x) < 50 && !P.dead) { e.cd = 2.6 / d.spd; this.crowSeed(e); }
       } else if (e.type === 'moth') {                   // flutters in, flashes, then dives at Tikko
         if (e.st === 0) {
           e.x -= 110 * d.spd * dt; e.y = e.y0 + Math.sin(e.t * 2.5) * 30;
@@ -2098,6 +2125,11 @@ class Game {
     }
     if (!r.done && !L.dead && L.x >= this.R.gate) { r.done = true; r.doneT = 1.3; for (const Q of PS) Q.inv = 99; this.sfx.play('win'); this.pop('MADE IT!', L.x, L.y - 120); }
     if (r.done) { r.doneT -= dt; if (r.doneT <= 0 && this.state === 'fight') this.onWin(); }
+  }
+  crowSeed(e) {
+    const p = this.eb.get(); if (!p) return;
+    p.kind = 'seed'; p.x = e.x; p.y = e.y + 18; p.r = 13; p.t = 0; p.tel = 0; p.ang = 0; p.vx = 0; p.vy = 80; p.golden = (++e.n % 2 === 0);
+    this.sfx.play('spit');
   }
   runSeed(e) {
     const p = this.eb.get(); if (!p) return;
@@ -2605,6 +2637,12 @@ class Game {
         if ((x / 54) % 3 === 0) { blob(x + 20, GY + 50 + (x % 5) * 8, 8, 5, 0.1, x, 8); fs('#7b5a48', 3); }
       }
     }
+    for (let i = 0; i + 1 < this.R.ground.length; i++) {          // signs before pits
+      const sx = this.R.ground[i][1] - 70; if (sx < cx - 60 || sx > cx + W + 60) continue;
+      X.fillStyle = '#7a4a30'; X.fillRect(sx - 4, GY - 70, 8, 72);
+      X.beginPath(); X.moveTo(sx - 30, GY - 92); X.lineTo(sx + 22, GY - 92); X.lineTo(sx + 40, GY - 74); X.lineTo(sx + 22, GY - 56); X.lineTo(sx - 30, GY - 56); X.closePath(); fs('#d89a62', 4);
+      txt('JUMP', sx + 2, GY - 73, 18, C.ink);
+    }
     for (const q of this.R.plats) {
       if (q[0] + q[2] < cx - 20 || q[0] > cx + W + 20) continue;
       X.fillStyle = 'rgba(28,16,24,0.3)'; X.beginPath(); X.ellipse(q[0] + q[2] / 2, q[1] + 40, q[2] * 0.4, 7, 0, 0, TAU); X.fill();
@@ -2645,6 +2683,38 @@ class Game {
       X.beginPath(); X.ellipse(0, 0, 14, 7, 0, 0, TAU); fs(col('#9a86b8'), 3);
       circ(-11, -2, 3); X.fillStyle = '#ff5a3c'; X.fill();
       X.strokeStyle = C.ink; X.lineWidth = 2; X.beginPath(); X.moveTo(-12, -4); X.quadraticCurveTo(-22, -16, -18, -22); X.moveTo(-12, -2); X.quadraticCurveTo(-26, -8, -26, -14); X.stroke();
+    } else if (e.type === 'thorn') {                  // bramble bush with thorns
+      blob(0, -14, 34, 18, 0.12, e.x, 12); fs('#4e6b2f', 4);
+      blob(-8, -24, 18, 12, 0.12, e.x + 3, 10); fs('#5f7a3a', 3);
+      X.fillStyle = C.cream; X.strokeStyle = C.ink; X.lineWidth = 2;
+      for (let k = 0; k < 7; k++) { const a = -Math.PI + k * Math.PI / 6, cx = Math.cos(a) * 30, cy = -14 + Math.sin(a) * 18;
+        X.beginPath(); X.moveTo(cx - 5, cy); X.lineTo(cx + Math.cos(a) * 12, cy + Math.sin(a) * 12); X.lineTo(cx + 5, cy); X.closePath(); X.fill(); X.stroke(); }
+      circ(10, -18, 4); fs(C.red, 2);
+    } else if (e.type === 'log') {                    // rolling log
+      X.translate(0, -28); X.rotate(-e.x / 28);
+      circ(0, 0, 28); fs('#8a5a44', 4.5); circ(0, 0, 18); fs('#c89a6a', 3); circ(0, 0, 8); X.lineWidth = 2.5; X.strokeStyle = '#8a5a44'; X.stroke();
+      X.beginPath(); X.moveTo(0, -18); X.lineTo(0, -28); X.lineWidth = 4; X.strokeStyle = C.ink; X.stroke();
+    } else if (e.type === 'hog') {                    // hedgehog: walks, curls up (warning), rolls
+      if (e.st === 1) { circ(0, -22, 34 + Math.sin(t * 30) * 5); X.fillStyle = 'rgba(255,90,60,0.4)'; X.fill(); }
+      if (e.st >= 1) {
+        X.translate(0, -22); X.rotate(e.st === 2 ? e.x / 22 : Math.sin(t * 40) * 0.1);
+        for (let k = 0; k < 12; k++) { const a = k * TAU / 12; X.beginPath(); X.moveTo(Math.cos(a - 0.25) * 18, Math.sin(a - 0.25) * 18); X.lineTo(Math.cos(a) * 30, Math.sin(a) * 30); X.lineTo(Math.cos(a + 0.25) * 18, Math.sin(a + 0.25) * 18); X.closePath(); fs(col('#5e4a3a'), 2.5); }
+        circ(0, 0, 20); fs(col('#7a5e48'), 3.5); circ(-8, 4, 3); X.fillStyle = C.ink; X.fill();
+      } else {
+        const w = Math.sin(e.t * 10) * 3;
+        for (let k = 0; k < 9; k++) { const a = Math.PI + 0.3 + k * 0.32; X.beginPath(); X.moveTo(6 + Math.cos(a - 0.2) * 18, -16 + Math.sin(a - 0.2) * 18); X.lineTo(6 + Math.cos(a) * 32, -16 + Math.sin(a) * 30); X.lineTo(6 + Math.cos(a + 0.2) * 18, -16 + Math.sin(a + 0.2) * 18); X.closePath(); fs(col('#5e4a3a'), 2.5); }
+        X.beginPath(); X.ellipse(4, -16, 24, 16, 0, 0, TAU); fs(col('#7a5e48'), 3.5);
+        X.beginPath(); X.ellipse(-18, -12, 12, 9, 0.2, 0, TAU); fs(col('#e8cfa6'), 3); circ(-29, -11, 3.5); X.fillStyle = C.ink; X.fill();
+        circ(-16, -15, 2.6); X.fill(); X.fillRect(-6 + w, -3, 5, 4); X.fillRect(10 - w, -3, 5, 4);
+      }
+    } else if (e.type === 'crow') {                   // crow carrying seeds
+      const f = Math.sin(t * 12 + e.t);
+      for (const s2 of [-1, 1]) { X.beginPath(); X.moveTo(-4, -4); X.quadraticCurveTo(10, -20 - f * 18 * s2, 34, -10 - f * 22 * s2); X.quadraticCurveTo(14, 0, 6, 4); X.closePath(); fs(col('#2a1f33'), 3); }
+      X.beginPath(); X.ellipse(0, 0, 22, 13, 0, 0, TAU); fs(col('#3a2d44'), 3.5);
+      X.beginPath(); X.moveTo(18, 4); X.lineTo(34, 10); X.lineTo(20, 12); X.closePath(); fs(col('#3a2d44'), 3);
+      circ(-16, -4, 10); fs(col('#3a2d44'), 3); X.beginPath(); X.moveTo(-24, -6); X.lineTo(-36, -2); X.lineTo(-24, 0); X.closePath(); fs(C.gold, 2.5);
+      circ(-18, -6, 3); X.fillStyle = '#fff'; X.fill(); circ(-19, -6, 1.5); X.fillStyle = C.ink; X.fill();
+      if (e.cd < 0.5) { X.beginPath(); X.ellipse(-2, 16, 7, 5, 0, 0, TAU); fs(C.seed, 2.5); }
     } else if (e.type === 'bee') {
       const f = Math.sin(t * 40 + e.t);
       X.fillStyle = 'rgba(243,233,210,0.8)'; X.beginPath(); X.ellipse(2, -16 - f * 4, 9, 13, 0.3, 0, TAU); X.ellipse(10, -14 - f * 4, 7, 11, 0.6, 0, TAU); X.fill();
@@ -3258,8 +3328,8 @@ class Game {
     circ(x0 + bw, y, 26); fs(C.pump3, 5); circ(x0 + bw, y - 26, 6); fs(C.moss2, 3);
     circ(x0 + bw * prog, y, 22); fs(C.plum2, 5); circ(x0 + bw * prog, y, 14); fs(C.cream, 3);
     txt(Math.round(prog * 100) + (run ? '% of the way down the lane!' : '% of the way to the harvest!'), W / 2, 380, 40, C.plum2);
-    const tips = run ? (this.level === 'run2' ? ['Moths flash red before they dive. Shoot them early or keep moving.', 'Wide gaps: jump, then double jump at the top.']
-        : ['Tap jump again in the air to double jump over long gaps.', 'Bees fly high: hold up and forward to shoot diagonally.'])
+    const tips = run ? (this.level === 'run2' ? ['Moths and hedgehogs flash red before they come at you. Shoot them early.', 'Wide gaps: jump, then double jump at the top. Falling costs 1 HP.']
+        : ['Look for JUMP signs: a pit is coming. Double jump over long gaps.', 'Rolling logs can\'t be shot. Jump over them, and over the bramble bushes.'])
       : this.stage === 3 ? ['Millstones roll along the ground: jump over them.', 'In the gale, walk against the wind and keep shooting.']
       : this.stage === 1
       ? ['Puffed cheeks mean seeds are coming. Keep moving!', 'Watch the dirt shake before vines pop up.']
