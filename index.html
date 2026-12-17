@@ -112,6 +112,7 @@ class NetInput {
     ['jump', 'dash', 'special', 'swap'].forEach((k, i) => { if (this.last && (+a[5 + i] || 0) > (+this.last[5 + i] || 0)) this.q[k] = true; });
     this.last = a;
     if (a.length > 9) this.spec = SPECIALS[n(a[9], 0, SPECIALS.length - 1)].id;
+    this.bag = a.length > 10 ? n(a[10], 0, (1 << ITEMS.length) - 1) : 0;
   }
   take(n) { const v = this.q[n]; this.q[n] = false; return v; }
 }
@@ -122,7 +123,7 @@ class NetInput {
 // ---------------------------------------------------------------------
 class Net {
   constructor(g) { this.g = g; this.api = undefined; this.r = null; this.role = null; this.code = ''; this.ok = false; this.other = null;
-    this.fx = []; this.fxId = 0; this.seenFx = 0; this.cnt = [0, 0, 0, 0]; this.sentIn = ''; this.lastSnap = null; this.snapT = 0; this.busy = false; this.err = ''; this.tick2 = 0;
+    this.fx = []; this.fxId = 0; this.seenFx = 0; this.ufx = []; this.ufxId = 0; this.seenU = 0; this.cnt = [0, 0, 0, 0]; this.sentIn = ''; this.lastSnap = null; this.snapT = 0; this.busy = false; this.err = ''; this.tick2 = 0;
     this.kind = 'room'; this.step = ''; this.sig = ''; this.qr = null; this.cam = null; this.camErr = ''; this.linkT = 0; }
   async init() {
     try { this.api = (window.claude && window.claude.use) ? await window.claude.use('room') : null; } catch (e) { this.api = null; }
@@ -131,7 +132,7 @@ class Net {
     if (!this.api || this.busy) return;
     this.busy = true; this.err = ''; this.kind = 'room';
     try {
-      this.role = role; this.code = code; this.ok = false; this.other = null; this.seenFx = 0; this.lastSnap = null; this.snapT = 0;
+      this.role = role; this.code = code; this.ok = false; this.other = null; this.seenFx = 0; this.seenU = 0; this.lastSnap = null; this.snapT = 0;
       this.r = await this.api.join('tikko-' + code);
       await this.r.presence({ r: role === 'host' ? 'h' : 'g' });
       this.r.onPeers(() => this.look(), () => { this.err = 'Connection closed.'; this.close(); });
@@ -149,7 +150,7 @@ class Net {
   }
   // ---- same Wi-Fi (QR pairing) ----
   lanStart(role) {
-    this.close(); this.kind = 'lan'; this.role = role; this.code = ''; this.ok = false; this.other = null; this.seenFx = 0; this.lastSnap = null; this.err = '';
+    this.close(); this.kind = 'lan'; this.role = role; this.code = ''; this.ok = false; this.other = null; this.seenFx = 0; this.seenU = 0; this.lastSnap = null; this.err = '';
     this.sig = ''; this.qr = null; this.camErr = ''; this.linkT = 0;
     const r = this.r = new LanRoom(role); r.onPeers(() => { if (this.r === r) this.look(); });
     r.presence({ r: role === 'host' ? 'h' : 'g' });
@@ -818,11 +819,11 @@ class Player {
   hurt(g) {
     if (this.inv > 0 || this.dead || this.shield > 0) return;
     if (this.block > 0) {                 // Tin Lid item soaks up this hit
-      this.block--; this.inv = this.invHit; g.useItem('lid'); g.sfx.play('bounce'); g.pop('BLOCKED!', this.x, this.y - 100);
+      this.block--; this.inv = this.invHit; g.useItem('lid', this); g.sfx.play('bounce'); g.pop('BLOCKED!', this.x, this.y - 100);
       ring(this.x, this.y - 30, C.cream, 50); puff(this.x, this.y - 30, 8, '#c8c8d0', 240, 7); return;
     }
     if (this.hp <= 1 && this.keyUp) {     // Spare Key item: wind back up
-      this.keyUp = false; this.hp = 2; this.inv = 2.4; this.vy = -600; this.ground = false; g.useItem('key');
+      this.keyUp = false; this.hp = 2; this.inv = 2.4; this.vy = -600; this.ground = false; g.useItem('key', this);
       g.sfx.play('ready'); g.pop('WOUND BACK UP!', this.x, this.y - 100); ring(this.x, this.y - 30, C.gold, 70); puff(this.x, this.y - 30, 12, C.gold, 300, 8); return;
     }
     this.hp--; this.hits++; this.inv = this.invHit; this.vy = -420; this.ground = false; this.dashT = 0;
@@ -1850,15 +1851,16 @@ class Game {
     if (ch === 'clover') P.spark = 100;
     if (ch === 'scarf') P.invHit = 2.6;
     P.spec = this.mySpec();
-    const bring = id => S.bring[id] !== false && (S.items[id] | 0) > 0, used = [];   // items in the bag
-    if (bring('honey')) { P.hp++; S.items.honey--; used.push('Honey +1 HP'); }
-    if (bring('candy')) { P.spark = Math.min(500, P.spark + 200); S.items.candy--; used.push('Candy +2 cards'); }
-    if (bring('lid')) { P.block = 1; used.push('Tin Lid ready'); }
-    if (bring('key')) { P.keyUp = true; used.push('Spare Key ready'); }
+    const used = this.bagStart(P, id => S.bring[id] !== false && (S.items[id] | 0) > 0, id => { S.items[id]--; });   // items in the bag
     if (used.length) { this.saveGame(); this.toast(used.join(' · ')); }
     P.maxHp = P.hp;
     this.duo = this.net.host();
     const Q = this.p2; Q.reset(); Q.pal = P2PAL; Q.I = this.p2in; Q.weapon = 0; Q.hp = Q.maxHp = hp0; Q.spec = this.p2in.spec || 'blast';
+    if (this.duo) {     // Pip's items, from Pip's own bag
+      const pd = this.net.peerData(); if (pd) this.p2in.feed(pd.i);
+      const bag = this.p2in.bag | 0; this.bagStart(Q, id => !!(bag & (1 << ITEMS.findIndex(it => it.id === id))), id => this.useItem(id, Q));
+      Q.maxHp = Q.hp;
+    }
     if (this.duo) { P.x = 260; Q.x = 160; }
     this.boss.reset(this.d); this.boss.st = this.mode === 'boss' ? 'rise' : 'hidden';
     if (this.mode === 'run') this.initRun();
@@ -1999,7 +2001,24 @@ class Game {
     this.settings.weapon = 0; this.settings.spec = 'blast'; this.saveSettings(); this.eraseArm = 0;
     this.toast('A fresh start with ' + this.save.coins + ' coins!');
   }
-  useItem(id) { if (this.net.guest()) return; const S = this.save; S.items[id] = Math.max(0, (S.items[id] | 0) - 1); this.saveGame(); }
+  useItem(id, P) {
+    if (this.net.guest()) return;
+    if (P === this.p2) { const N = this.net; N.ufx.push([++N.ufxId, id]); if (N.ufx.length > 8) N.ufx.shift(); return; }   // Pip's own bag, on Pip's phone
+    const S = this.save; S.items[id] = Math.max(0, (S.items[id] | 0) - 1); this.saveGame();
+  }
+  myBag() {           // which items Pip brings (bit per item), from the guest's own save
+    const S = this.mySave || this.save; let m = 0;
+    ITEMS.forEach((it, i) => { if (S.items && (S.items[it.id] | 0) > 0 && !(S.bring && S.bring[it.id] === false)) m |= 1 << i; });
+    return m;
+  }
+  bagStart(P, has, take) {    // apply items at level start; returns what was used
+    const used = [];
+    if (has('honey')) { P.hp++; take('honey'); used.push('Honey +1 HP'); }
+    if (has('candy')) { P.spark = Math.min(500, P.spark + 200); take('candy'); used.push('Candy +2 cards'); }
+    if (has('lid')) { P.block = 1; used.push('Tin Lid ready'); }
+    if (has('key')) { P.keyUp = true; used.push('Spare Key ready'); }
+    return used;
+  }
   buy(it) {
     const S = this.save, o = this.overlay;
     if (it.item ? (S.items[it.id] | 0) >= ITEM_MAX : this.owns(it.id)) return;
@@ -2996,7 +3015,7 @@ class Game {
       else if (host) { txt('Your code', W / 2, 190, 32, C.ink); txt(N.code, W / 2, 270, 110, C.plum2, 'center', 0); }
       else txt('Code ' + N.code, W / 2, 220, 44, C.plum2);
       txt(N.ok ? (host ? 'P2 (Pip) is here! Tap Start.' : 'Connected! P1 picks the level.') : (host ? 'Waiting for P2 to type this code...' : 'Looking for P1...'), W / 2, 370, 34, N.ok ? C.moss2 : C.ink);
-      txt(host ? 'P1 walks the map. Both start with HP ' + this.startHp() + '. Coins are saved on this phone.' : 'You play Pip. Stand next to a downed partner to revive them.', W / 2, 420, 24, C.plum2);
+      txt(host ? 'P1 walks the map. Both start with HP ' + this.startHp() + '. Coins are saved on this phone.' : 'You play Pip with your own special and items (set them in Equip first).', W / 2, 420, 24, C.plum2);
       if (host && N.ok) this.button(490, 470, 300, 84, 'Start', () => this.toMap(), true, 34);
       this.button(490, 572, 300, 76, 'Leave co-op', () => N.close(), false, 28);
     }
@@ -3056,7 +3075,7 @@ class Game {
     const N = this.net; if (!N.r) return;
     if (++N.tick2 % 2) return;                           // ~30 times a second
     const s = { st:this.state, pv:this.prev || '', md:this.mode, lv:this.level, id:this.startId || 0, du:this.duo ? 1 : 0, d:this.diffName || this.settings.diff,
-      rt:rnd2(this.readyT || 0), ft:rnd2(this.fightTime || 0), au:rnd2(this.auraT || 0), sh:rnd2(this.shake), wi:this.wind || 0, f:N.fx, ov:this.overlay ? this.overlay.type : '' };
+      rt:rnd2(this.readyT || 0), ft:rnd2(this.fightTime || 0), au:rnd2(this.auraT || 0), sh:rnd2(this.shake), wi:this.wind || 0, f:N.fx, u:N.ufx, ov:this.overlay ? this.overlay.type : '' };
     if (this.state === 'win') s.w = [this.grade, rnd2(this.score), this.gained || 0, this.newBest ? 1 : 0];
     if (this.state === 'map' || (this.state === 'pause' && this.prev === 'map') || this.state === 'title' || this.state === 'coop') {
       const m = this.mp; s.m = [Math.round(m.x), Math.round(m.y), m.face, rnd2(m.walk), m.moving ? 1 : 0];
@@ -3093,7 +3112,7 @@ class Game {
     this.toastT -= dt; updLeaves(dt, this.t); updParts(dt);
     // send my buttons
     I.poll(); ['jump', 'dash', 'special', 'swap'].forEach((k, i) => { if (I.take(k)) N.cnt[i]++; });
-    const inp = [I.mx, I.ay, I.lock ? 1 : 0, I.jumpHeld ? 1 : 0, I.shoot ? 1 : 0].concat(N.cnt, [Math.max(0, SPECIALS.findIndex(q => q.id === this.mySpec()))]), key = inp.join();
+    const inp = [I.mx, I.ay, I.lock ? 1 : 0, I.jumpHeld ? 1 : 0, I.shoot ? 1 : 0].concat(N.cnt, [Math.max(0, SPECIALS.findIndex(q => q.id === this.mySpec())), this.myBag()]), key = inp.join();
     if (key !== N.sentIn && N.r) { N.sentIn = key; N.r.presence({ i: inp }).catch(() => {}); }
     this.sfx.music(this.settings.sound && N.ok && (this.state === 'fight' || this.state === 'ready' || this.state === 'map'));
     const pd = N.peerData(), s = pd && pd.s;
@@ -3108,6 +3127,10 @@ class Game {
     this.state = ST.includes(s.st) ? s.st : 'title'; this.prev = ST.includes(s.pv) ? s.pv : 'map';
     if (this.state === 'coop' || this.state === 'title') this.state = 'coop';
     if (Array.isArray(s.f)) for (const f of s.f) if (Array.isArray(f) && num(f[0]) > this.net.seenFx) { this.net.seenFx = num(f[0]); this.sfx.play(str(f[1])); }
+    if (Array.isArray(s.u)) for (const u of s.u) if (Array.isArray(u) && num(u[0]) > this.net.seenU) {      // one of my items got used
+      this.net.seenU = num(u[0]); const it = ITEMS.find(q => q.id === u[1]), M = this.mySave;
+      if (it && M && M.items) { M.items[it.id] = Math.max(0, (M.items[it.id] | 0) - 1); store.set('tikko-save', M); this.toast('Your ' + it.name + ' was used (' + M.items[it.id] + ' left).'); }
+    }
     this.auraT = num(s.au); this.shake = num(s.sh); this.wind = num(s.wi); this.readyT = num(s.rt); this.fightTime = num(s.ft);
     if (Array.isArray(s.w)) { this.grade = str(s.w[0]); this.score = num(s.w[1]); this.gained = num(s.w[2]); this.newBest = !!s.w[3]; }
     if (Array.isArray(s.m)) {
