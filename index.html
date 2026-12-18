@@ -497,15 +497,17 @@ const FALL = new Set(['acorn', 'needle', 'flour']);
 const WARN = {
   1: { puff:() => ({}), slamUp:() => ({ lane:'low' }), stormUp:() => ({}) },
   2: { caw:() => ({}), windup:() => ({}), hatUp:B => ({ lane:B.hatLow ? 'low' : 'high' }), flockUp:() => ({ lane:'high' }) },
-  3: { spinUp:() => ({}), doorOpen:() => ({ lane:'low' }), galeUp:() => ({ wind:true }), bladeUp:B => ({ lane:B.bladeLow ? 'low' : 'high' }) }
+  3: { spinUp:() => ({}), doorOpen:() => ({ lane:'low' }), galeUp:() => ({ wind:true }), bladeUp:B => ({ lane:B.bladeLow ? 'low' : 'high' }) },
+  4: { rushUp:B => ({ lane:B.rushHigh ? 'high' : 'low', dir:B.dir }), reapUp:B => ({ lane:B.reapLow ? 'low' : 'high', dir:B.dir }), hopUp:() => ({}), ringUp:() => ({}),
+       fadeHide:B => ({ bx:B.mkX }), twinUp:B => ({ lane:'low', dir:B.dir, lane2:'high', dir2:B.twDir, x2:B.twX }) }
 };   // things that drop from the sky with a shadow warning
 // ---- World map "Hollowmere Farm\": nodes, walkable roads, places to visit ----
 const MAPW = 2000, MAPH = 1250;
 const MAPN = { house:[300,950], j1:[600,880], shop:[620,690], j2:[900,800], run:[930,1010], b1:[1150,640],
   mole:[800,520], hay:[480,430], bw:[1330,760], be:[1540,720], b2:[1720,470], frog:[1300,1060],
-  run2:[1640,1000], gt:[1715,880], b3:[1790,760] };
+  run2:[1640,1000], gt:[1715,880], b3:[1790,760], b4:[1215,885] };
 const MAPE = [['house','j1'],['j1','shop'],['j1','j2'],['j2','run'],['j2','b1'],['shop','mole'],['mole','hay'],
-  ['b1','bw'],['bw','be','b1'],['be','b2'],['run','frog'],['be','run2'],['run2','gt'],['gt','b3','run2']];
+  ['b1','bw'],['bw','be','b1'],['be','b2'],['run','frog'],['be','run2'],['run2','gt'],['gt','b3','run2'],['bw','b4','b1']];
   // a third item locks that road until the named level is cleared (bridge, mill gate)
 const RIVER = [[1350,-20],[1420,400],[1435,760],[1470,1100],[1500,1270]];
 const SPOTS = [
@@ -516,6 +518,7 @@ const SPOTS = [
   { id:'shop', at:'shop', kind:'shop', label:'SHOP', name:"Bramble's Odds & Ends" },
   { id:'run', at:'run', kind:'level', level:'run', label:'GO', name:'Orchard Dash', sub:'Run & gun level. 5 coins are hidden along the lane.' },
   { id:'b1', at:'b1', kind:'level', level:'b1', label:'FIGHT', name:"Gourdon's Patch", sub:'Boss: Lord Gourdon, the grumpy giant pumpkin.' },
+  { id:'b4', at:'b4', kind:'level', level:'b4', label:'FIGHT', name:'Hollow Acre', sub:'Boss: Farmer Gloam, a ghost farmer who never stands still.' },
   { id:'b2', at:'b2', kind:'level', level:'b2', label:'FIGHT', name:'Strawbones Field', sub:'Boss: Baron Strawbones, the night scarecrow.' },
   { id:'run2', at:'run2', kind:'level', level:'run2', label:'GO', name:'Cornfield Chase', sub:'Night run & gun. Watch for moths that dive at you. 5 more coins!' },
   { id:'b3', at:'b3', kind:'level', level:'b3', label:'FIGHT', name:'Whirlwick Hill', sub:'Boss: Old Whirlwick, the grumpy windmill. Mind the wind!' },
@@ -530,7 +533,8 @@ const SPOTS = [
     "Ribbit. The bridge snapped when that big pumpkin started sulking.",
     "Beat Lord Gourdon and the village folk will patch it right up."],
     lines2:["Bridge is fixed! Across the river: a scarecrow field, a spooky cornfield, and old Whirlwick's mill on the hill.",
-    "Low crows, you jump. High crows, you stay put. That's frog wisdom."] },
+    "Low crows, you jump. High crows, you stay put. That's frog wisdom.",
+    "See that green lantern down the old path? Farmer Gloam. Never stands still. You can dash right through him, he's a ghost!"] },
   { id:'bridge', at:'bw', kind:'talk', label:'LOOK', name:'Broken bridge', lines:[
     "The bridge is snapped in two. Pumpkin vines tore the planks loose.",
     "Maybe someone will fix it once the pumpkin patch calms down..."] }
@@ -717,6 +721,8 @@ class Sound {
       case 'coin': this.tone(1320, 0.08, 'square', 0.05); this.tone(1760, 0.2, 'square', 0.05, 0, t + 0.08); break;
       case 'caw': this.tone(700, 0.18, 'sawtooth', 0.06, -380); this.tone(600, 0.16, 'sawtooth', 0.05, -300, t + 0.2); break;
       case 'spit': this.tone(500, 0.08, 'square', 0.04, -250); break;
+      case 'ghost': this.tone(330, 0.55, 'sine', 0.07, 200); this.tone(495, 0.5, 'sine', 0.035, -160, t + 0.08); break;
+      case 'swish': this.noise(0.22, 0.2, 4200); this.tone(260, 0.2, 'sawtooth', 0.04, -180); break;
       case 'warn': this.tone(988, 0.09, 'square', 0.05); if (this.ac) this.tone(988, 0.09, 'square', 0.05, 0, this.ac.currentTime + 0.14); break;
       case 'vine': this.noise(0.25, 0.16, 700); break;
       case 'buzz': this.tone(660, 0.12, 'sawtooth', 0.025, 120); break;
@@ -948,7 +954,7 @@ class Player {
       if (!I.jumpHeld && !this.noCut && this.vy < -380) this.vy = -380;   // tap = short hop, hold = high jump
       this.vy += 2200 * dt;
     }
-    const run = g.mode === 'run', lo = run ? g.run.camX + 22 : 34, hi = run ? g.R.len - 30 : 815;
+    const run = g.mode === 'run', lo = run ? g.run.camX + 22 : 34, hi = run ? g.R.len - 30 : g.boss && g.boss.wide ? W - 34 : 815;
     this.x = clamp(this.x + (this.vx + (g.wind || 0)) * dt, lo, hi);
     const py = this.y; this.y += this.vy * dt;
     const fy = this.vy >= 0 ? g.floorAt(this.x, py, this.y) : null;     // ground or a platform under the feet
@@ -1784,6 +1790,496 @@ class Boss2 extends Boss {
 }
 
 // ---------------------------------------------------------------------
+//  Boss 4: Farmer Gloam, a ghost farmer who never stands still (Hollow Acre, by the bridge)
+//  He is drawn from a small skeleton: legs, arms, coat, scythe, lantern and hat.
+//  Every move has its own keyframe poses (8 for the walk cycle, 30 in all). Each frame
+//  the pose is blended between keys and eased toward the target, so he moves smoothly.
+// ---------------------------------------------------------------------
+const GH = { skin:'#d9f5e8', skin2:'#a9d9c6', coat:'#46616f', coat2:'#334a57', patch:'#6d5a8c', shirt:'#8c9c74', pant:'#4a554c', pant2:'#39433d',
+  hat:'#c9ae74', hat2:'#9c8350', band:'#4a3346', boot:'#2e2630', wood:'#6b4a36', steel:'#d6f1ff', eye:'#7dffc8', dark:'#18242c' };
+const GHF = {}; for (const k in GH) { const h = GH[k], m = i => Math.round(parseInt(h.substr(i, 2), 16) * 0.4 + 255 * 0.6).toString(16).padStart(2, '0'); GHF[k] = '#' + m(1) + m(3) + m(5); }   // hit flash colours
+const GAURA = new Map();
+function gloamAura(col) {           // soft glow, drawn once per colour
+  if (!GAURA.has(col)) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 10, 64, 64, 64);
+    gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(120,255,190,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); GAURA.set(col, c); }
+  return GAURA.get(col);
+}
+const GW = 720, GHH = 660, GOY = 580;          // his own little canvas: feet at (GW/2, GOY)
+const BLX = 230;
+const LAMP4 = [[200, GY - 150], [930, GY - 162]];   // lantern posts in Hollow Acre (mid layer)                               // how far in front of him the scythe blade sweeps during a rush
+const GPOSE = (() => {
+  const B = { lean:0.05, hipL:0.1, kneeL:0.12, hipR:-0.08, kneeR:0.14, shR:0.5, elR:1.1, scy:0.2, shL:-0.15, elL:0.35,
+    head:0, hat:0, coat:0, bob:0, lift:4, gnd:1, sq:1 };
+  const P = o => Object.assign({}, B, o);
+  return {
+    idle: [P({}), P({ bob:4, lean:0.09, head:0.07, shR:0.56, elR:1.22, scy:0.24, shL:-0.08, coat:0.15 })],
+    walk: [   // contact, down, passing, up, then the same with the legs swapped (arms swing against the legs)
+      P({ hipL:0.5, kneeL:0.05, hipR:-0.45, kneeR:0.35, lean:0.12, shR:0.62, elR:1.15, scy:0.32, shL:-0.3, elL:0.3, head:-0.03 }),
+      P({ hipL:0.32, kneeL:0.3, hipR:-0.3, kneeR:0.8, lean:0.15, shR:0.58, elR:1.15, scy:0.3, shL:-0.18, elL:0.35, bob:3, head:0.02 }),
+      P({ hipL:0.02, kneeL:0.08, hipR:0.12, kneeR:1.15, lean:0.13, shR:0.5, elR:1.12, scy:0.25, shL:0.0, elL:0.36, head:0.03 }),
+      P({ hipL:-0.28, kneeL:0.05, hipR:0.42, kneeR:0.6, lean:0.1, shR:0.42, elR:1.1, scy:0.2, shL:0.18, elL:0.3, bob:-3, head:0 }),
+      P({ hipR:0.5, kneeR:0.05, hipL:-0.45, kneeL:0.35, lean:0.12, shR:0.36, elR:1.08, scy:0.16, shL:0.3, elL:0.3, head:-0.03 }),
+      P({ hipR:0.32, kneeR:0.3, hipL:-0.3, kneeL:0.8, lean:0.15, shR:0.4, elR:1.1, scy:0.2, shL:0.18, elL:0.35, bob:3, head:0.02 }),
+      P({ hipR:0.02, kneeR:0.08, hipL:0.12, kneeL:1.15, lean:0.13, shR:0.48, elR:1.12, scy:0.25, shL:0.0, elL:0.36, head:0.03 }),
+      P({ hipR:-0.28, kneeR:0.05, hipL:0.42, kneeL:0.6, lean:0.1, shR:0.56, elR:1.14, scy:0.3, shL:-0.18, elL:0.3, bob:-3, head:0 })
+    ],
+    crouchLow: P({ hipL:0.75, kneeL:1.45, hipR:-0.25, kneeR:1.25, lean:0.5, shR:-0.7, elR:0.35, scy:-1.95, shL:0.7, elL:0.7, head:0.18, coat:0.35, bob:4 }),
+    lungeLow:  P({ hipL:0.95, kneeL:1.0, hipR:-0.95, kneeR:0.35, lean:0.6, shR:1.3, elR:0.15, scy:2.15, shL:-1.0, elL:0.4, head:0.22, coat:1, lift:0 }),
+    crouchHigh: P({ hipL:0.6, kneeL:1.2, hipR:-0.3, kneeR:1.0, lean:0.3, shR:-2.3, elR:0.4, scy:-0.9, shL:0.8, elL:0.6, head:0.05, coat:0.3, bob:3 }),
+    lungeHigh: P({ hipL:0.85, kneeL:0.8, hipR:-0.85, kneeR:0.3, lean:0.4, shR:2.05, elR:0.15, scy:1.5, shL:-0.9, elL:0.4, head:0.1, coat:1, lift:0 }),
+    skid:  P({ hipL:-0.55, kneeL:0.25, hipR:0.65, kneeR:0.35, lean:-0.28, shR:0.3, elR:1.6, scy:0.25, shL:-0.7, elL:0.6, head:-0.12, coat:0.7 }),
+    float: P({ hipL:0.15, kneeL:0.55, hipR:-0.05, kneeR:0.7, lean:0, shR:1.35, elR:0.4, scy:0.6, shL:1.25, elL:0.3, head:-0.12, coat:0.7, gnd:0, lift:34 }),
+    reapWindLow:  P({ hipL:0.45, kneeL:0.75, hipR:-0.5, kneeR:0.55, lean:-0.1, shR:-1.45, elR:0.55, scy:-2.35, shL:0.85, elL:0.4, head:-0.1, coat:0.3, bob:4 }),
+    reapLow:      P({ hipL:0.75, kneeL:0.85, hipR:-0.65, kneeR:0.3, lean:0.5, shR:1.4, elR:0.1, scy:2.45, shL:-0.85, elL:0.3, head:0.15, coat:0.9 }),
+    reapWindHigh: P({ lean:-0.22, shR:-2.45, elR:0.3, scy:-1.25, shL:0.9, elL:0.5, head:-0.2, coat:0.3, hipL:0.3, kneeL:0.3, hipR:-0.3, kneeR:0.3 }),
+    reapHigh:     P({ lean:0.35, shR:1.85, elR:0.2, scy:1.6, shL:-0.75, elL:0.3, head:0.1, coat:0.8, hipL:0.5, kneeL:0.35, hipR:-0.45, kneeR:0.2 }),
+    lantern: [P({ shL:2.2, elL:0.3, shR:0.9, elR:0.9, scy:0.9, lean:-0.08, head:-0.25, coat:0.4, hipL:0.25, kneeL:0.4, hipR:-0.2, kneeR:0.5, gnd:0.4, lift:8 }),
+              P({ shL:2.08, elL:0.42, shR:1.0, elR:0.8, scy:1.0, lean:-0.03, head:-0.18, coat:0.6, hipL:0.2, kneeL:0.5, hipR:-0.15, kneeR:0.6, gnd:0.4, lift:14 })],
+    scoopWind:  P({ lean:0.35, shR:-0.95, elR:0.3, scy:-2.6, hipL:0.45, kneeL:0.85, hipR:-0.3, kneeR:0.6, head:0.2, shL:0.4, elL:0.5, coat:0.2 }),
+    scoopFling: P({ lean:-0.15, shR:2.35, elR:0.35, scy:0.55, head:-0.2, coat:0.5, hipL:0.25, kneeL:0.2, hipR:-0.15, kneeR:0.2, shL:-0.5, elL:0.4 }),
+    crouch: P({ hipL:0.95, kneeL:1.85, hipR:0.7, kneeR:1.75, lean:0.38, shR:-0.55, elR:0.9, scy:-1.3, shL:-0.6, elL:0.7, head:0.2, coat:0.2, bob:2, sq:0.93 }),
+    air:    P({ hipL:0.95, kneeL:1.7, hipR:0.35, kneeR:1.25, lean:0.05, shR:2.6, elR:0.3, scy:0.2, shL:2.25, elL:0.3, head:-0.15, coat:1, gnd:0, lift:0, sq:1.05 }),
+    fall:   P({ hipL:0.3, kneeL:0.4, hipR:-0.2, kneeR:0.5, lean:0.1, shR:1.6, elR:0.5, scy:1.2, shL:1.5, elL:0.4, head:0.05, coat:0.8, gnd:0, lift:0 }),
+    land:   P({ hipL:1.0, kneeL:1.9, hipR:-0.6, kneeR:1.5, lean:0.5, shR:1.0, elR:0.2, scy:2.6, shL:-0.9, elL:0.5, head:0.3, coat:0.2, bob:2, sq:0.9 }),
+    howl: [P({ lean:-0.3, shR:1.9, elR:0.5, scy:0.4, shL:2.0, elL:0.4, head:-0.5, hat:1, coat:1, gnd:0, lift:40, hipL:0.2, kneeL:0.5, hipR:-0.1, kneeR:0.6 }),
+           P({ lean:-0.36, shR:2.1, elR:0.3, scy:0.5, shL:2.2, elL:0.3, head:-0.58, hat:1.2, coat:1, gnd:0, lift:46, hipL:0.25, kneeL:0.6, hipR:-0.15, kneeR:0.7 })],
+    ko:   P({ lean:0.6, shR:0.1, elR:0.1, scy:1.4, shL:-0.1, elL:0.1, head:0.7, hat:0.5, hipL:0.3, kneeL:1.4, hipR:0.2, kneeR:1.5, coat:0.2, bob:6 }),
+    rise: P({ shR:1.3, elR:0.4, scy:0.5, shL:1.3, elL:0.3, head:-0.2, coat:0.8, gnd:0, lift:0 })
+  };
+})();
+function gmix(a, b, k, o) { for (const n in a) o[n] = a[n] + (b[n] - a[n]) * k; return o; }
+function gcyc(keys, ph, o, sm) {       // a looping set of keys: blend the two around this phase
+  const n = keys.length, f = (((ph % 1) + 1) % 1) * n, i = Math.floor(f) % n, k = f - Math.floor(f);
+  return gmix(keys[i], keys[(i + 1) % n], sm ? k * k * (3 - 2 * k) : k, o);
+}
+function gloamPaint(p, o) {         // Farmer Gloam facing right, feet at (0, 0)
+  const L1 = 68, L2 = 68, TOR = 108, UA = 50, FA = 48, SOLE = 14, G = o.flash ? GHF : GH;
+  const leg = (h, kn) => { const kx = Math.sin(h) * L1, ky = Math.cos(h) * L1, a2 = h - kn; return [kx, ky, kx + Math.sin(a2) * L2, ky + Math.cos(a2) * L2, a2]; };
+  const lL = leg(p.hipL, p.kneeL), lR = leg(p.hipR, p.kneeR), foot = Math.max(lL[3], lR[3]);
+  const hy = -(p.gnd * (foot + SOLE) + (1 - p.gnd) * (L1 + L2 + 4) + p.lift) + p.bob, ln = p.lean;
+  const ux = Math.sin(ln), uy = -Math.cos(ln), nx = Math.cos(ln), ny = Math.sin(ln);
+  const Pt = (a, b) => [ux * a + nx * b, hy + uy * a + ny * b];
+  const arm = (S, sh, el) => { const E = [S[0] + Math.sin(sh) * UA, S[1] + Math.cos(sh) * UA]; return [E, [E[0] + Math.sin(sh + el) * FA, E[1] + Math.cos(sh + el) * FA]]; };
+  const limb = (a, b, c, w, col) => { X.beginPath(); X.moveTo(a[0], a[1]); X.lineTo(b[0], b[1]); X.lineTo(c[0], c[1]); X.lineWidth = w + 8; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = w; X.strokeStyle = col; X.stroke(); };
+  const boot = (l) => {
+    X.save(); X.translate(l[2], hy + l[3]); X.rotate(clamp(-l[4] * 0.35, -0.45, 0.45));
+    X.beginPath(); X.moveTo(-15, -12); X.lineTo(8, -12); X.quadraticCurveTo(34, -8, 35, 6); X.lineTo(35, SOLE); X.lineTo(-15, SOLE); X.closePath(); fs(G.boot, 4);
+    X.fillStyle = 'rgba(141,255,200,0.35)'; X.fillRect(-12, SOLE - 5, 44, 3); X.restore();
+  };
+  const legDraw = (l, col) => { limb([0, hy], [l[0], hy + l[1]], [l[2], hy + l[3]], 20, col); boot(l); };
+  const Sr = Pt(TOR - 6, 8), Sl = Pt(TOR - 4, -8), [El, Hl] = arm(Sl, p.shL, p.elL), [Er, Hr] = arm(Sr, p.shR, p.elR);
+  const lantern = () => {
+    X.save(); X.translate(Hl[0], Hl[1]); X.rotate(o.lant);
+    const gl = 0.78 + 0.22 * Math.sin(o.t * 17) * Math.sin(o.t * 5.3);
+    circ(0, 34, 40 * gl); X.fillStyle = o.glow; X.fill();
+    X.beginPath(); X.arc(0, 8, 10, Math.PI, TAU); X.lineWidth = 3.5; X.strokeStyle = C.ink; X.stroke();
+    rr(-15, 12, 30, 40, 6); fs('#3a3040', 4); rr(-10, 17, 20, 30, 4); X.fillStyle = o.eye; X.fill();
+    X.beginPath(); X.moveTo(0, 43); X.quadraticCurveTo(8, 33, 0, 22 - gl * 4); X.quadraticCurveTo(-8, 33, 0, 43); X.fillStyle = '#ffffff'; X.fill();
+    X.beginPath(); X.moveTo(-18, 13); X.lineTo(0, 2); X.lineTo(18, 13); X.closePath(); fs('#3a3040', 3);
+    X.restore();
+  };
+  // ghost glow behind him
+  const mid = Pt(70, 0); X.drawImage(gloamAura(o.aura), mid[0] - 250, mid[1] - 250, 500, 500);
+  // far arm (lantern), far leg
+  limb(Sl, El, Hl, 17, G.coat2); circ(Hl[0], Hl[1], 10); fs(G.skin2, 3.5);
+  const lanBehind = Hl[0] < 6; if (lanBehind) lantern();
+  legDraw(lL, G.pant2);
+  // long tattered coat, tails trailing behind when he moves
+  const flap = i => Math.sin(o.t * 7 + i * 1.7) * (3 + p.coat * 6), n = 6;
+  X.beginPath(); const s1 = Pt(TOR, 28), f1 = Pt(0, 36); X.moveTo(s1[0], s1[1]); X.lineTo(f1[0], f1[1]);
+  for (let i = 0; i <= n; i++) {
+    const k = i / n, q = Pt(-70 - (i % 2 ? 16 : 0) - p.coat * 8, 36 + p.coat * 8 - k * (82 + p.coat * 26));
+    X.lineTo(q[0] + o.trail * (0.3 + k * 0.9) + flap(i) * 0.3, q[1] + flap(i));
+  }
+  const bk = Pt(12, -46 - p.coat * 8), s2 = Pt(TOR + 4, -30); X.lineTo(bk[0] + o.trail * 0.4, bk[1]); X.lineTo(s2[0], s2[1]); X.closePath(); fs(G.coat, 5);
+  legDraw(lR, G.pant);
+  // shirt, lapels, rope belt, patch and buttons
+  const v1 = Pt(TOR, 4), v2 = Pt(TOR, 26), v3 = Pt(TOR - 52, 18);
+  X.beginPath(); X.moveTo(v1[0], v1[1]); X.lineTo(v2[0], v2[1]); X.lineTo(v3[0], v3[1]); X.closePath(); fs(G.shirt, 3.5);
+  const b1 = Pt(4, -44), b2 = Pt(4, 35); X.beginPath(); X.moveTo(b1[0], b1[1]); X.lineTo(b2[0], b2[1]); X.lineWidth = 11; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 6; X.strokeStyle = '#b89a5a'; X.stroke();
+  const k1 = Pt(4, 30), k2 = Pt(-22, 34); X.beginPath(); X.moveTo(k1[0], k1[1]); X.lineTo(k2[0], k2[1]); X.lineWidth = 5; X.strokeStyle = '#b89a5a'; X.stroke();
+  const pa = [Pt(72, -32), Pt(72, -8), Pt(48, -6), Pt(46, -30)]; X.beginPath(); pa.forEach((q, i) => i ? X.lineTo(q[0], q[1]) : X.moveTo(q[0], q[1])); X.closePath(); fs(G.patch, 3);
+  for (const a of [82, 54]) { const q = Pt(a, 30); circ(q[0], q[1], 4); fs('#c9c0a0', 2); }
+  // head
+  const hd = ln + p.head, N = Pt(TOR, 4);
+  X.save(); X.translate(N[0] + Math.sin(hd) * 40 + Math.cos(hd) * 6, N[1] - Math.cos(hd) * 40 + Math.sin(hd) * 6); X.rotate(hd);
+  blob(-26, -6, 12, 18, 0.08, 3, 8); fs('#eef8f2', 3);                                   // white hair tufts
+  X.beginPath(); X.ellipse(-20, 2, 8, 12, 0, 0, TAU); fs(G.skin2, 3.5);                  // ear
+  X.beginPath(); X.moveTo(-22, -26); X.quadraticCurveTo(-30, 20, -10, 42); X.quadraticCurveTo(10, 60, 32, 48);
+  X.quadraticCurveTo(42, 30, 36, 6); X.quadraticCurveTo(38, -24, 18, -34); X.quadraticCurveTo(-6, -40, -22, -26); X.closePath(); fs(G.skin, 5);
+  X.beginPath(); X.ellipse(-6, 12, 12, 18, 0, 0, TAU); X.fillStyle = 'rgba(150,200,185,0.45)'; X.fill();
+  const m = o.mood;
+  if (m === 'ko' || m === 'hurt') {
+    X.strokeStyle = C.ink; X.lineWidth = 5;
+    for (const [ex, ey] of [[8, -8], [28, -7]]) { X.beginPath(); if (m === 'ko') { X.moveTo(ex - 6, ey - 6); X.lineTo(ex + 6, ey + 6); X.moveTo(ex + 6, ey - 6); X.lineTo(ex - 6, ey + 6); } else { X.moveTo(ex - 8, ey - 3); X.lineTo(ex + 6, ey + 2); X.lineTo(ex - 6, ey + 6); } X.stroke(); }
+  } else {
+    X.beginPath(); X.ellipse(8, -8, 9, 12, -0.1, 0, TAU); X.ellipse(28, -7, 7, 11, 0.1, 0, TAU); X.fillStyle = G.dark; X.fill();
+    const big = m === 'panic' ? 1.35 : 1;
+    for (const [ex, ey] of [[8, -6], [28, -5]]) { const px = ex + o.eyeX * 0.8, py = ey + o.eyeY * 0.8;
+      circ(px, py, 8 * big); X.fillStyle = o.glow; X.fill(); circ(px, py, 4.2 * big); X.fillStyle = o.eye; X.fill(); circ(px - 1.5, py - 1.5, 1.5); X.fillStyle = '#fff'; X.fill(); }
+    X.strokeStyle = C.ink; X.lineWidth = 5; X.beginPath(); X.moveTo(-3, -24); X.lineTo(15, -16); X.moveTo(22, -16); X.lineTo(37, -23); X.stroke();   // angry brows
+  }
+  X.beginPath(); X.moveTo(20, -4); X.quadraticCurveTo(48, 6, 45, 19); X.quadraticCurveTo(34, 23, 25, 12); X.closePath(); fs(G.skin2, 4);   // long nose
+  if (o.mouth > 0.05) { X.beginPath(); X.ellipse(27, 40, 11, 4 + 8 * o.mouth, 0, 0, TAU); fs(G.dark, 3.5); }
+  X.beginPath(); X.moveTo(30, 14); X.quadraticCurveTo(10, 12, 2, 30); X.quadraticCurveTo(0, 44, -9, 47); X.quadraticCurveTo(10, 46, 16, 31);   // droopy moustache
+  X.quadraticCurveTo(24, 25, 32, 27); X.quadraticCurveTo(42, 25, 46, 35); X.quadraticCurveTo(52, 45, 59, 45); X.quadraticCurveTo(55, 30, 48, 20); X.quadraticCurveTo(40, 12, 30, 14); X.closePath(); fs('#f2fbf6', 4);
+  X.fillStyle = 'rgba(28,16,24,0.4)'; for (const [sx, sy] of [[12, 52], [20, 55], [28, 54], [6, 47]]) { circ(sx, sy, 1.6); X.fill(); }
+  // straw hat with a hole in the crown
+  X.save(); X.translate(2, -30 - p.hat * 36); X.rotate(-0.12 + p.hat * 0.5 + Math.sin(o.t * 3) * 0.02);
+  X.beginPath(); X.ellipse(4, 0, 74, 13, 0, 0, TAU); fs(G.hat, 4.5);
+  X.strokeStyle = G.hat2; X.lineWidth = 2.5; X.beginPath();
+  for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, x = 4 + Math.cos(a) * 74, y = Math.sin(a) * 13; X.moveTo(x, y); X.lineTo(x + Math.cos(a) * 8, y + Math.sin(a) * 4 + 2); } X.stroke();
+  X.beginPath(); X.moveTo(-32, 0); X.quadraticCurveTo(-34, -46, 0, -50); X.quadraticCurveTo(34, -48, 34, 0); X.closePath(); fs(G.hat, 4.5);
+  X.beginPath(); X.moveTo(-33, -4); X.lineTo(34, -4); X.lineTo(33, -16); X.lineTo(-33, -16); X.closePath(); fs(G.band, 3);
+  X.beginPath(); X.ellipse(14, -32, 7, 5, 0, 0, TAU); X.fillStyle = G.dark; X.fill();
+  X.strokeStyle = G.hat2; X.lineWidth = 2.5; X.beginPath(); X.moveTo(-12, -46); X.lineTo(0, -38); X.lineTo(10, -47); X.moveTo(14, -34); X.lineTo(22, -44); X.moveTo(12, -34); X.lineTo(10, -46); X.stroke();
+  X.restore();
+  X.restore();
+  if (!lanBehind) lantern();
+  // near arm with the scythe
+  X.save(); X.translate(Hr[0], Hr[1]); X.rotate(p.scy);
+  X.beginPath(); X.moveTo(0, 46); X.lineTo(0, -120); X.lineWidth = 13; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 7; X.strokeStyle = G.wood; X.stroke();
+  X.beginPath(); X.moveTo(0, -34); X.lineTo(16, -40); X.lineWidth = 10; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 5; X.strokeStyle = G.wood; X.stroke();
+  X.save(); X.translate(0, -120);
+  X.beginPath(); X.moveTo(-6, -2); X.quadraticCurveTo(56, -42, 130, 6); X.quadraticCurveTo(62, -16, 4, 12); X.closePath(); fs(G.steel, 4);
+  X.beginPath(); X.moveTo(6, -6); X.quadraticCurveTo(58, -34, 124, 4); X.lineWidth = 3.5; X.strokeStyle = o.eye; X.stroke();
+  X.beginPath(); X.moveTo(70, -14); X.lineTo(78, -6); X.lineTo(86, -12); X.lineWidth = 3; X.strokeStyle = C.ink; X.stroke();
+  rr(-8, -8, 16, 18, 3); fs('#5a5a66', 3);
+  X.restore(); X.restore();
+  limb(Sr, Er, Hr, 18, G.coat); circ(Hr[0], Hr[1], 11); fs(G.skin, 3.5);
+  X.lineWidth = 3; X.strokeStyle = C.ink; X.beginPath(); X.moveTo(Hr[0] - 4, Hr[1] - 6); X.lineTo(Hr[0] + 6, Hr[1] - 2); X.moveTo(Hr[0] - 4, Hr[1]); X.lineTo(Hr[0] + 7, Hr[1] + 4); X.stroke();
+}
+const TOUCH4 = new Set(['idle', 'stroll', 'toss', 'rushUp', 'skid', 'fadeIn', 'reapUp', 'reap', 'ringUp', 'ring', 'hopUp', 'land', 'twinUp']);
+class Boss4 extends Boss {
+  reset(d) {
+    const hp = Math.round(d.hp * 1.1);
+    Object.assign(this, { max:hp, hp, phase:1, st:'hidden', t:0, cx:990, cy:GY - 190, sink:1, alpha:0, hy:0, face:-1, dir:-1, tx:990, vx:0,
+      flash:0, flashCd:0, rumble:0, mood:'angry', cycle:0, shots:0, wispN:0, turnN:0, dropT:0, rushHigh:false, back:0, trail:false,
+      reapLow:true, mkX:-999, hx0:0, hx1:0, hT:1, twX:-999, twOn:false, twDir:1, twGo:false, twT:0, wide:true,
+      dead:false, deadT:0, boomT:0, done:false, eyeX:0, eyeY:0, tt:0, to:2, orbX:990, orbY:GY - 300, name:'Farmer Gloam', koText:'LAID TO REST!' });
+  }
+  vulnerable() { return super.vulnerable() && this.alpha > 0.35; }
+  hitTest(x, y, r) {
+    if (this.st === 'hidden' || this.dead || this.alpha < 0.35) return false;
+    return Math.abs(x - this.cx) < 72 + r && y > this.cy - 150 - r && y < this.cy + 190 + r && y < GY + 4;
+  }
+  startTrans(g) { super.startTrans(g); this.twOn = false; this.twGo = false; this.mkX = -999; this.vx = 0; }
+  die(g) { super.die(g); this.twOn = false; this.mkX = -999; this.vx = 0; }
+  faceTo(x) { if (Math.abs(x - this.cx) > 12) this.face = x < this.cx ? -1 : 1; }
+  ease(dt, v) { this.vx += (v - this.vx) * Math.min(1, dt * 8); this.cx = clamp(this.cx + this.vx * dt, 110, W - 110); }
+  pickStroll(g) {        // walk to the far end of his half, stopping short of any hero in the way
+    const right = this.cx > W / 2, a = right ? 720 : 130, b = right ? W - 130 : W - 720;
+    let tx = Math.abs(this.cx - a) > Math.abs(this.cx - b) ? a : b;
+    for (const Q of g.players()) {
+      if (Q.dead) continue;
+      if ((Q.x - this.cx) * (tx - this.cx) > 0 && Math.abs(Q.x - this.cx) < Math.abs(tx - this.cx) + 150) tx = Q.x - Math.sign(tx - this.cx) * 200;
+    }
+    return clamp(tx, 110, W - 110);
+  }
+  wisp(g, x, y, hang, vx, vy) {      // little ghost flame: hangs in the air then drifts at a hero, or flies straight out of a ring
+    const p = g.eb.get(); if (!p) return;
+    p.kind = 'wisp'; p.x = x; p.y = y; p.r = 13; p.t = 0; p.tel = 0; p.ang = rand(0, 6); p.spd = 230 * g.d.spd;
+    if (vx !== undefined) { p.st = 'ring'; p.vx = vx; p.vy = vy; } else { p.st = 'hang'; p.vx = 0; p.vy = 0; p.hang = hang; }
+    p.golden = (++this.wispN % 4 === 0);
+  }
+  turnip(g, tx) {                     // ghost turnip flung off the scythe blade, lands near a hero
+    const p = g.eb.get(); if (!p) return;
+    const T = 1.05 / g.d.spd, gr = 900, sx = this.cx + this.face * 70, sy = this.cy - 110;
+    p.kind = 'turnip'; p.x = sx; p.y = sy; p.r = 16; p.t = 0; p.tel = 0; p.ang = 0; p.st = '';
+    p.vx = (clamp(tx, 30, W - 30) - sx) / T; p.vy = (GY - 14 - sy - 0.5 * gr * T * T) / T; p.golden = (++this.turnN % 3 === 0);
+  }
+  reapWave(g) {                       // crescent of ghost fire along one lane
+    const p = g.eb.get(); if (!p) return;
+    p.kind = 'reap'; p.x = this.cx + this.dir * 110; p.y = this.reapLow ? GY - 40 : GY - 128; p.vx = this.dir * 640 * g.d.spd; p.vy = 0;
+    p.r = 30; p.t = 0; p.tel = 0; p.ang = 0; p.st = ''; p.golden = false;
+  }
+  blade(g, x, dir, high) {            // only the scythe hurts during a rush: the ghostly body passes through
+    const y = high ? GY - 128 : GY - 36;
+    for (const Q of g.players()) {
+      if (Q.dead || Q.inv > 0) continue;
+      if (g.hitsPlayer(x + dir * BLX, y, 36, Q) || g.hitsPlayer(x + dir * (BLX - 55), y, 30, Q)) Q.hurt(g);
+    }
+  }
+  stomp(g) {                          // landing: shake, hurt anyone under him, two ground waves run out both ways
+    g.shake = 14; g.sfx.play('slam'); g.vibrate(30); puff(this.cx, GY, 12, '#5a4a5e', 320, 9, 900); ring(this.cx, GY - 20, '#9dffcf', 70);
+    for (const Q of g.players()) if (!Q.dead && Q.inv <= 0 && Math.abs(Q.x - this.cx) < 105 && Q.y > GY - 90) Q.hurt(g);
+    for (const s of [-1, 1]) {
+      const p = g.eb.get(); if (!p) continue;
+      p.kind = 'gwave'; p.x = this.cx + s * 70; p.y = GY - 22; p.vx = s * 470 * g.d.spd; p.vy = 0; p.r = 22; p.t = 0; p.tel = 0; p.ang = 0; p.st = ''; p.golden = false;
+    }
+  }
+  touch(g) {                          // walking into him hurts, unless you DASH through (he is a ghost, after all)
+    if (this.dead || this.alpha < 0.6 || this.hy > 60 || !TOUCH4.has(this.st)) return;
+    for (const Q of g.players()) {
+      if (Q.dead || Q.inv > 0 || Q.dashT > 0) continue;
+      if (Math.abs(Q.x - this.cx) < 50 && Q.y - 58 < this.cy + 190 && Q.y > this.cy - 150) Q.hurt(g);
+    }
+  }
+  startRush(g, high, n, trail) {
+    const P = g.target(); this.dir = P.x < this.cx ? -1 : 1;
+    if (Math.abs((this.dir > 0 ? W - 130 : 130) - this.cx) < 260) this.dir = -this.dir;     // too close to that wall: go the other way
+    this.face = this.dir; this.rushHigh = high; this.back = n; this.trail = !!trail; this.st = 'rushUp'; this.t = 0.8 * g.d.tel; this.vx = 0;
+  }
+  startFade(g) { this.st = 'fadeOut'; this.t = 0.4; this.vx = 0; g.sfx.play('ghost'); }
+  next(g) {
+    const d = g.d, P = g.target(), ex = d.extra || 0;
+    this.faceTo(P.x); this.vx = 0;
+    if (d.hard && this.phase >= 2 && (this.hardN = (this.hardN || 0) + 1) % 3 === 0) {   // Hard: Phantom Twin (one low scythe, one high)
+      this.dir = this.face; if (Math.abs((this.dir > 0 ? W - 130 : 130) - this.cx) < 260) this.dir = -this.dir;
+      this.face = this.dir; this.twDir = -this.dir; this.twX = this.dir > 0 ? W - 70 : 70; this.twOn = true; this.twGo = false; this.back = 1;
+      this.st = 'twinUp'; this.t = 0.95 * d.tel; g.sfx.play('ghost'); return;
+    }
+    const c = this.cycle % 3;
+    if (this.phase === 1) {
+      if (c === 0) { this.st = 'stroll'; this.shots = 4 + ex; this.dropT = 0.3; this.t = 6; this.tx = this.pickStroll(g); }
+      else if (c === 1) this.startRush(g, false, 1);
+      else { this.st = 'toss'; this.shots = 3 + ex; this.t = 0.62 / d.spd; }
+    } else if (this.phase === 2) {
+      if (c === 0) this.startFade(g);
+      else if (c === 1) this.startRush(g, false, 2);
+      else { this.st = 'ringUp'; this.t = 0.75 * d.tel; this.shots = 2 + ex; }
+    } else {
+      if (c === 0) { this.st = 'hopUp'; this.t = 0.55 * d.tel; this.shots = 3 + ex; }
+      else if (c === 1) this.startFade(g);
+      else this.startRush(g, Math.random() < 0.5, 1, true);
+    }
+  }
+  update(dt, g) {
+    const P = g.target(), d = g.d, st = this.st;
+    this.t -= dt; this.flash -= dt; this.flashCd -= dt; this.rumble -= dt;
+    if (this.phase === 3 && !this.dead && st !== 'trans' && this.hp < this.max * 0.12) this.mood = 'panic';
+    const ta = st === 'rise' ? 0.92 * (1 - this.sink) : st === 'fadeOut' || st === 'fadeHide' ? 0 : st === 'rush' || (st === 'twin' && this.back) ? 0.55
+      : this.dead ? (this.deadT < 1.6 ? 0.92 : Math.max(0, 0.92 - (this.deadT - 1.6) * 0.6)) : 0.92;
+    this.alpha += (ta - this.alpha) * Math.min(1, dt * (st === 'fadeOut' ? 7 : 10));
+    if (st === 'ringUp' || st === 'ring') this.hy += (70 - this.hy) * Math.min(1, dt * 3);
+    else if (st !== 'hop' && st !== 'trans') this.hy += (0 - this.hy) * Math.min(1, dt * 6);
+    switch (st) {
+      case 'rise':
+        this.sink = Math.max(0, this.sink - dt * 0.75);
+        if (Math.random() < 0.5) puff(this.cx + rand(-90, 90), GY - rand(0, 40), 1, 'rgba(170,255,210,0.6)', 90, 9, -60);
+        if (this.sink <= 0) { this.st = 'idle'; this.t = 0.8; g.sfx.play('ghost'); }
+        break;
+      case 'idle': this.faceTo(P.x); this.ease(dt, 0); if (this.t <= 0) this.next(g); break;
+      case 'stroll': {
+        const dx = this.tx - this.cx;
+        this.ease(dt, Math.abs(dx) < 8 ? 0 : Math.sign(dx) * Math.min(160 * d.spd, Math.abs(dx) * 3));
+        if (Math.abs(this.vx) > 20) this.face = Math.sign(this.vx);
+        if ((this.dropT -= dt) <= 0 && this.shots > 0) { this.dropT = 0.55 / d.spd; this.shots--; this.wisp(g, this.cx + this.face * 35, this.cy + 60, 0.75 * d.tel); g.sfx.play('spit'); }
+        if (Math.abs(dx) < 8) { if (this.shots <= 0 || this.t <= 0) { this.st = 'idle'; this.t = 1.0 * d.idle; this.cycle++; } else this.tx = this.pickStroll(g); }
+        break;
+      }
+      case 'toss':
+        this.faceTo(P.x); this.ease(dt, 0);
+        if (this.t <= 0) {
+          this.turnip(g, P.x + P.vx * 0.3 + rand(-40, 40)); g.sfx.play('swish'); this.shots--; this.t = 0.62 / d.spd;
+          if (this.shots <= 0) { this.st = 'idle'; this.t = 1.1 * d.idle; this.cycle++; }
+        }
+        break;
+      case 'rushUp':
+        this.ease(dt, 0); this.rumble = 0.05;
+        if (this.t <= 0) { this.st = 'rush'; this.vx = this.dir * 300; this.dropT = 0; g.sfx.play('swish'); g.shake = Math.max(g.shake, 5); }
+        break;
+      case 'rush': {
+        const end = this.dir > 0 ? W - 130 : 130;
+        this.vx += (this.dir * 1150 * d.spd - this.vx) * Math.min(1, dt * 9); this.cx += this.vx * dt;
+        if (Math.random() < 0.7) puff(this.cx - this.dir * 60, GY - rand(10, 220), 1, 'rgba(170,255,210,0.5)', 60, 10, -40);
+        if (this.trail && (this.dropT -= dt) <= 0) { this.dropT = 0.13; this.wisp(g, this.cx, GY - 200 - rand(0, 70), 0.9 * d.tel); }
+        this.blade(g, this.cx, this.dir, this.rushHigh);
+        if ((end - this.cx) * this.dir <= 0) { this.cx = end; this.st = 'skid'; this.t = 0.4; g.shake = Math.max(g.shake, 6); puff(this.cx + this.dir * 40, GY, 8, C.soil, 200, 8, 700); }
+        break;
+      }
+      case 'skid':
+        this.vx *= Math.max(0, 1 - dt * 12); this.cx = clamp(this.cx + this.vx * dt, 110, W - 110);
+        if (this.t <= 0) {
+          this.back--; this.vx = 0;
+          if (this.back > 0) { this.dir = -this.dir; this.face = this.dir; this.st = 'rushUp'; this.t = 0.55 * d.tel; }
+          else { this.faceTo(P.x); this.st = 'idle'; this.t = 1.1 * d.idle; this.cycle++; }
+        }
+        break;
+      case 'fadeOut':
+        if (this.t <= 0) { const side = P.x < W / 2 ? 1 : -1; this.mkX = clamp(P.x + side * 300, 130, W - 130); this.st = 'fadeHide'; this.t = 0.65 * d.tel; }
+        break;
+      case 'fadeHide':
+        if (Math.random() < 0.5) puff(this.mkX + rand(-50, 50), GY - rand(0, 140), 1, 'rgba(170,255,210,0.6)', 60, 9, -80);
+        if (this.t <= 0) {
+          this.cx = this.mkX; this.mkX = -999; this.faceTo(P.x); this.st = 'fadeIn'; this.t = 0.3;
+          this.shots = this.phase >= 3 ? 2 : 1; this.reapLow = Math.random() < 0.5; g.sfx.play('ghost');
+        }
+        break;
+      case 'fadeIn': if (this.t <= 0) { this.faceTo(P.x); this.dir = this.face; this.st = 'reapUp'; this.t = 0.6 * d.tel; } break;
+      case 'reapUp':
+        this.faceTo(P.x); this.dir = this.face;
+        if (this.t <= 0) { this.reapWave(g); this.st = 'reap'; this.t = 0.4; g.sfx.play('swish'); g.shake = Math.max(g.shake, 6); }
+        break;
+      case 'reap':
+        if (this.t <= 0) {
+          this.shots--;
+          if (this.shots > 0) { this.reapLow = !this.reapLow; this.st = 'reapUp'; this.t = 0.5 * d.tel; }
+          else { this.st = 'idle'; this.t = 1.2 * d.idle; this.cycle++; }
+        }
+        break;
+      case 'ringUp': this.ease(dt, 0); this.faceTo(P.x); if (this.t <= 0) { this.st = 'ring'; this.t = 0; } break;
+      case 'ring':
+        this.ease(dt, 0);
+        if (this.t <= 0) {
+          const n = 10, off = this.shots % 2 ? 0.5 : 0, lx = this.cx + this.face * 65, ly = this.cy - 110;
+          for (let i = 0; i < n; i++) { const a = (i + off) / n * TAU; this.wisp(g, lx, ly, 0, Math.cos(a) * 250 * d.spd, Math.sin(a) * 250 * d.spd); }
+          g.sfx.play('ghost'); this.shots--; this.t = 0.75 / d.spd;
+          if (this.shots <= 0) { this.st = 'idle'; this.t = 1.3 * d.idle; this.cycle++; }
+        }
+        break;
+      case 'hopUp':
+        this.ease(dt, 0); this.faceTo(P.x);
+        if (this.t <= 0) {
+          const s = P.x < this.cx ? -1 : 1; let x1 = clamp(P.x + rand(-20, 20), 130, W - 130);
+          if (Math.abs(x1 - this.cx) < 160) x1 = clamp(this.cx + s * 260, 130, W - 130);
+          if (Math.abs(x1 - this.cx) < 160) x1 = clamp(this.cx - s * 260, 130, W - 130);
+          this.hx0 = this.cx; this.hx1 = x1; this.hT = 0.95 / d.spd; this.t = this.hT; this.st = 'hop'; this.face = x1 > this.cx ? 1 : -1; g.sfx.play('jump');
+        }
+        break;
+      case 'hop': {
+        const k = 1 - Math.max(0, this.t) / this.hT; this.cx = this.hx0 + (this.hx1 - this.hx0) * k; this.hy = 1200 * k * (1 - k);
+        if (this.t <= 0) { this.hy = 0; this.cx = this.hx1; this.st = 'land'; this.t = 0.5 / d.spd; this.stomp(g); }
+        break;
+      }
+      case 'land':
+        if (this.t <= 0) { this.shots--; if (this.shots > 0) { this.st = 'hopUp'; this.t = 0.32 * d.tel; } else { this.st = 'idle'; this.t = 1.3 * d.idle; this.cycle++; } }
+        break;
+      case 'twinUp':
+        this.ease(dt, 0); this.rumble = 0.05;
+        if (this.t <= 0) { this.st = 'twin'; this.twT = 0.55; this.vx = this.dir * 300; g.sfx.play('swish'); }
+        break;
+      case 'twin': {
+        if (this.back) {
+          const end = this.dir > 0 ? W - 130 : 130;
+          this.vx += (this.dir * 1150 * d.spd - this.vx) * Math.min(1, dt * 9); this.cx += this.vx * dt; this.blade(g, this.cx, this.dir, false);
+          if (Math.random() < 0.6) puff(this.cx - this.dir * 60, GY - rand(10, 220), 1, 'rgba(170,255,210,0.5)', 60, 10, -40);
+          if ((end - this.cx) * this.dir <= 0) { this.cx = end; this.vx = 0; this.back = 0; puff(this.cx + this.dir * 40, GY, 8, C.soil, 200, 8, 700); }
+        }
+        if ((this.twT -= dt) <= 0 && this.twOn) {
+          this.twGo = true; this.twX += this.twDir * 1050 * d.spd * dt; this.blade(g, this.twX, this.twDir, true);
+          if (this.twX < -260 || this.twX > W + 260) { this.twOn = false; this.twGo = false; }
+        }
+        if (!this.twOn && !this.back) { this.faceTo(P.x); this.st = 'idle'; this.t = 1.1 * d.idle; }
+        break;
+      }
+      case 'trans':
+        this.tt += dt; this.rumble = 0.05; this.vx = 0; this.hy += ((this.tt < 1.3 ? 50 : 0) - this.hy) * Math.min(1, dt * 4);
+        if (Math.random() < 0.4) puff(this.cx + rand(-100, 100), this.cy + rand(-120, 150), 1, 'rgba(170,255,210,0.6)', 120, 10, -80);
+        if (this.tt >= 1.8) { this.phase = this.to; this.st = 'idle'; this.t = 0.6; this.cycle = 0; this.mood = 'angry'; this.hy = 0; }
+        break;
+      case 'dead':
+        this.deadT += dt; this.boomT -= dt;
+        if (this.boomT <= 0 && this.deadT < 2.4) {
+          this.boomT = 0.14; const x = this.cx + rand(-90, 90), y = this.cy + rand(-140, 120);
+          puff(x, y, 5, 'rgba(170,255,210,0.85)', 300, 11, -100); ring(x, y, '#9dffcf', 40); g.sfx.play('bhit'); g.shake = Math.max(g.shake, 6);
+        }
+        if (this.deadT > 3.2 && !this.done) { this.done = true; g.onWin(); }
+        break;
+    }
+    this.cy = GY - 190 - this.hy + this.sink * 270;
+    this.orbX = this.cx - this.face * 20; this.orbY = this.cy - 60;
+    this.eyeX += (clamp((P.x - this.cx) * this.face / 50, -5, 5) - this.eyeX) * Math.min(1, dt * 6);
+    this.eyeY += (clamp((P.y - 60 - (this.cy - 120)) / 50, -4, 5) - this.eyeY) * Math.min(1, dt * 6);
+    this.touch(g);
+  }
+  poseFor(g, t, twin) {        // the target pose for what he is doing right now
+    const G = GPOSE, st = this.st, d = g.d || DIFF.normal;
+    if (twin) return Object.assign(this._tg2 || (this._tg2 = {}), this.twGo ? G.lungeHigh : G.crouchHigh);
+    const o = this._tg || (this._tg = {});
+    switch (st) {
+      case 'rise': return gmix(G.rise, G.idle[0], clamp(1 - this.sink, 0, 1), o);
+      case 'rushUp': return Object.assign(o, this.rushHigh ? G.crouchHigh : G.crouchLow);
+      case 'rush': return Object.assign(o, this.rushHigh ? G.lungeHigh : G.lungeLow);
+      case 'twinUp': return Object.assign(o, G.crouchLow);
+      case 'twin': return Object.assign(o, this.back ? G.lungeLow : G.skid);
+      case 'skid': return Object.assign(o, G.skid);
+      case 'fadeOut': case 'fadeHide': case 'fadeIn': return Object.assign(o, G.float);
+      case 'reapUp': return Object.assign(o, this.reapLow ? G.reapWindLow : G.reapWindHigh);
+      case 'reap': return Object.assign(o, this.reapLow ? G.reapLow : G.reapHigh);
+      case 'ringUp': case 'ring': return gcyc(G.lantern, t * 1.4, o, true);
+      case 'hopUp': return Object.assign(o, G.crouch);
+      case 'hop': return Object.assign(o, this.t > this.hT * 0.5 ? G.air : G.fall);
+      case 'land': return Object.assign(o, G.land);
+      case 'trans': return gcyc(G.howl, t * 2, o, true);
+      case 'dead': return Object.assign(o, G.ko);
+      case 'toss': {
+        const q = clamp(1 - this.t / (0.62 / d.spd), 0, 1);
+        return q < 0.22 ? gmix(G.scoopFling, G.scoopWind, q / 0.22, o) : q < 0.82 ? Object.assign(o, G.scoopWind) : gmix(G.scoopWind, G.scoopFling, (q - 0.82) / 0.18, o);
+      }
+    }
+    const w = this._tw || (this._tw = {}), k = clamp(Math.abs(this._v || 0) / 110, 0, 1);
+    gcyc(G.idle, t * 0.55, o, true);
+    return k > 0 ? gmix(o, gcyc(G.walk, this._ph || 0, w, false), k, o) : o;
+  }
+  paint(g, p, o, sx, which) {  // draw him into his own canvas, so he can be see-through as one piece
+    const k = Math.min(g.bgK || 1, 1.25), key = which ? '_cv2' : '_cv';
+    let c = this[key];
+    if (!c || c._k !== k) { c = this[key] = document.createElement('canvas'); c._k = k; c.width = Math.ceil(GW * k); c.height = Math.ceil(GHH * k); c._x = c.getContext('2d'); setup(c._x); }
+    const x = c._x; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height);
+    x.setTransform(k * sx / Math.sqrt(p.sq), 0, 0, k * p.sq, GW / 2 * k, GOY * k);
+    const prev = X; X = x; gloamPaint(p, o); X = prev;
+    return c;
+  }
+  draw(g, t) {
+    if (this.st === 'hidden') return;
+    const st = this.st, dt = clamp(t - (this._lt === undefined ? t : this._lt), 0, 0.05); this._lt = t;
+    const lx = this._lx === undefined ? this.cx : this._lx, mv = this.cx - lx; this._lx = this.cx;
+    const v = Math.abs(mv) > 200 || dt <= 0 ? 0 : mv / dt;                      // speed from the drawn position (same on host and guest)
+    this._v = (this._v || 0) + (v - (this._v || 0)) * Math.min(1, dt * 10);
+    this._ph = ((this._ph || 0) + Math.min(Math.abs(mv), 60) / 196) % 1;     // walk phase follows the distance walked, so the boots don't slide
+    const pp = this._pp || (this._pp = Object.assign({}, GPOSE.idle[0]));
+    const fast = st === 'rush' || st === 'reap' || st === 'land' || st === 'hop' || st === 'skid' || st === 'twin' || st === 'toss';
+    gmix(pp, this.poseFor(g, t, false), 1 - Math.exp(-dt * (fast ? 24 : 12)), pp);
+    this._fx = this._fx === undefined ? this.face : this._fx + (this.face - this._fx) * Math.min(1, dt * 14);   // turning squashes through the middle
+    const fx = this._fx >= 0 ? Math.max(0.14, this._fx) : Math.min(-0.14, this._fx), fwd = this._v * Math.sign(fx);
+    this._la = this._la || 0; this._lw = this._lw || 0;                       // lantern swings like a pendulum
+    this._lw += ((clamp(-fwd / 900, -0.7, 0.7) - this._la) * 70 - this._lw * 6) * dt; this._la += this._lw * dt;
+    const o = this._o || (this._o = {}), hot = this.phase >= 3;
+    o.t = t; o.eyeX = this.eyeX; o.eyeY = this.eyeY; o.mood = this.mood; o.lant = this._la + Math.sin(t * 2.2) * 0.05; o.trail = clamp(-Math.abs(fwd) / 22, -44, 0);
+    o.eye = hot ? '#ffb35a' : GH.eye; o.glow = hot ? 'rgba(255,170,90,0.3)' : 'rgba(141,255,200,0.26)'; o.aura = hot ? 'rgba(255,190,120,0.3)' : 'rgba(140,255,200,0.3)';
+    o.mouth = st === 'trans' ? 1.3 : st === 'reap' || st === 'rush' || st === 'land' || st === 'ring' || st === 'twin' ? 1 : st === 'dead' ? 0.6 : st === 'reapUp' || st === 'rushUp' ? 0.4 : 0;
+    const feet = this.cy + 190, a = clamp(this.alpha, 0, 1); o.flash = this.flash > 0;
+    // ground shadow (smaller while he floats or hops)
+    const sh = clamp(1 - this.hy / 320, 0.25, 1) * a;
+    X.fillStyle = 'rgba(8,16,18,' + 0.4 * sh + ')'; X.beginPath(); X.ellipse(this.cx, GY + 5, 95 * (0.45 + sh * 0.55), 17, 0, 0, TAU); X.fill();
+    if (st === 'hop') {                        // where he will land
+      const k = clamp(1 - this.t / this.hT, 0, 1), pl = 0.5 + 0.5 * Math.sin(t * 22);
+      X.fillStyle = 'rgba(28,16,24,' + (0.25 + 0.35 * k) + ')'; X.beginPath(); X.ellipse(this.hx1, GY + 5, 60 + k * 50, 12 + k * 6, 0, 0, TAU); X.fill();
+      X.lineWidth = 5; X.strokeStyle = 'rgba(255,70,50,' + (0.5 + 0.5 * pl) + ')'; X.beginPath(); X.ellipse(this.hx1, GY + 5, 110, 20, 0, 0, TAU); X.stroke();
+    }
+    if (this.mkX > -900) {                      // where he will come back: swirling mist
+      const pl = 0.5 + 0.5 * Math.sin(t * 16);
+      X.fillStyle = 'rgba(141,255,200,' + (0.2 + 0.15 * pl) + ')'; X.beginPath(); X.ellipse(this.mkX, GY + 4, 85, 17, 0, 0, TAU); X.fill();
+      X.lineWidth = 4; X.strokeStyle = 'rgba(255,90,70,' + (0.5 + 0.4 * pl) + ')'; X.stroke();
+      for (let i = 0; i < 6; i++) { const an = t * 3 + i * 1.047, r = 46 + 10 * Math.sin(t * 5 + i); circ(this.mkX + Math.cos(an) * r, GY - 150 + Math.sin(an) * r * 2, 9); X.fillStyle = 'rgba(210,255,235,0.45)'; X.fill(); }
+    }
+    X.save(); if (this.sink > 0) { X.beginPath(); X.rect(0, 0, W, GY + 6); X.clip(); }
+    const tr = this._tr || (this._tr = []);                                    // see-through afterimages while he dashes
+    this._trT = (this._trT || 0) - dt;
+    if (Math.abs(this._v) > 500) { if (this._trT <= 0) { this._trT = 0.035; tr.push(this.cx, feet); if (tr.length > 8) tr.splice(0, 2); } } else if (tr.length) tr.splice(0, 2);
+    const bx = this.cx + (this.rumble > 0 ? rand(-3, 3) : 0);
+    if (a > 0.88 && !tr.length) { X.translate(bx, feet); X.scale(fx / Math.sqrt(pp.sq), pp.sq); gloamPaint(pp, o); }   // solid: draw straight onto the screen (cheap)
+    else {                                                                      // see-through: draw once into his own canvas, then fade it in as one piece
+      const cvs = this.paint(g, pp, o, fx, 0);
+      for (let i = 0; i < tr.length; i += 2) { X.globalAlpha = a * 0.13 * (i / 2 + 1); X.drawImage(cvs, tr[i] - GW / 2, tr[i + 1] - GOY, GW, GHH); }
+      X.globalAlpha = a; X.drawImage(cvs, bx - GW / 2, feet - GOY, GW, GHH);
+    }
+    X.globalAlpha = 1; X.restore();
+    if (this.twOn) {                           // Hard: the phantom twin, predicted between updates so it glides on a guest too
+      if (this._twx === undefined || Math.abs(this.twX - this._twx) > 220) this._twx = this.twX;
+      else { if (this.twGo) this._twx += this.twDir * 1050 * (g.d ? g.d.spd : 1) * dt; this._twx += (this.twX - this._twx) * Math.min(1, dt * 8); }
+      const p2 = this._pp2 || (this._pp2 = Object.assign({}, GPOSE.crouchHigh)); gmix(p2, this.poseFor(g, t, true), 1 - Math.exp(-dt * 20), p2);
+      const o2 = Object.assign(this._o2 || (this._o2 = {}), o); o2.trail = this.twGo ? -44 : 0; o2.mouth = 1; o2.lant = 0.4 * this.twDir;
+      const c2 = this.paint(g, p2, o2, this.twDir, 1);
+      X.globalAlpha = 0.5; X.drawImage(c2, this._twx - GW / 2, GY - GOY, GW, GHH);
+      X.globalCompositeOperation = 'lighter'; X.globalAlpha = 0.22; X.drawImage(c2, this._twx - GW / 2, GY - GOY, GW, GHH);
+      X.globalCompositeOperation = 'source-over'; X.globalAlpha = 1;
+    } else this._twx = undefined;
+  }
+}
+
+// ---------------------------------------------------------------------
 //  Pre-rendered background layers (drawn once, cheap every frame)
 // ---------------------------------------------------------------------
 function layer(w, h, k, fn) {
@@ -2005,6 +2501,91 @@ function buildBG(k) {
     X.beginPath(); X.moveTo(0, GY); for (let x = 0; x <= W; x += 16) X.lineTo(x, GY + Math.sin(x / 24) * 2.5); X.lineWidth = 5; X.strokeStyle = C.ink; X.stroke();
     for (let x = 6; x < W; x += 38) { X.beginPath(); X.moveTo(x, GY + 2); X.quadraticCurveTo(x - 4, GY - 10, x - 14, GY - 15); X.quadraticCurveTo(x - 2, GY - 8, x + 6, GY + 2); X.closePath(); fs('#6a7a44', 2.5); }
   });
+  // Hollow Acre: Farmer Gloam's haunted field by the river, at night
+  bg.sky4 = layer(W, H, k, () => {
+    const gr = X.createLinearGradient(0, 0, 0, GY);
+    gr.addColorStop(0, '#0c1326'); gr.addColorStop(0.5, '#1b2c48'); gr.addColorStop(0.85, '#2c565c'); gr.addColorStop(1, '#4a8574');
+    X.fillStyle = gr; X.fillRect(0, 0, W, H);
+    X.fillStyle = '#e8fff4'; for (let i = 0; i < 60; i++) { const x = (i * 263 + 41) % W, y = 14 + (i * 151) % 330; circ(x, y, i % 5 ? 1.4 : 2.4); X.fill(); }
+    for (let i = 4; i >= 0; i--) { circ(940, 160, 96 + i * 34); X.fillStyle = 'rgba(170,255,210,' + (0.035 + (4 - i) * 0.015) + ')'; X.fill(); }   // green moon halo
+    circ(940, 160, 92); fs('#dff7c8', 5);
+    for (const [x, y, r] of [[910, 130, 16], [968, 188, 22], [954, 116, 9], [900, 192, 11], [990, 140, 8]]) { circ(x, y, r); X.fillStyle = 'rgba(150,190,140,0.5)'; X.fill(); }
+    X.strokeStyle = 'rgba(16,26,44,0.6)'; X.lineCap = 'round';
+    X.lineWidth = 16; X.beginPath(); X.moveTo(770, 196); X.quadraticCurveTo(900, 178, 1090, 204); X.stroke();
+    X.lineWidth = 10; X.beginPath(); X.moveTo(850, 234); X.quadraticCurveTo(990, 220, 1130, 240); X.stroke();
+    X.lineWidth = 12; X.beginPath(); X.moveTo(120, 120); X.quadraticCurveTo(260, 104, 420, 126); X.stroke();
+  });
+  bg.far4 = layer(W + 120, H, k, () => {
+    X.beginPath(); X.moveTo(0, H); for (let x = 0; x <= W + 120; x += 20) X.lineTo(x, 420 - Math.sin(x / 170 + 1) * 34 - Math.sin(x / 61) * 9); X.lineTo(W + 120, H); X.closePath(); fs('#1d2c40', 4);
+    // the river with the broken bridge, off to the right
+    X.beginPath(); X.moveTo(860, 520); X.quadraticCurveTo(1000, 452, 1140, 440); X.lineTo(W + 120, 432); X.lineTo(W + 120, 520); X.closePath(); fs('#2a5068', 4);
+    X.strokeStyle = 'rgba(200,240,255,0.35)'; X.lineWidth = 3; for (let i = 0; i < 9; i++) { const x = 980 + i * 42, y = 462 + (i % 3) * 14; X.beginPath(); X.moveTo(x, y); X.lineTo(x + 18, y); X.stroke(); }
+    for (const [x0, x1] of [[1010, 1110], [1210, 1320]]) {
+      X.beginPath(); X.moveTo(x0, 438); X.lineTo(x1, 434); X.lineTo(x1, 446); X.lineTo(x0, 450); X.closePath(); fs('#3e3242', 3.5);
+      for (let x = x0 + 12; x < x1; x += 34) { X.fillStyle = '#2b2232'; X.fillRect(x, 446, 7, 34); }
+    }
+    X.save(); X.translate(1150, 470); X.rotate(0.5); rr(-26, -5, 52, 10, 2); fs('#3e3242', 3); X.restore();          // a plank in the water
+    // crooked farmhouse on the hill, one window still lit
+    X.save(); X.translate(330, 388); X.rotate(-0.05);
+    X.beginPath(); X.moveTo(-70, 40); X.lineTo(-66, -30); X.lineTo(70, -36); X.lineTo(74, 40); X.closePath(); fs('#2c2a40', 4);
+    X.beginPath(); X.moveTo(-86, -26); X.lineTo(-10, -94); X.lineTo(86, -32); X.closePath(); fs('#3a2c44', 4);
+    X.fillStyle = '#2c2a40'; X.fillRect(40, -98, 18, 40);
+    rr(-44, -14, 24, 22, 3); fs('#d8ff9a', 3); rr(18, -10, 22, 20, 3); fs('#141a2a', 3); rr(-10, 4, 18, 36, 3); fs('#141a2a', 3);
+    X.restore();
+    // bare trees
+    const tree = (x, y, s) => {
+      X.save(); X.translate(x, y); X.scale(s, s); X.strokeStyle = '#141d2c'; X.lineCap = 'round';
+      X.lineWidth = 12; X.beginPath(); X.moveTo(0, 0); X.quadraticCurveTo(6, -50, -4, -100); X.stroke();
+      X.lineWidth = 6; X.beginPath(); X.moveTo(-2, -60); X.quadraticCurveTo(-30, -80, -44, -110); X.moveTo(0, -80); X.quadraticCurveTo(26, -100, 40, -128);
+      X.moveTo(-4, -100); X.lineTo(-14, -136); X.moveTo(-36, -100); X.lineTo(-58, -104); X.moveTo(30, -110); X.lineTo(52, -112); X.stroke(); X.restore();
+    };
+    tree(120, 410, 1); tree(560, 400, 0.8); tree(700, 410, 1.15);
+    X.beginPath(); X.moveTo(0, H); for (let x = 0; x <= 900; x += 20) X.lineTo(x, 498 - Math.sin(x / 95 + 2) * 14 + Math.max(0, x - 640) * 0.18); X.lineTo(900, H); X.closePath(); fs('#182538', 4);
+  });
+  bg.mid4 = layer(W + 120, H, k, () => {
+    const hill = x => GY - 58 - Math.sin(x / 230 + 0.4) * 22 - Math.sin(x / 63) * 5;
+    X.beginPath(); X.moveTo(0, H); for (let x = 0; x <= W + 120; x += 20) X.lineTo(x, hill(x)); X.lineTo(W + 120, H); X.closePath(); fs('#22323a', 5);
+    for (let i = 0; i < 26; i++) {                                    // withered crop rows
+      const x = 20 + i * 52, y = hill(x) + 6; X.strokeStyle = '#3d5650'; X.lineCap = 'round';
+      X.lineWidth = 5; X.beginPath(); X.moveTo(x, y); X.quadraticCurveTo(x + 4, y - 30, x + 14, y - 46 - (i % 3) * 8); X.stroke();
+      X.lineWidth = 4; X.beginPath(); X.moveTo(x + 6, y - 20); X.quadraticCurveTo(x + 24, y - 30, x + 30, y - 16); X.moveTo(x + 8, y - 32); X.quadraticCurveTo(x - 10, y - 44, x - 16, y - 34); X.stroke();
+    }
+    for (let i = 0; i < 12; i++) {                                    // leaning fence with missing planks
+      if (i === 5 || i === 8) continue; const x = 380 + i * 46;
+      X.save(); X.translate(x, GY - 36); X.rotate(Math.sin(i * 2.3) * 0.13); rr(-6, -72, 12, 76, 3); fs('#4a4652', 3.5); X.restore();
+    }
+    X.save(); X.translate(372, GY - 84); X.rotate(-0.03); rr(0, -6, 214, 12, 3); fs('#55505e', 3.5); X.restore();
+    X.save(); X.translate(632, GY - 86); X.rotate(0.17); rr(0, -6, 160, 12, 3); fs('#55505e', 3.5); X.restore();
+    X.save(); X.translate(820, GY - 40); X.rotate(-0.2); circ(0, 0, 36); fs('#4e3e38', 4); circ(0, 0, 8); fs('#2e2626', 3);   // cart wheel against the fence
+    X.strokeStyle = C.ink; X.lineWidth = 4; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; X.beginPath(); X.moveTo(Math.cos(a) * 8, Math.sin(a) * 8); X.lineTo(Math.cos(a) * 32, Math.sin(a) * 32); X.stroke(); } X.restore();
+    X.save(); X.translate(1080, GY - 52);                             // old stone well with a broken roof
+    rr(-46, -10, 92, 50, 8); fs('#5a5866', 4); X.strokeStyle = 'rgba(28,16,24,0.5)'; X.lineWidth = 3; X.beginPath(); X.moveTo(-46, 8); X.lineTo(46, 8); X.moveTo(-20, -10); X.lineTo(-20, 8); X.moveTo(16, 8); X.lineTo(16, 40); X.stroke();
+    for (const s of [-1, 1]) { rr(s * 38 - 5, -90, 10, 82, 3); fs('#4a3a36', 3.5); }
+    X.beginPath(); X.moveTo(-58, -84); X.lineTo(0, -122); X.lineTo(40, -98); X.lineTo(30, -86); X.closePath(); fs('#3e3242', 4);
+    X.restore();
+    for (const [lx, ly] of LAMP4) {                                   // lantern posts (the glow flickers on top, see drawBossWorld)
+      rr(lx - 6, ly - 34, 12, GY - ly + 40, 3); fs('#3a3040', 3.5);
+      X.beginPath(); X.moveTo(lx, ly - 30); X.lineTo(lx + 30, ly - 30); X.lineWidth = 6; X.strokeStyle = C.ink; X.stroke();
+      X.beginPath(); X.moveTo(lx + 26, ly - 30); X.lineTo(lx + 26, ly - 20); X.lineWidth = 3; X.stroke();
+      rr(lx + 14, ly - 20, 24, 30, 5); fs('#3a3040', 3.5); rr(lx + 18, ly - 15, 16, 20, 3); X.fillStyle = '#8dffc8'; X.fill();
+    }
+    for (let i = 0; i < 30; i++) {                                    // pale grass
+      const x = (i * 131 + 17) % (W + 120), y = hill(x) + 22 + (i * 7) % 20;
+      X.beginPath(); X.moveTo(x, y); X.quadraticCurveTo(x - 4, y - 16, x - 12, y - 24); X.moveTo(x + 5, y); X.quadraticCurveTo(x + 2, y - 14, x + 10, y - 22);
+      X.lineWidth = 3.5; X.strokeStyle = '#4a6e62'; X.stroke();
+    }
+  });
+  bg.ground4 = layer(W, H - GY + 10, k, () => {
+    X.translate(0, -GY + 10);
+    X.fillStyle = '#2a2232'; X.fillRect(0, GY, W, H - GY); X.fillStyle = '#2f4a46'; X.fillRect(0, GY, W, 16);
+    X.strokeStyle = '#3a2e42'; X.lineWidth = 4;
+    for (let r = 0; r < 4; r++) { X.beginPath(); for (let x = -20; x <= W + 20; x += 40) X.lineTo(x, GY + 34 + r * 22 + Math.sin(x / 60 + r) * 3); X.stroke(); }
+    for (let i = 0; i < 16; i++) { const x = (i * 173 + 40) % W, y = GY + 40 + (i * 37) % 60; blob(x, y, 12 + (i % 3) * 4, 8, 0.12, i, 8); fs(i % 2 ? '#4a4652' : '#3e3a48', 3); }
+    for (let i = 0; i < 9; i++) { const x = (i * 149 + 90) % W, y = GY + 26 + (i * 23) % 50;            // glowing mushrooms
+      X.fillStyle = '#d8ffe8'; X.fillRect(x - 2, y - 8, 4, 10); X.beginPath(); X.ellipse(x, y - 9, 8, 5, 0, Math.PI, TAU); X.closePath(); fs('#8dffc8', 2); }
+    X.beginPath(); X.moveTo(0, GY); for (let x = 0; x <= W; x += 16) X.lineTo(x, GY + Math.sin(x / 26) * 2.5); X.lineWidth = 5; X.strokeStyle = C.ink; X.stroke();
+    for (let x = 8; x < W; x += 40) { X.beginPath(); X.moveTo(x, GY + 2); X.quadraticCurveTo(x - 4, GY - 10, x - 13, GY - 15); X.quadraticCurveTo(x - 2, GY - 8, x + 6, GY + 2); X.closePath(); fs('#3e6a5e', 2.5); }
+  });
   bg.vig = layer(W, H, 0.5, () => {
     const gr = X.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95);
     gr.addColorStop(0, 'rgba(28,16,24,0)'); gr.addColorStop(1, 'rgba(28,16,24,0.6)'); X.fillStyle = gr; X.fillRect(0, 0, W, H);
@@ -2030,9 +2611,9 @@ function buildMap(k) {      // static part of the world map, drawn once
     const line = (pts, w, col) => { X.beginPath(); pts.forEach((q, i) => i ? X.lineTo(q[0], q[1]) : X.moveTo(q[0], q[1])); X.lineWidth = w; X.strokeStyle = col; X.stroke(); };
     line(RIVER, 104, C.ink); line(RIVER, 92, '#3f7f95'); line(RIVER, 46, '#5c9db0');
     for (const e of MAPE) { if (e[2] === 'b1') continue; const a = MAPN[e[0]], b = MAPN[e[1]]; line([a, b], 60, C.ink); }
-    for (const n in MAPN) { circ(MAPN[n][0], MAPN[n][1], 54); X.fillStyle = C.ink; X.fill(); }
+    for (const n in MAPN) { if (n === 'b4') continue; circ(MAPN[n][0], MAPN[n][1], 54); X.fillStyle = C.ink; X.fill(); }
     for (const e of MAPE) { if (e[2] === 'b1') continue; const a = MAPN[e[0]], b = MAPN[e[1]]; line([a, b], 50, '#c9a06a'); }
-    for (const n in MAPN) { circ(MAPN[n][0], MAPN[n][1], 49); X.fillStyle = '#c9a06a'; X.fill(); }
+    for (const n in MAPN) { if (n === 'b4') continue; circ(MAPN[n][0], MAPN[n][1], 49); X.fillStyle = '#c9a06a'; X.fill(); }
     for (const e of MAPE) { if (e[2] === 'b1') continue; const a = MAPN[e[0]], b = MAPN[e[1]]; line([a, b], 18, '#d8b37e'); }
     // scenery placed by a fixed random seed, kept off roads and water
     const items = [];
@@ -2078,7 +2659,7 @@ class Game {
     this.mp = { x:this.save.mx, y:this.save.my, face:1, walk:0, moving:false }; this.overlay = null; this.near = null;
     this.mode = 'boss'; this.level = 'b1'; this.mapK = 0; this.tg = { x:0, y:0 }; this.R = RUN; this.coinKey = 'runCoins'; this.wind = 0;
     this.sfx = new Sound(); this.sfx.on = this.settings.sound;
-    this.player = new Player(); this.p2 = new Player(); this.p2in = new NetInput(); this.p3 = new Player(); this.p3in = new NetInput(); this.p2.pal = P2PAL; this.p3.pal = P3PAL; this.wDisp = {}; this.ps = [this.player, this.p2, this.p3]; this.ins = [null, this.p2in, this.p3in]; this.solo = [this.player]; this.predIn = { mx:0, ay:0, lock:false, jumpHeld:false, shoot:false, q:{}, take(k) { const v = this.q[k]; this.q[k] = false; return v; } }; this.setAct([true, true, false]); this.duo = false; this.aimIdx = 0; this.aimT = 0; this.net = new Net(this); this.bosses = [new Boss(), new Boss2(), new Boss3()]; this.boss = this.bosses[0]; this.input = new Input(this);
+    this.player = new Player(); this.p2 = new Player(); this.p2in = new NetInput(); this.p3 = new Player(); this.p3in = new NetInput(); this.p2.pal = P2PAL; this.p3.pal = P3PAL; this.wDisp = {}; this.ps = [this.player, this.p2, this.p3]; this.ins = [null, this.p2in, this.p3in]; this.solo = [this.player]; this.predIn = { mx:0, ay:0, lock:false, jumpHeld:false, shoot:false, q:{}, take(k) { const v = this.q[k]; this.q[k] = false; return v; } }; this.setAct([true, true, false]); this.duo = false; this.aimIdx = 0; this.aimT = 0; this.net = new Net(this); this.bosses = [new Boss(), new Boss2(), new Boss3(), new Boss4()]; this.boss = this.bosses[0]; this.input = new Input(this);
     this.pb = new Pool(40); this.eb = new Pool(80);
     this.vines = []; for (let i = 0; i < 6; i++) this.vines.push({ on:false, x:0, t:0, st:'', warn:1, H:250, h:0 });
     this.pops = []; for (let i = 0; i < 6; i++) this.pops.push({ on:false, s:'', x:0, y:0, t:0 });
@@ -2172,7 +2753,7 @@ class Game {
     this.diffName = this.settings.diff; this.d = DIFF[this.diffName];
     this.mode = RUNS[this.level] ? 'run' : 'boss'; this.R = RUNS[this.level] || RUN;
     this.coinKey = this.level === 'run2' ? 'runCoins2' : 'runCoins'; this.wind = 0;
-    this.stage = { b1:1, b2:2, b3:3 }[this.level] || 1; this.boss = this.bosses[this.stage - 1];
+    this.stage = { b1:1, b2:2, b3:3, b4:4 }[this.level] || 1; this.boss = this.bosses[this.stage - 1];
     const P = this.player, own = this.ownedGuns(); P.reset();
     P.weapon = own.includes(this.settings.weapon | 0) ? this.settings.weapon | 0 : 0;
     const ch = this.save.own[this.save.charm] ? this.save.charm : null;      // the one charm you wear
@@ -2207,6 +2788,7 @@ class Game {
     this.pb.clear(); this.eb.clear(); parts.clear(); for (const v of this.vines) v.on = false; for (const p of this.pops) p.on = false;
     this.input.release(); this.state = 'ready'; this.readyT = 0; this.fightTime = 0; this.endT = 0; this.newBest = false;
     this.sfx.play('ready');
+    if (this.level === 'b4' && !(this.toastT > 0)) this.toast('Farmer Gloam never stands still. DASH through him to switch sides!');
     if (!this.parryTip && !(this.toastT > 0)) { this.parryTip = true; this.toast('Tip: DASH into a golden shot to parry it!'); }
   }
   showBoss() {      // Lord Gourdon standing on the title screen
@@ -2220,7 +2802,7 @@ class Game {
     this.eb.clear(); this.pb.clear(); parts.clear(); for (const v of this.vines) v.on = false; for (const p of this.pops) p.on = false;
     this.input.release(); this.ensureMap();
     if (!this.walkable(this.mp.x, this.mp.y)) { this.mp.x = MAPN.house[0]; this.mp.y = MAPN.house[1]; }
-    if (this.bridgeNews) { this.bridgeNews = false; this.toast('The villagers fixed the bridge across the river!'); }
+    if (this.bridgeNews) { this.bridgeNews = false; this.toast('Bridge fixed! And a green lantern glows down the old path...'); }
     if (this.gateNews) { this.gateNews = false; this.toast('The corn folk unlocked the gate to Whirlwick Hill!'); }
     const S = this.save;
     if (!S.allDone && ['run', 'b1', 'b2', 'run2', 'b3'].every(k => S.clear[k])) { S.allDone = true; this.saveGame(); this.toast('Hollowmere Farm is saved! You cleared every level!'); }
@@ -2788,6 +3370,25 @@ class Game {
             else if (p.x < -40 || p.x > W + 40 || p.y < -40) p.on = false;
           }
           break;
+        case 'turnip':
+          p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.ang += dt * 7;
+          if (p.y > GY - 8) { p.on = false; puff(p.x, GY, 7, p.golden ? C.gold : '#e9dff2', 170, 7, 600); }
+          break;
+        case 'wisp':
+          if (p.st === 'hang') {
+            p.y += Math.cos(p.t * 6) * 22 * dt;
+            if ((p.hang -= dt) <= 0) { const T = this.target(), dx = T.x - p.x, dy = T.y - 40 - p.y, l = Math.hypot(dx, dy) || 1; p.st = 'go'; p.vx = dx / l * p.spd; p.vy = dy / l * p.spd; }
+          } else { p.x += p.vx * dt; p.y += p.vy * dt; }
+          if (p.x < -40 || p.x > W + 40 || p.y < -60 || p.y > GY - 4) { p.on = false; if (p.y > GY - 4) puff(p.x, GY - 6, 4, '#9dffcf', 110, 5, -60); }
+          break;
+        case 'reap':
+          p.x += p.vx * dt; if (Math.random() < 0.4) puff(p.x - Math.sign(p.vx) * 30, p.y + rand(-20, 20), 1, 'rgba(170,255,210,0.6)', 50, 7, -40);
+          if (p.x < -120 || p.x > W + 120) p.on = false;
+          break;
+        case 'gwave':
+          p.x += p.vx * dt; if (Math.random() < 0.3) puff(p.x, GY - 8, 1, '#5a4a5e', 140, 6, 900);
+          if (p.x < -80 || p.x > W + 80) p.on = false;
+          break;
         case 'wave':
           p.x += p.vx * dt; if (Math.random() < 0.3) puff(p.x, GY - 10, 1, C.soil, 160, 7, 900);
           if (p.x < -80) p.on = false;
@@ -2797,7 +3398,7 @@ class Game {
       for (const Q of this.players()) {
         if (Q.dead) continue;
         if (p.golden && (Q.dashT > 0 || Q.bounceT > 0) && this.hitsPlayer(p.x, p.y, p.r + (Q.feather ? 42 : 26), Q)) { Q.bounce(this, p); break; }
-        if (Q.inv <= 0 && this.hitsPlayer(p.x, p.y, p.r * 0.8, Q)) { Q.hurt(this); if (p.kind !== 'wave' && p.kind !== 'wheel' && p.kind !== 'blade') p.on = false; break; }
+        if (Q.inv <= 0 && this.hitsPlayer(p.x, p.y, p.r * 0.8, Q)) { Q.hurt(this); if (p.kind !== 'wave' && p.kind !== 'wheel' && p.kind !== 'blade' && p.kind !== 'reap' && p.kind !== 'gwave') p.on = false; break; }
       }
     }
   }
@@ -2853,17 +3454,21 @@ class Game {
     const w = f(B), pl = 0.5 + 0.5 * Math.sin(t * 20);
     X.fillStyle = 'rgba(255,50,30,' + (0.3 + 0.3 * pl) + ')';            // red frame around the screen
     X.fillRect(0, 0, W, 14); X.fillRect(0, H - 14, W, 14); X.fillRect(0, 0, 14, H); X.fillRect(W - 14, 0, 14, H);
-    const bx = clamp(B.cx - 60, 680, 1120), by = 112, s = 1 + pl * 0.12;  // "!" badge over the boss
+    const bx = w.bx !== undefined ? clamp(w.bx, 70, W - 70) : B.wide ? clamp(B.cx, 70, W - 70) : clamp(B.cx - 60, 680, 1120), by = 112, s = 1 + pl * 0.12;  // "!" badge over the boss
     X.save(); X.translate(bx, by); X.scale(s, s);
     circ(0, 0, 46); fs('#ff4a36', 6); txt('!', 0, 4, 70, C.cream, 'center', 0); X.restore();
-    if (w.lane) {
-      const y0 = w.lane === 'low' ? GY - 74 : GY - 170, y1 = w.lane === 'low' ? GY : GY - 84, x1 = B.cx - 120;
-      X.fillStyle = 'rgba(255,60,40,' + (0.16 + 0.16 * pl) + ')'; X.fillRect(0, y0, x1, y1 - y0);
-      X.strokeStyle = 'rgba(255,90,70,0.9)'; X.lineWidth = 4; X.strokeRect(-4, y0, x1 + 4, y1 - y0);
-      X.fillStyle = 'rgba(255,240,225,0.85)';                               // chevrons running toward the player
-      for (let x = x1 - 40 - ((t * 260) % 90); x > 20; x -= 90) { const m = (y0 + y1) / 2; X.beginPath(); X.moveTo(x, m); X.lineTo(x + 22, m - 16); X.lineTo(x + 22, m - 6); X.lineTo(x + 12, m); X.lineTo(x + 22, m + 6); X.lineTo(x + 22, m + 16); X.closePath(); X.fill(); }
-      txt(w.lane === 'low' ? 'JUMP!' : 'STAY LOW!', 300, w.lane === 'low' ? GY - 108 : GY - 204, 54, '#ff4a36', 'center', 9);
-    }
+    const band = (lane, dir, x0) => {      // the lane to avoid, from the attacker to the edge it is heading for
+      const y0 = lane === 'low' ? GY - 74 : GY - 170, y1 = lane === 'low' ? GY : GY - 84, a = dir > 0 ? Math.max(0, x0 + 120) : 0, b = dir > 0 ? W : Math.min(W, x0 - 120);
+      if (b - a < 20) return;
+      X.fillStyle = 'rgba(255,60,40,' + (0.16 + 0.16 * pl) + ')'; X.fillRect(a, y0, b - a, y1 - y0);
+      X.strokeStyle = 'rgba(255,90,70,0.9)'; X.lineWidth = 4; X.strokeRect(dir > 0 ? a : a - 4, y0, b - a + 4, y1 - y0);
+      X.fillStyle = 'rgba(255,240,225,0.85)';                               // chevrons running the way the attack will go
+      const m = (y0 + y1) / 2, sh = (t * 260) % 90, chev = (x, k) => { X.beginPath(); X.moveTo(x, m); X.lineTo(x + 22 * k, m - 16); X.lineTo(x + 22 * k, m - 6); X.lineTo(x + 12 * k, m); X.lineTo(x + 22 * k, m + 6); X.lineTo(x + 22 * k, m + 16); X.closePath(); X.fill(); };
+      if (dir > 0) for (let x = a + 40 + sh; x < W - 20; x += 90) chev(x, -1); else for (let x = b - 40 - sh; x > 20; x -= 90) chev(x, 1);
+      txt(lane === 'low' ? 'JUMP!' : 'STAY LOW!', dir > 0 ? W - 300 : 300, lane === 'low' ? GY - 108 : GY - 204, 54, '#ff4a36', 'center', 9);
+    };
+    if (w.lane) band(w.lane, w.dir || -1, w.x0 !== undefined ? w.x0 : B.cx);
+    if (w.lane2) band(w.lane2, w.dir2, w.x2);
     if (w.wind) {
       txt('WIND!', 300, 200, 54, '#ff4a36', 'center', 9);
       X.strokeStyle = 'rgba(255,240,225,0.8)'; X.lineWidth = 5;
@@ -2942,6 +3547,29 @@ class Game {
       circ(-8, 3, 8); fs(p.golden ? C.gold : '#ffe27a', 3);
       X.beginPath(); X.ellipse(4, 0, 9, 7, 0, 0, TAU); fs(C.plum2, 3);
       circ(9, -2, 2.2); X.fillStyle = '#fff'; X.fill();
+    } else if (p.kind === 'wisp') {           // little ghost flame with two eyes, tail trailing behind
+      const go = p.st !== 'hang', tail = go ? Math.atan2(-p.vy, -p.vx) : -Math.PI / 2, f = 1 + Math.sin(t * 20 + p.ang * 5) * 0.15, r = p.r;
+      X.rotate(tail + Math.PI / 2);
+      X.beginPath(); X.moveTo(0, -r * 2.1 * f); X.quadraticCurveTo(r * 1.15, -r * 0.6, r * 0.9, 0); X.arc(0, 0, r * 0.9, 0, Math.PI); X.quadraticCurveTo(-r * 1.15, -r * 0.6, 0, -r * 2.1 * f); X.closePath();
+      fs(p.golden ? C.gold : '#7dffc8', 3); circ(0, -2, r * 0.5); X.fillStyle = p.golden ? '#fff6c0' : '#e8fff4'; X.fill();
+      X.rotate(-(tail + Math.PI / 2)); X.fillStyle = C.ink; circ(-3.5, 1, 2.2); X.fill(); circ(3.5, 1, 2.2); X.fill();
+    } else if (p.kind === 'turnip') {         // pale ghost turnip with a sulky face
+      X.rotate(Math.sin(p.ang) * 0.6);
+      for (const [lx, a] of [[-6, -0.5], [0, 0], [6, 0.5]]) { X.save(); X.translate(lx, -14); X.rotate(a); X.beginPath(); X.ellipse(0, -9, 4.5, 10, 0, 0, TAU); fs('#5fae76', 2.5); X.restore(); }
+      X.beginPath(); X.moveTo(0, 20); X.quadraticCurveTo(-19, 6, -15, -6); X.quadraticCurveTo(-10, -16, 0, -16); X.quadraticCurveTo(10, -16, 15, -6); X.quadraticCurveTo(19, 6, 0, 20); X.closePath();
+      X.save(); X.clip(); X.fillStyle = p.golden ? C.gold : '#efe6f5'; X.fillRect(-20, -20, 40, 42); X.fillStyle = p.golden ? '#c99a2e' : '#9a6ab8'; X.fillRect(-20, -20, 40, 12); X.restore();
+      X.lineWidth = 3; X.strokeStyle = C.ink; X.stroke();
+      X.fillStyle = C.ink; circ(-5, 0, 2.2); X.fill(); circ(5, 0, 2.2); X.fill(); X.beginPath(); X.moveTo(-5, 9); X.quadraticCurveTo(0, 5, 5, 9); X.lineWidth = 2; X.stroke();
+    } else if (p.kind === 'reap') {           // crescent of ghost fire from a scythe swing
+      if (p.vx < 0) X.scale(-1, 1);
+      X.beginPath(); X.moveTo(-8, -40); X.quadraticCurveTo(46, 0, -8, 40); X.quadraticCurveTo(18, 0, -8, -40); X.closePath(); fs('#7dffc8', 4);
+      X.beginPath(); X.moveTo(-2, -30); X.quadraticCurveTo(32, 0, -2, 30); X.lineWidth = 5; X.strokeStyle = '#effff8'; X.stroke();
+      X.strokeStyle = 'rgba(125,255,200,0.6)'; X.lineWidth = 4; for (let i = 0; i < 3; i++) { X.beginPath(); X.moveTo(-14 - i * 12, -22 + i * 18); X.lineTo(-44 - i * 14, -22 + i * 18); X.stroke(); }
+    } else if (p.kind === 'gwave') {          // shock wave of dirt and ghost light from a landing
+      if (p.vx < 0) X.scale(-1, 1);
+      X.beginPath(); X.moveTo(-40, 22); X.quadraticCurveTo(-26, -30, 4, -30); X.quadraticCurveTo(30, -28, 40, 22); X.closePath(); fs('#4e4258', 5);
+      X.beginPath(); X.moveTo(-22, -12); X.quadraticCurveTo(4, -28, 26, -10); X.lineWidth = 4; X.strokeStyle = '#8dffc8'; X.stroke();
+      circ(-10, 6, 5); fs('#3a3042', 2); circ(14, 10, 4); fs('#3a3042', 2);
     } else if (p.kind === 'wave') {
       X.beginPath(); X.moveTo(-42, 24); X.quadraticCurveTo(-30, -32, 0, -32); X.quadraticCurveTo(30, -32, 42, 24); X.closePath(); fs(C.soil, 5);
       X.beginPath(); X.moveTo(-26, -14); X.quadraticCurveTo(0, -30, 24, -14); X.lineWidth = 4; X.strokeStyle = '#8a5a3a'; X.stroke();
@@ -3067,13 +3695,22 @@ class Game {
   drawBossWorld(t) {
     const P = this.player, B = this.boss;
     const cam = (P.x - 420) / W;
-    const bi = this.bosses.indexOf(this.boss), sfx = bi === 1 ? '2' : bi === 2 ? '3' : '', bg = this.bg;
+    const bi = this.bosses.indexOf(this.boss), sfx = bi === 1 ? '2' : bi === 2 ? '3' : bi === 3 ? '4' : '', bg = this.bg;
     X.drawImage(bg['sky' + sfx], 0, 0, W, H);
     if (bi === 1) { X.fillStyle = '#fff6d8'; for (let i = 0; i < 14; i++) { const x = (i * 331 + 60) % W, y = 30 + (i * 71) % 260; if ((i + Math.floor(t * 2.5)) % 5 === 0) { circ(x, y, 2.8); X.fill(); } } }   // twinkling stars
     if (bi === 2) { const o = -((t * 18) % W); X.drawImage(bg.clouds3, o, 0, W, 300); X.drawImage(bg.clouds3, o + W, 0, W, 300); }   // clouds racing by
     X.drawImage(bg['far' + sfx], -60 - cam * 30, 0, W + 120, H);
     X.drawImage(bg['mid' + sfx], -60 - cam * 70, 0, W + 120, H);
     X.drawImage(bg['ground' + sfx], 0, GY - 10, W, H - GY + 10);
+    if (bi === 3) {      // Hollow Acre: lanterns flicker, fog drifts, fireflies blink
+      const fl = 0.75 + 0.25 * Math.sin(t * 13) * Math.sin(t * 4.1);
+      for (const [lx, ly] of LAMP4) { const x = lx + 26 - 60 - cam * 70, y = ly - 5; circ(x, y, 48 * fl); X.fillStyle = 'rgba(141,255,200,0.15)'; X.fill(); circ(x, y, 22 * fl); X.fillStyle = 'rgba(210,255,230,0.28)'; X.fill(); }
+      X.fillStyle = 'rgba(190,255,225,0.07)';
+      for (let i = 0; i < 9; i++) { const x = ((i * 233 + t * (18 + (i % 3) * 8)) % (W + 500)) - 250, y = GY - 30 - (i % 3) * 26; X.beginPath(); X.ellipse(x, y, 190, 30, 0, 0, TAU); X.fill(); }
+      for (let i = 0; i < 12; i++) { const x = (i * 157 + Math.sin(t * 0.7 + i) * 60 + 1280) % W, y = 300 + (i * 67) % 260 + Math.sin(t * 1.3 + i * 2) * 20, b = Math.sin(t * 3 + i * 1.7);
+        if (b > 0) { circ(x, y, 3 + b * 2); X.fillStyle = 'rgba(170,255,200,' + (0.4 + b * 0.5) + ')'; X.fill(); } }
+      if (B.phase >= 3 && !B.dead) { X.fillStyle = 'rgba(255,140,60,' + (0.05 + 0.03 * Math.sin(t * 3)) + ')'; X.fillRect(0, 0, W, H); }
+    }
     if (bi === 2) {      // windy hilltop: wind streaks during a gale
       if (this.wind) { X.strokeStyle = 'rgba(243,233,210,0.55)'; X.lineWidth = 3;
         for (let i = 0; i < 14; i++) { const y = 80 + (i * 137) % 500, x = W - ((t * 900 + i * 311) % (W + 300)); X.beginPath(); X.moveTo(x, y); X.quadraticCurveTo(x + 60, y - 8, x + 140, y); X.stroke(); } }
@@ -3297,7 +3934,7 @@ class Game {
     X.save(); X.translate(-cx, -cy);
     X.strokeStyle = 'rgba(230,245,250,0.55)'; X.lineWidth = 3;             // river shimmer
     for (let i = 0; i < 14; i++) { const y = ((i * 97 + t * 40) % 1300) - 20, x = 1350 + (y / 1270) * 150 + Math.sin(i) * 20; X.beginPath(); X.moveTo(x - 12, y); X.lineTo(x + 12, y); X.stroke(); }
-    this.drawBridge(t);
+    this.drawHollow(t); this.drawBridge(t);
     const label = (s, x, y) => txt(s, x, y, 22, C.cream, 'center', 5);
     // cottage with a clock on the gable
     X.save(); X.translate(250, 880);
@@ -3400,6 +4037,29 @@ class Game {
       rr(bx, by, w, 40, 12); fs(C.cream, 4); txt(s, m.x, by + 21, 24, C.ink);
     }
     X.restore();
+  }
+  drawHollow(t) {       // Hollow Acre: the old path by the bridge opens once Lord Gourdon is beaten
+    const a = MAPN.bw, b = MAPN.b4, open = this.bridgeOpen();
+    const seg = (w, col) => { X.beginPath(); X.moveTo(a[0], a[1]); X.lineTo(b[0], b[1]); X.lineWidth = w; X.strokeStyle = col; X.stroke(); };
+    if (open) {
+      seg(60, C.ink); circ(b[0], b[1], 54); X.fillStyle = C.ink; X.fill();
+      seg(50, '#c9a06a'); circ(b[0], b[1], 49); X.fillStyle = '#c9a06a'; X.fill(); circ(a[0], a[1], 49); X.fill(); seg(18, '#d8b37e');
+    }
+    X.save(); X.translate(b[0] + 6, b[1] - 66);       // crooked shack with a green lantern, a ghostly hat drifting by
+    X.beginPath(); X.moveTo(-40, 26); X.lineTo(-36, -18); X.lineTo(34, -22); X.lineTo(38, 26); X.closePath(); fs('#4a4652', 4);
+    X.beginPath(); X.moveTo(-48, -14); X.lineTo(-4, -52); X.lineTo(46, -18); X.closePath(); fs('#3e3242', 4);
+    rr(-12, 0, 18, 26, 3); fs('#1c2430', 3);
+    const fl = 0.75 + 0.25 * Math.sin(t * 9);
+    circ(54, -4, 22 * fl); X.fillStyle = 'rgba(141,255,200,0.35)'; X.fill(); X.fillStyle = '#3a3040'; X.fillRect(51, -6, 4, 40); rr(46, -16, 16, 18, 3); fs('#8dffc8', 3);
+    X.globalAlpha = 0.75; X.save(); X.translate(-36 + Math.sin(t * 1.3) * 10, -74 + Math.sin(t * 2.1) * 6); X.rotate(Math.sin(t * 1.7) * 0.2);
+    X.beginPath(); X.ellipse(0, 0, 26, 6, 0, 0, TAU); fs('#c9ae74', 3); X.beginPath(); X.moveTo(-12, 0); X.quadraticCurveTo(-12, -18, 0, -18); X.quadraticCurveTo(12, -18, 12, 0); X.closePath(); fs('#c9ae74', 3);
+    X.restore(); X.globalAlpha = 1;
+    X.restore();
+    if (!open) {         // thick fog hides the old path until then
+      for (let i = 0; i < 8; i++) { const k = i / 7, x = a[0] + (b[0] - a[0]) * k + Math.sin(t * 0.8 + i) * 10, y = a[1] + (b[1] - a[1]) * k + Math.cos(t * 0.6 + i) * 6;
+        circ(x, y, 46 - i * 2); X.fillStyle = 'rgba(214,240,236,' + (0.42 - k * 0.12) + ')'; X.fill(); }
+    }
+    txt('Hollow Acre', b[0], b[1] + 52, 22, C.cream, 'center', 5);
   }
   drawBridge(t) {
     const a = MAPN.bw, b = MAPN.be, ang = Math.atan2(b[1] - a[1], b[0] - a[0]), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -3801,7 +4461,7 @@ class Game {
   guestSetup(level, diff) {     // build the same level locally so the snapshot has something to fill in
     this.level = level; this.diffName = DIFF[diff] ? diff : 'normal'; this.d = DIFF[this.diffName];
     this.mode = RUNS[level] ? 'run' : 'boss'; this.R = RUNS[level] || RUN; this.coinKey = level === 'run2' ? 'runCoins2' : 'runCoins';
-    this.stage = { b1:1, b2:2, b3:3 }[level] || 1; this.boss = this.bosses[this.stage - 1]; this.boss.reset(this.d);
+    this.stage = { b1:1, b2:2, b3:3, b4:4 }[level] || 1; this.boss = this.bosses[this.stage - 1]; this.boss.reset(this.d);
     for (const q of this.ps) { q.reset(); q._snap = true; q._tx = undefined; } this.p2.pal = P2PAL; this.p3.pal = P3PAL; this.boss._tx = undefined; this.eb.clear(); this.pb.clear(); for (const v of this.vines) v.on = false;
     if (this.mode === 'run') this.initRun();
   }
@@ -3967,7 +4627,7 @@ class Game {
       }
       return;
     }
-    const lv = ['run', 'run2', 'b1', 'b2', 'b3'].includes(s.lv) ? s.lv : 'b1';
+    const lv = ['run', 'run2', 'b1', 'b2', 'b3', 'b4'].includes(s.lv) ? s.lv : 'b1';
     if (num(s.id) !== this.gId || lv !== this.level || this.mode === 'map') { this.gId = num(s.id); this.guestSetup(lv, str(s.d)); }
     this.duo = !!s.du; const du = s.du | 0; this.setAct([true, du === 1 || !!(du & 2), !!(du & 4)]);
     const my = this.net.slot, pred = this.predOn();
@@ -4037,8 +4697,8 @@ class Game {
     this.button(650, 360, 300, 88, 'Mode: ' + (MODE_NAME[S.diff] || 'Normal'), () => { S.diff = nextMode(S.diff); this.saveSettings(); this.showBoss(); if (S.diff === 'hard') this.toast('Hard: faster, more shots, and every boss learns a new move!'); }, S.diff === 'hard', 32);
     this.button(490, 560, 300, 80, this.net.host() ? 'Co-op: ' + this.net.gs.map(k => PNAME[k]).join('+') + ' here' : SRV_OK ? 'Co-op (online)' : 'Co-op (2 phones)', () => { this.state = 'coop'; this.typed = ''; this.joining = false; }, this.net.host(), 30);
     this.button(24, 24, 206, 64, 'Setup', () => { this.setup = true; this.eraseArm = 0; }, false, 28);
-    const done = ['run', 'b1', 'b2', 'run2', 'b3'].filter(k => SV.clear[k]).length;
-    txt('Coins: ' + SV.coins + '   ·   Levels cleared: ' + done + ' / 5', W / 2, 490, 32, C.gold, 'center', 7);
+    const done = ['run', 'b1', 'b4', 'b2', 'run2', 'b3'].filter(k => SV.clear[k]).length;
+    txt('Coins: ' + SV.coins + '   ·   Levels cleared: ' + done + ' / 6', W / 2, 490, 32, C.gold, 'center', 7);
     this.button(1050, 24, 206, 64, this.eraseArm > this.t ? 'Tap again!' : 'New game', () => {
       if (this.eraseArm > this.t) this.newGame();
       else { this.eraseArm = this.t + 3; this.toast('Tap "New game" again to erase your progress.'); }
@@ -4115,6 +4775,7 @@ class Game {
     const tips = run ? (this.level === 'run2' ? ['Moths and hedgehogs flash red before they come at you. Shoot them early.', 'Wide gaps: jump, then double jump at the top. Falling costs 1 HP.']
         : ['Look for JUMP signs: a pit is coming. Double jump over long gaps.', 'Rolling logs can\'t be shot. Jump over them, and over the bramble bushes.'])
       : this.stage === 3 ? ['Millstones roll along the ground: jump over them.', 'In the gale, walk against the wind and keep shooting.']
+      : this.stage === 4 ? ['Walking into Farmer Gloam hurts, but you can DASH right through him!', 'Red band low: jump the scythe. Red band high: stay on the ground.']
       : this.stage === 1
       ? ['Puffed cheeks mean seeds are coming. Keep moving!', 'Watch the dirt shake before vines pop up.']
       : ['Low crows: jump. High crows: stay on the ground.', 'Walk under hay bales at the top of their bounce.'];
