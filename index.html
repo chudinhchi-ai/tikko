@@ -83,17 +83,21 @@ const SHOP = [
   { id:'rain',  spec:1, price:4 },
   { id:'guard', spec:2, price:3 },
   { id:'swarm', spec:3, price:4 },
+  { id:'beam',  spec:4, price:5 },
   { id:'honey',  item:1, price:1, name:'Honey Jar',   short:'Honey',  desc:'+1 HP when a level starts.' },
   { id:'candy',  item:1, price:1, name:'Spark Candy', short:'Candy',  desc:'Start a level with 2 special cards full.' },
   { id:'lid',    item:1, price:2, name:'Tin Lid',     short:'Lid',    desc:'Blocks the first hit you take in a level.' },
-  { id:'key',    item:1, price:2, name:'Spare Key',   short:'Key',    desc:'Wound down? Spring back up with 2 HP, once.' }
+  { id:'key',    item:1, price:2, name:'Spare Key',   short:'Key',    desc:'Wound down? Spring back up with 2 HP, once.' },
+  { id:'pepper', item:1, price:2, name:'Hot Pepper',  short:'Pepper', desc:'Your shots hit 30% harder for the first 20 seconds.' },
+  { id:'feather',item:1, price:2, name:'Gold Feather',short:'Feather',desc:'Easy parries all level: a longer window, a bigger reach.' }
 ];
 // ---- Special moves (the first one is free) ----
 const SPECIALS = [
   { id:'blast', name:'Lilac Blast',  short:'Blast', col:'#b48ef0', desc:'One big orb flies where you aim and smashes through.' },
   { id:'rain',  name:'Orb Rain',     short:'Rain',  col:'#f7c95a', desc:'Golden orbs pour down from the sky onto the foe.' },
   { id:'guard', name:'Bubble Guard', short:'Guard', col:'#9fe0f0', desc:'A bubble keeps you safe for 3 seconds, then 8 orbs burst out.' },
-  { id:'swarm', name:'Star Swarm',   short:'Swarm', col:'#fff3a8', desc:'Five little stars fly out and chase the nearest foe.' }
+  { id:'swarm', name:'Star Swarm',   short:'Swarm', col:'#fff3a8', desc:'Five little stars fly out and chase the nearest foe.' },
+  { id:'beam',  name:'Sunbeam',      short:'Beam',  col:'#ffd86a', desc:'A blazing beam fires where you aim and burns all in its path.' }
 ];
 const CHARMS = SHOP.filter(i => i.charm);
 const ITEMS = SHOP.filter(i => i.item), ITEM_MAX = 9;
@@ -108,7 +112,7 @@ const SRV_DEFAULT = 'wss://tikko-coop.onrender.com';
 const SRV_OK = typeof WebSocket === 'function' && !window.claude;
 // keys sent over the network for each player (the host runs the game, the guest draws it)
 const MOVEK = new Set(['x','y','face','vx','vy','ground','dashT','spinT','spinDur','shooting','aimX','aimY','walk','sx','sy','shY']);
-const PK = ['x','y','face','vx','vy','ground','inv','dashT','spinT','spinDur','specT','shooting','aimX','aimY','dead','hp','weapon','spark','walk','sx','sy','shY','revT','hits','bounces','specials','shield','block'];
+const PK = ['x','y','face','vx','vy','ground','inv','dashT','spinT','spinDur','specT','shooting','aimX','aimY','dead','hp','weapon','spark','walk','sx','sy','shY','revT','hits','bounces','specials','shield','block','pepT'];
 const BKEYS = new Map();
 function bossKeys(B) {      // the boss fields shared with the guest, in a fixed order
   if (!BKEYS.has(B.constructor)) { const o = new B.constructor(); o.reset(DIFF.normal); BKEYS.set(B.constructor, Object.keys(o).filter(k => typeof o[k] !== 'object')); }
@@ -141,7 +145,7 @@ class NetInput {
 // ---------------------------------------------------------------------
 class Net {
   constructor(g) { this.g = g; this.api = undefined; this.r = null; this.role = null; this.code = ''; this.ok = false; this.other = null;
-    this.fx = []; this.fxId = 0; this.seenFx = 0; this.ufx = []; this.ufxId = 0; this.seenU = 0; this.cnt = [0, 0, 0, 0]; this.sentIn = ''; this.lastSnap = null; this.snapT = 0; this.busy = false; this.err = ''; this.tick2 = 0;
+    this.fx = []; this.fxId = 0; this.seenFx = 0; this.seenPf = 0; this.ufx = []; this.ufxId = 0; this.seenU = 0; this.cnt = [0, 0, 0, 0]; this.sentIn = ''; this.lastSnap = null; this.snapT = 0; this.busy = false; this.err = ''; this.tick2 = 0;
     this.kind = 'room'; this.step = ''; this.sig = ''; this.qr = null; this.cam = null; this.camErr = ''; this.linkT = 0; this.slot = 1; this.gs = []; this.wakeT = 0; }
   async init() {
     try { this.api = (window.claude && window.claude.use) ? await window.claude.use('room') : null; } catch (e) { this.api = null; }
@@ -150,7 +154,7 @@ class Net {
     if (!this.api || this.busy) return;
     this.busy = true; this.err = ''; this.kind = 'room'; this.slot = 1; this.gs = [];
     try {
-      this.role = role; this.code = code; this.ok = false; this.other = null; this.seenFx = 0; this.seenU = 0; this.lastSnap = null; this.snapT = 0;
+      this.role = role; this.code = code; this.ok = false; this.other = null; this.seenFx = 0; this.seenPf = 0; this.seenU = 0; this.lastSnap = null; this.snapT = 0;
       this.r = await this.api.join('tikko-' + code);
       await this.r.presence({ r: role === 'host' ? 'h' : 'g' });
       this.r.onPeers(() => this.look(), () => { this.err = 'Connection closed.'; this.close(); });
@@ -180,7 +184,7 @@ class Net {
   async srvOpen(role, code) {
     if (this.busy) return;
     this.close(); this.busy = true; this.err = ''; this.kind = 'server';
-    this.role = role; this.code = code; this.ok = false; this.other = null; this.gs = []; this.slot = 1; this.seenFx = 0; this.seenU = 0; this.lastSnap = null; this.snapT = 0;
+    this.role = role; this.code = code; this.ok = false; this.other = null; this.gs = []; this.slot = 1; this.seenFx = 0; this.seenPf = 0; this.seenU = 0; this.lastSnap = null; this.snapT = 0;
     const r = this.r = new ServerRoom(this.g.srvUrl());
     r.onPeers(() => { if (this.r === r) this.look(); }, () => { if (this.r === r) { this.close(); this.err = 'Lost the server. Try again.'; this.g.toast('Lost the connection to the server.'); } });
     try {
@@ -203,7 +207,7 @@ class Net {
   }
   // ---- same Wi-Fi (QR pairing) ----
   lanStart(role) {
-    this.close(); this.kind = 'lan'; this.role = role; this.code = ''; this.ok = false; this.other = null; this.seenFx = 0; this.seenU = 0; this.lastSnap = null; this.err = '';
+    this.close(); this.kind = 'lan'; this.role = role; this.code = ''; this.ok = false; this.other = null; this.seenFx = 0; this.seenPf = 0; this.seenU = 0; this.lastSnap = null; this.err = '';
     this.sig = ''; this.qr = null; this.camErr = ''; this.linkT = 0;
     const r = this.r = new LanRoom(role); r.onPeers(() => { if (this.r === r) this.look(); });
     r.presence({ r: role === 'host' ? 'h' : 'g' });
@@ -705,6 +709,7 @@ class Sound {
       case 'hit': this.tone(220, 0.3, 'sawtooth', 0.12, -160); this.noise(0.2, 0.15, 900); break;
       case 'bhit': this.tone(140 + Math.random() * 30, 0.06, 'triangle', 0.06, -40); break;
       case 'bounce': this.tone(1320, 0.25, 'triangle', 0.1); this.tone(1980, 0.3, 'sine', 0.06); break;
+      case 'parry': { const t0 = this.ac.currentTime; this.tone(1320, 0.22, 'triangle', 0.1); this.tone(1760, 0.26, 'sine', 0.08, 0, t0 + 0.06); this.tone(2640, 0.4, 'sine', 0.06, 0, t0 + 0.12); this.tone(3520, 0.3, 'sine', 0.025, -800, t0 + 0.12); this.noise(0.12, 0.05, 6000); break; }
       case 'special': this.tone(300, 0.5, 'sawtooth', 0.08, 900); this.tone(600, 0.7, 'sine', 0.08, 600); this.noise(0.35, 0.1, 3000); break;
       case 'slam': this.noise(0.5, 0.35, 300); this.tone(80, 0.4, 'sine', 0.25, -40); break;
       case 'coil': this.tone(200, 0.16, 'triangle', 0.07, 320); break;
@@ -895,7 +900,7 @@ class Input {
 class Player {
   reset() {
     Object.assign(this, { x:230, y:GY, vx:0, vy:0, ground:true, face:1, hp:3, inv:0, dashT:0, dashCd:0, airDash:true,
-      fire:0, spark:0, bounceT:0, sx:1, sy:1, walk:0, aimX:1, aimY:0, shooting:false, hits:0, bounces:0, specials:0,
+      fire:0, spark:0, bounceT:0, pepT:0, feather:false, sx:1, sy:1, walk:0, aimX:1, aimY:0, shooting:false, hits:0, bounces:0, specials:0,
       dead:false, jumpBuf:0, noCut:false, zig:1, weapon:0, spinT:9, spinDur:0.42, specT:0, airJumps:1, maxAir:1, invHit:1.6, shY:GY,
       spec:'blast', shield:0, block:0, keyUp:false, maxHp:3 });
   }
@@ -908,7 +913,7 @@ class Player {
       const f = this.vy >= 0 ? g.floorAt(this.x, py, this.y) : null; if (f !== null) { this.y = f; this.vy = 0; }
       return;
     }
-    this.inv = Math.max(0, this.inv - dt); this.shield = Math.max(0, this.shield - dt); this.spinT += dt; this.specT -= dt; this.dashCd -= dt; this.bounceT -= dt; this.fire -= dt; this.jumpBuf -= dt;
+    this.inv = Math.max(0, this.inv - dt); this.shield = Math.max(0, this.shield - dt); this.spinT += dt; this.specT -= dt; this.dashCd -= dt; this.bounceT -= dt; this.fire -= dt; this.jumpBuf -= dt; this.pepT = Math.max(0, (this.pepT || 0) - dt);
     if (I.take('jump')) {
       this.jumpBuf = 0.12;
       if (!this.ground) {
@@ -921,7 +926,7 @@ class Player {
     }
     if (I.take('dash') && this.dashCd <= 0 && (this.ground || this.airDash)) {
       this.dashT = 0.2; this.dashCd = 0.55; if (!this.ground) this.airDash = false;
-      this.bounceT = 0.26;                                 // dashing = parry window: dash into a golden shot
+      this.bounceT = this.feather ? 0.42 : 0.26;          // dashing = parry window: dash into a golden shot
       if (I.mx) this.face = I.mx;
       g.sfx.play('dash'); puff(this.x, this.y - 20, 6, C.cream, 160, 7);
     }
@@ -980,11 +985,17 @@ class Player {
     this.vy = -820; this.noCut = true; this.ground = false; this.airDash = true; this.bounceT = 0; this.spinT = 0; this.airJumps = this.maxAir;
     this.dashT = 0; this.dashCd = 0;                       // the parry ends the dash and lets you dash again right away
     this.spark = Math.min(500, this.spark + 100); this.bounces++; p.on = false;
-    g.sfx.play('bounce'); g.hitStop = 0.05; ring(p.x, p.y, C.gold, 40); puff(p.x, p.y, 8, C.gold, 260, 6);
-    g.pop('DING!', p.x, p.y - 30);
+    g.sfx.play('parry'); g.hitStop = 0.1; g.shake = Math.max(g.shake, 5); g.vibrate(40); g.parryFx(p.x, p.y);
   }
   draw(t) {
     if (!(this.inv > 0 && !this.dead && Math.floor(this.inv * 16) % 2 === 0)) this.drawBody(t);  // hurt flicker
+    if (this.pepT > 0 && !this.dead) {     // Hot Pepper: little flames dance on the hero
+      X.save(); X.globalAlpha = Math.min(1, this.pepT);
+      for (let k = 0; k < 3; k++) { const fx = this.x + (k - 1) * 14, fy = this.y - 92 - Math.abs(Math.sin(t * 9 + k * 2)) * 8, h = 16 + Math.sin(t * 13 + k) * 4;
+        X.beginPath(); X.moveTo(fx - 6, fy); X.quadraticCurveTo(fx - 7, fy - h * 0.6, fx, fy - h); X.quadraticCurveTo(fx + 7, fy - h * 0.6, fx + 6, fy); X.closePath(); X.fillStyle = '#f2703a'; X.fill();
+        X.beginPath(); X.moveTo(fx - 3, fy); X.quadraticCurveTo(fx, fy - h * 0.5, fx + 3, fy); X.closePath(); X.fillStyle = '#ffd86a'; X.fill(); }
+      X.restore();
+    }
     if (this.shield > 0 && !this.dead) {   // Bubble Guard
       const k = Math.min(1, this.shield * 2), w = 1 + Math.sin(t * 9) * 0.04;
       X.save(); X.globalAlpha = k; X.beginPath(); X.ellipse(this.x, this.y - 32, 52 * w, 56 / w, 0, 0, TAU);
@@ -2354,6 +2365,8 @@ class Game {
     if (has('candy')) { P.spark = Math.min(500, P.spark + 200); take('candy'); used.push('Candy +2 cards'); }
     if (has('lid')) { P.block = 1; used.push('Tin Lid ready'); }
     if (has('key')) { P.keyUp = true; used.push('Spare Key ready'); }
+    if (has('pepper')) { P.pepT = 20; take('pepper'); used.push('Pepper: hot shots!'); }
+    if (has('feather')) { P.feather = true; take('feather'); used.push('Gold Feather: easy parries'); }
     return used;
   }
   buy(it) {
@@ -2439,7 +2452,7 @@ class Game {
       } else if (e.type === 'sprout') {                 // turret plant that lobs seeds
         if (Math.abs(L.x - e.x) < 950 && !L.dead) { e.cd -= dt; if (e.cd <= 0) { e.cd = 2.3 / d.spd; this.runSeed(e); } }
       } else if (e.type === 'puff') {
-        for (const Q of PS) if (!Q.dead && (Q.dashT > 0 || Q.bounceT > 0) && this.hitsPlayer(e.x, e.y, e.r + 26, Q)) { Q.bounce(this, e); e.cd = 3; break; }
+        for (const Q of PS) if (!Q.dead && (Q.dashT > 0 || Q.bounceT > 0) && this.hitsPlayer(e.x, e.y, e.r + (Q.feather ? 42 : 26), Q)) { Q.bounce(this, e); e.cd = 3; break; }
         continue;
       } else if (e.type === 'coin') {
         if (PS.some(Q => !Q.dead && this.hitsPlayer(e.x, e.y, e.r, Q))) {
@@ -2494,6 +2507,9 @@ class Game {
         P.shield = 3;
         for (let k = 0; k < 8; k++) { const a = k * TAU / 8; orbB('gorb', P.x + Math.cos(a) * 30, P.y - 32 + Math.sin(a) * 30, Math.cos(a) * 780, Math.sin(a) * 780, 6, 13, 1.4); }
         ring(P.x, P.y - 32, '#9fe0f0', 70);
+      } else if (sp === 'beam') {   // a blazing beam that follows the hero for a second
+        const b = orbB('beam', P.x + P.aimX * 40, P.y - 40 + P.aimY * 30, P.aimX * 10, P.aimY * 10, 1.9, 30, 1.1); if (b) b.tick = 0;
+        ring(P.x + P.aimX * 40, P.y - 40, '#ffd86a', 70); this.flashT = performance.now();
       } else {                      // homing stars
         for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (k - 2) * 0.5 + (P.face < 0 ? -0.2 : 0.2); orbB('star', P.x, P.y - 50, Math.cos(a) * 520, Math.sin(a) * 520, 5, 12, 3); }
         ring(P.x, P.y - 50, '#fff3a8', 60);
@@ -2513,7 +2529,7 @@ class Game {
     const shot = (kind, a, spd, dmg, r, life) => {
       const b = this.pb.get(); if (!b) return null;
       b.kind = kind; b.x = ox; b.y = oy; b.vx = Math.cos(a) * spd; b.vy = Math.sin(a) * spd;
-      b.dmg = dmg; b.r = r; b.t = 0; b.life = life; b.st = ''; b.own = P; b.spec = false; return b;
+      b.dmg = dmg * (P.pepT > 0 ? 1.3 : 1); b.r = r; b.t = 0; b.life = life; b.st = ''; b.own = P; b.spec = false; b.hot = P.pepT > 0; return b;
     };
     if (w.id === 'ink') { const b = shot('shot', ang, 1150, 1.5, 9, 3); if (b) b.y += P.zig * 3; }
     else if (w.id === 'fan') { shot('fan', ang - 0.2, 1000, 1.15, 8, 0.4); shot('fan', ang, 1000, 1.15, 8, 0.4); shot('fan', ang + 0.2, 1000, 1.15, 8, 0.4); }
@@ -2618,6 +2634,7 @@ class Game {
         const na = cur + clamp(d, -7 * dt, 7 * dt), sp = Math.min(820, Math.hypot(b.vx, b.vy) + dt * 300);
         b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp;
       }
+      if (b.kind === 'beam') { this.updBeam(b, dt); continue; }
       if (b.kind === 'coil') b.vy += 1600 * dt;
       if (b.kind === 'rang') {
         const o = b.own || P;
@@ -2662,6 +2679,55 @@ class Game {
         if (b.kind === 'blast') { ring(b.x, b.y, '#d9c2ff', 80); this.shake = 8; }
       }
     }
+  }
+  updBeam(b, dt) {
+    const o = b.own || this.player, l = Math.hypot(b.vx, b.vy) || 1, dx = b.vx / l, dy = b.vy / l;
+    b.x = o.x + dx * 40; b.y = o.y - 40 + dy * 30;
+    if (b.t > b.life || o.dead) { b.on = false; return; }
+    if (Math.random() < 0.5) puff(b.x + dx * rand(40, 600), b.y + dy * rand(40, 600) + rand(-14, 14), 1, '#ffd86a', 120, 6, -200);
+    if ((b.tick -= dt) > 0) return; b.tick = 0.08;
+    if (this.mode === 'run') {
+      for (const e of this.run.ents) {
+        if (!e.on || !e.act || !this.isFoe(e)) continue;
+        const ey = this.entY(e), ux = e.x - b.x, uy = ey - b.y, along = ux * dx + uy * dy;
+        if (along < -20 || along > 1300 || Math.abs(ux * dy - uy * dx) > e.r + 30) continue;
+        e.hp -= b.dmg; e.flash = 0.06; puff(e.x, ey, 3, '#ffd86a', 150, 6);
+        if (e.hp <= 0) { e.on = false; puff(e.x, ey, 7, C.gold, 280, 9, 900, 'chunk'); ring(e.x, ey, C.cream, 40); }
+      }
+      return;
+    }
+    const B = this.boss;
+    for (let k = 1; k <= 26; k++) { const px = b.x + dx * k * 48, py = b.y + dy * k * 48; if (px < -40 || px > W + 40 || py < -40 || py > GY + 10) break;
+      if (B.hitTest(px, py, 30)) { if (B.damage(b.dmg, this)) this.sfx.play('bhit'); puff(px, py, 4, '#fff3a8', 220, 7); break; } }
+  }
+  parryFx(x, y) {        // gold burst, double ring, sparks, a quick flash and a big PARRY!
+    const now = performance.now(), L = this.pfx || (this.pfx = []);
+    L.push({ x, y, t0: now, rot: Math.random() * TAU }); if (L.length > 6) L.shift();
+    this.flashT = now;
+    ring(x, y, C.gold, 80); ring(x, y, '#fff6c0', 46);
+    puff(x, y, 16, C.gold, 520, 7, 900); puff(x, y, 8, '#fffbe8', 300, 5, 300);
+    const N = this.net; if (N.role === 'host') { N.pf = N.pf || []; N.pfId = (N.pfId | 0) + 1; N.pf.push([N.pfId, Math.round(x), Math.round(y)]); if (N.pf.length > 6) N.pf.shift(); }
+  }
+  drawParryFx(runView) {
+    const now = performance.now(), ox = runView && this.run ? this.run.camX : 0;
+    if (this.flashT && now - this.flashT < 170) { X.fillStyle = 'rgba(255,240,190,' + (0.32 * (1 - (now - this.flashT) / 170)) + ')'; X.fillRect(0, 0, W, H); }
+    for (const f of this.pfx || []) {
+      const k = (now - f.t0) / 480; if (k >= 1 || k < 0) continue;
+      X.save(); X.translate(f.x - ox, f.y);
+      X.save(); X.rotate(f.rot + k * 1.4); X.globalAlpha = 1 - k; X.fillStyle = '#fff3a8';
+      const R = 50 + k * 150;
+      for (let i = 0; i < 12; i++) { X.rotate(TAU / 12); X.beginPath(); X.moveTo(0, -7 * (1 - k) - 2); X.lineTo(R * (i % 2 ? 0.55 : 1), 0); X.lineTo(0, 7 * (1 - k) + 2); X.closePath(); X.fill(); }
+      X.restore();
+      X.globalAlpha = 1 - k;
+      circ(0, 0, 30 * (1 - k) + 4); X.fillStyle = '#ffffff'; X.fill();
+      circ(0, 0, 36 + k * 120); X.lineWidth = 9 * (1 - k) + 1; X.strokeStyle = C.gold; X.stroke();
+      circ(0, 0, 20 + k * 70); X.lineWidth = 5 * (1 - k) + 1; X.strokeStyle = '#fffbe8'; X.stroke();
+      X.globalAlpha = Math.min(1, (1 - k) * 2.2);
+      const s = k < 0.12 ? 0.5 + k / 0.12 * 0.75 : 1.25 - (k - 0.12) * 0.35;
+      X.translate(0, -70 - k * 30); X.scale(s, s); txt('PARRY!', 0, 0, 48, C.gold, 'center', 10);
+      X.restore();
+    }
+    X.globalAlpha = 1;
   }
   hitsPlayer(x, y, r, P) {
     P = P || this.player; const bx = clamp(x, P.x - 15, P.x + 15), by = clamp(y, P.y - 58, P.y - 4);
@@ -2730,7 +2796,7 @@ class Game {
       if (!p.on || p.tel > 0) continue;
       for (const Q of this.players()) {
         if (Q.dead) continue;
-        if (p.golden && (Q.dashT > 0 || Q.bounceT > 0) && this.hitsPlayer(p.x, p.y, p.r + 26, Q)) { Q.bounce(this, p); break; }
+        if (p.golden && (Q.dashT > 0 || Q.bounceT > 0) && this.hitsPlayer(p.x, p.y, p.r + (Q.feather ? 42 : 26), Q)) { Q.bounce(this, p); break; }
         if (Q.inv <= 0 && this.hitsPlayer(p.x, p.y, p.r * 0.8, Q)) { Q.hurt(this); if (p.kind !== 'wave' && p.kind !== 'wheel' && p.kind !== 'blade') p.on = false; break; }
       }
     }
@@ -2894,6 +2960,15 @@ class Game {
       const col = b.kind === 'rain' ? '#f7c95a' : '#9fe0f0', l = Math.hypot(b.vx, b.vy) || 1;
       for (let k = 1; k <= 3; k++) { circ(-b.vx / l * k * 9, -b.vy / l * k * 9, b.r * (0.8 - k * 0.15)); X.globalAlpha = 0.45 - k * 0.1; X.fillStyle = col; X.fill(); }
       X.globalAlpha = 1; orb(b.r * 0.75, col);
+    } else if (b.kind === 'beam') {       // Sunbeam: glow, gold, white-hot core, rings running along it
+      const k = clamp(Math.min(b.t * 8, (1.1 - b.t) * 6), 0, 1), w = (30 + Math.sin(t * 40) * 4) * k;
+      X.rotate(Math.atan2(b.vy, b.vx));
+      X.fillStyle = 'rgba(255,216,106,0.28)'; X.fillRect(0, -w * 1.1, 1500, w * 2.2);
+      X.fillStyle = '#ffd86a'; X.fillRect(0, -w * 0.6, 1500, w * 1.2);
+      X.fillStyle = '#fffbe8'; X.fillRect(0, -w * 0.22, 1500, w * 0.44);
+      circ(0, 0, w * 1.2); X.fillStyle = '#fff3a8'; X.fill(); circ(0, 0, w * 0.6); X.fillStyle = '#ffffff'; X.fill();
+      X.strokeStyle = 'rgba(255,255,255,' + (0.7 * k) + ')'; X.lineWidth = 4;
+      for (let j = 0; j < 5; j++) { const x = ((t * 900 + j * 260) % 1300); X.beginPath(); X.ellipse(x, 0, 8, w * 0.9, 0, 0, TAU); X.stroke(); }
     } else if (b.kind === 'lance') {      // long green thorn with a pale tip
       const a = Math.atan2(b.vy, b.vx); X.rotate(a);
       X.globalAlpha = 0.35; X.fillStyle = '#9fd36a'; X.fillRect(-46, -3, 30, 6); X.globalAlpha = 1;
@@ -2941,6 +3016,7 @@ class Game {
     else this.drawBossWorld(t);
     drawLeaves();
     if (!mapView && !runView && this.mode === 'boss') this.drawWarn(t);
+    if (!mapView) this.drawParryFx(runView);
     if (this.auraT > 0 && !mapView) {   // special aura: lilac glow around the screen + a ring around the hero
       const k = Math.min(1, this.auraT), ax = P.x - (runView ? this.run.camX : 0);
       X.globalAlpha = k; X.drawImage(this.bg.aura, 0, 0, W, H);
@@ -3459,8 +3535,9 @@ class Game {
       if (it.gun) this.drawGunIcon(it.gun, t); else if (sp) this.drawSpecIcon(sp.id, t); else if (it.item) this.drawItem(it.id, t); else this.drawCharm(it.id, t);
       X.restore();
       X.font = '32px ' + FONT; txt(name, x + 104, y + 46, Math.min(32, 32 * (w - 112) / X.measureText(name).width), C.ink, 'left');
-      txt(it.gun ? 'Gun' : sp ? 'Special move' : it.item ? 'Item · used up · you have ' + cnt : 'Charm', x + 104, y + 78, 22, C.plum2, 'left');
-      this.wrap(desc, w - 40, 22).slice(0, cols === 3 ? 2 : 3).forEach((l, k) => txt(l, x + 20, y + 116 + k * 26, 22, C.ink, 'left'));
+      txt(it.gun ? 'Gun' : sp ? 'Special move' : it.item ? (cols === 3 ? 'Item · you have ' : 'Item · used up · you have ') + cnt : 'Charm', x + 104, y + 78, cols === 3 ? 19 : 22, C.plum2, 'left');
+      if (cols === 3) this.wrap(desc, w - 36, 19).slice(0, 3).forEach((l, k) => txt(l, x + 18, y + 108 + k * 22, 19, C.ink, 'left'));
+      else this.wrap(desc, w - 40, 22).slice(0, 3).forEach((l, k) => txt(l, x + 20, y + 116 + k * 26, 22, C.ink, 'left'));
       if (own) txt(it.item ? 'Bag full (' + ITEM_MAX + ')' : it.charm && S.charm === it.id ? 'Owned · Wearing' : sp && this.settings.spec === it.id ? 'Owned · Equipped' : 'Owned', x + w / 2, y + 204, 30, C.moss2);
       else { this.coinIcon(x + 40, y + 204, 15); txt(String(it.price), x + 72, y + 206, 30, C.ink); this.button(x + w - 215 + (cols === 3 ? 70 : 0), y + 174, cols === 3 ? 125 : 195, 56, 'Buy', () => this.buy(it), true, 30); }
     });
@@ -3474,12 +3551,18 @@ class Game {
   drawSpecIcon(id, t) {    // little icons for each special move (drawn around 0,0)
     if (id === 'rain') { for (let k = 0; k < 3; k++) { const y = ((t * 50 + k * 22) % 60) - 30; X.save(); X.translate((k - 1) * 18, y); orb(8, '#f7c95a'); X.restore(); } }
     else if (id === 'guard') { circ(0, 0, 28 + Math.sin(t * 6) * 2); X.fillStyle = 'rgba(159,224,240,0.35)'; X.fill(); X.lineWidth = 4; X.strokeStyle = C.ink; X.stroke(); X.beginPath(); X.arc(-8, -10, 9, Math.PI, Math.PI * 1.6); X.strokeStyle = '#fff'; X.stroke(); }
+    else if (id === 'beam') { rr(-4, -9, 34, 18, 6); X.fillStyle = '#ffd86a'; X.fill(); X.fillStyle = '#fffbe8'; X.fillRect(-4, -3, 34, 6);
+      X.save(); X.translate(-12, 0); X.rotate(t); for (let k = 0; k < 8; k++) { X.rotate(TAU / 8); X.fillStyle = C.gold; X.fillRect(-3, -24, 6, 9); } X.restore(); circ(-12, 0, 13); fs('#ffd86a', 3.5); }
     else if (id === 'swarm') { for (let k = 0; k < 3; k++) { X.save(); X.translate(Math.cos(t * 2 + k * 2.1) * 16, Math.sin(t * 2 + k * 2.1) * 16); X.rotate(t * 4); X.beginPath(); for (let j = 0; j < 10; j++) { const a = j * Math.PI / 5, r = j % 2 ? 4 : 10; X.lineTo(Math.cos(a) * r, Math.sin(a) * r); } X.closePath(); fs('#fff3a8', 2.5); X.restore(); } }
     else orb(22, '#b48ef0');
   }
   drawItem(id, t) {        // little icons for each item (drawn around 0,0)
     if (id === 'honey') { rr(-20, -16, 40, 40, 10); fs('#f2b43c', 4); rr(-22, -26, 44, 12, 4); fs('#c0573a', 3.5); txt('+1', 0, 6, 20, C.ink); }
     else if (id === 'candy') { X.rotate(Math.sin(t * 2) * 0.2); X.beginPath(); X.moveTo(-14, 0); X.lineTo(-30, -12); X.lineTo(-30, 12); X.closePath(); fs('#f59ac0', 3); X.beginPath(); X.moveTo(14, 0); X.lineTo(30, -12); X.lineTo(30, 12); X.closePath(); fs('#f59ac0', 3); circ(0, 0, 16); fs(C.gold, 4); }
+    else if (id === 'pepper') { X.rotate(-0.4 + Math.sin(t * 3) * 0.1); X.beginPath(); X.moveTo(-6, -18); X.quadraticCurveTo(26, -14, 18, 18); X.quadraticCurveTo(10, 30, -2, 22); X.quadraticCurveTo(-14, 6, -6, -18); X.closePath(); fs('#d9442e', 4);
+      X.beginPath(); X.moveTo(-6, -18); X.quadraticCurveTo(-8, -30, 2, -32); X.lineWidth = 5; X.strokeStyle = C.moss2; X.stroke(); X.beginPath(); X.ellipse(4, -8, 4, 8, 0.4, 0, TAU); X.fillStyle = 'rgba(255,255,255,0.6)'; X.fill(); }
+    else if (id === 'feather') { X.rotate(0.5 + Math.sin(t * 2.5) * 0.15); X.beginPath(); X.moveTo(0, 32); X.quadraticCurveTo(-22, 0, 0, -32); X.quadraticCurveTo(22, 0, 0, 32); X.closePath(); fs(C.gold, 4);
+      X.beginPath(); X.moveTo(0, 36); X.lineTo(0, -28); X.lineWidth = 3; X.strokeStyle = '#b8862c'; X.stroke(); for (const y of [-14, -2, 10]) { X.beginPath(); X.moveTo(0, y); X.lineTo(-10, y - 8); X.moveTo(0, y); X.lineTo(10, y - 8); X.stroke(); } }
     else if (id === 'lid') { X.beginPath(); X.ellipse(0, 6, 30, 22, 0, 0, TAU); fs('#c8c8d0', 4); X.beginPath(); X.ellipse(0, 4, 18, 12, 0, 0, TAU); X.lineWidth = 3; X.strokeStyle = '#8a8a96'; X.stroke(); rr(-8, -24, 16, 12, 5); fs('#8a8a96', 3); }
     else { X.rotate(-0.5 + Math.sin(t * 3) * 0.1); circ(0, -14, 14); fs(C.gold, 4); circ(0, -14, 5); fs('#efe2c4', 2.5); rr(-4, -2, 8, 32, 3); fs(C.gold, 3.5); X.fillStyle = C.gold; X.fillRect(4, 14, 10, 6); X.fillRect(4, 24, 7, 5); }
   }
@@ -3513,7 +3596,7 @@ class Game {
     row(WEAPONS.map((w, i) => { const own = i === 0 || S.own[w.id]; return [own ? w.name : 'Locked', () => { if (own) { st.weapon = i; this.saveSettings(); } else this.toast('Buy it at Bramble\'s wagon first.'); }, own && (st.weapon | 0) === i]; }), 128, 60, WEAPONS.length > 4 ? 22 : 28);
     txt('Special move', W / 2, 222, 24, C.ink);
     const spec = this.mySpec();
-    row(SPECIALS.map(q => { const own = q.id === 'blast' || S.own[q.id]; return [own ? q.name : 'Locked', () => { if (own) { st.spec = q.id; this.saveSettings(); } else this.toast('Buy it at Bramble\'s wagon first.'); }, own && spec === q.id]; }), 240, 60, 28);
+    row(SPECIALS.map(q => { const own = q.id === 'blast' || S.own[q.id]; return [own ? q.name : 'Locked', () => { if (own) { st.spec = q.id; this.saveSettings(); } else this.toast('Buy it at Bramble\'s wagon first.'); }, own && spec === q.id]; }), 240, 60, SPECIALS.length > 4 ? 24 : 28);
     txt(SPECIALS.find(q => q.id === spec).desc, W / 2, 322, 22, C.plum2);
     txt('Charm (wear one at a time)', W / 2, 362, 24, C.ink);
     const mine = CHARMS.filter(c => S.own[c.id]);
@@ -3524,8 +3607,8 @@ class Game {
     } else txt('No charm yet. Bramble sells some!', W / 2, 410, 24, C.plum2);
     txt('Items to bring (tap to bring or leave home)', W / 2, 500, 24, C.ink);
     row(ITEMS.map(it => { const n = S.items[it.id] | 0, on = n > 0 && S.bring[it.id] !== false;
-      return [it.short + ' ×' + n + (n ? (on ? ' · On' : ' · Off') : ''), () => { if (!n) { this.toast('None left. Bramble sells ' + it.name + 's.'); return; } S.bring[it.id] = !on; this.saveGame(); }, on]; }), 518, 58, 26);
-    txt('Honey and Candy are used when a level starts. Lid and Key only when they save you.', W / 2, 600, 21, C.plum2);
+      return [it.short + ' ×' + n + (n ? (on ? ' · On' : ' · Off') : ''), () => { if (!n) { this.toast('None left. Bramble sells ' + it.name + 's.'); return; } S.bring[it.id] = !on; this.saveGame(); }, on]; }), 518, 58, ITEMS.length > 4 ? 19 : 26);
+    txt('Honey, Candy, Pepper and Feather are used when a level starts. Lid and Key only when they save you.', W / 2, 600, 21, C.plum2);
     this.button(530, 622, 220, 64, 'Done', () => { this.overlay = null; }, true, 30);
   }
   // ---- co-op lobby ----
@@ -3675,7 +3758,7 @@ class Game {
     const N = this.net; if (!N.r) return;
     if (++N.tick2 % 2) return;                           // ~30 times a second
     const s = { ht:Math.round(performance.now()), k:this.ps.map(q => q.tp | 0), st:this.state, pv:this.prev || '', md:this.mode, lv:this.level, id:this.startId || 0, du:this.duo ? 1 | (this.act[1] ? 2 : 0) | (this.act[2] ? 4 : 0) : 0, d:this.diffName || this.settings.diff,
-      rt:rnd2(this.readyT || 0), ft:rnd2(this.fightTime || 0), au:rnd2(this.auraT || 0), sh:rnd2(this.shake), wi:this.wind || 0, f:N.fx, u:N.ufx, ov:this.overlay ? this.overlay.type : '' };
+      rt:rnd2(this.readyT || 0), ft:rnd2(this.fightTime || 0), au:rnd2(this.auraT || 0), sh:rnd2(this.shake), wi:this.wind || 0, f:N.fx, u:N.ufx, pf:N.pf || [], ov:this.overlay ? this.overlay.type : '' };
     if (this.state === 'win') s.w = [this.grade, rnd2(this.score), this.gained || 0, this.newBest ? 1 : 0];
     if (this.state === 'map' || (this.state === 'pause' && this.prev === 'map') || this.state === 'title' || this.state === 'coop') {
       const m = this.mp; s.m = [Math.round(m.x), Math.round(m.y), m.face, rnd2(m.walk), m.moving ? 1 : 0];
@@ -3859,6 +3942,7 @@ class Game {
     this.state = ST.includes(s.st) ? s.st : 'title'; this.prev = ST.includes(s.pv) ? s.pv : 'map';
     if (this.state === 'coop' || this.state === 'title') this.state = 'coop';
     if (Array.isArray(s.f)) for (const f of s.f) if (Array.isArray(f) && num(f[0]) > this.net.seenFx) { this.net.seenFx = num(f[0]); this.sfx.play(str(f[1])); }
+    if (Array.isArray(s.pf)) for (const f of s.pf) if (Array.isArray(f) && num(f[0]) > (this.net.seenPf || 0)) { this.net.seenPf = num(f[0]); this.parryFx(num(f[1]), num(f[2])); }
     if (Array.isArray(s.u)) for (const u of s.u) if (Array.isArray(u) && num(u[0]) > this.net.seenU) {      // one of my items got used
       this.net.seenU = num(u[0]); if ((num(u[2]) || 1) !== this.net.slot) continue;
       const it = ITEMS.find(q => q.id === u[1]), M = this.mySave;
