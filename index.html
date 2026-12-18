@@ -116,10 +116,11 @@ const rnd2 = v => typeof v === 'boolean' ? (v ? 1 : 0) : typeof v === 'number' ?
 class NetInput {
   constructor() { this.mx = 0; this.ay = 0; this.lock = false; this.jumpHeld = false; this.shoot = false; this.q = {}; this.last = null; }
   feed(a) {
-    if (!Array.isArray(a) || a.length < 9) { this.mx = this.ay = 0; this.jumpHeld = this.shoot = false; return; }
+    if (!Array.isArray(a) || a.length < 9) { this.mx = this.ay = 0; this.jumpHeld = this.shoot = false; this.mv = null; return; }
     const n = (v, lo, hi) => clamp(Math.round(+v || 0), lo, hi);
     this.mx = n(a[0], -1, 1); this.ay = n(a[1], -1, 1); this.lock = !!a[2]; this.jumpHeld = !!a[3]; this.shoot = !!a[4];
-    ['jump', 'dash', 'special', 'swap'].forEach((k, i) => { if (this.last && (+a[5 + i] || 0) > (+this.last[5 + i] || 0)) this.q[k] = true; });
+    ['jump', 'dash', 'special', 'swap'].forEach((k, i) => { if (this.last) { const n = clamp(Math.round((+a[5 + i] || 0) - (+this.last[5 + i] || 0)), 0, 3); if (n) this.q[k] = Math.min(3, (this.q[k] | 0) + n); } });
+    this.mv = a.length > 14 && Array.isArray(a[14]) ? a[14] : null;     // where the guest's own phone says its hero is
     this.last = a;
     if (a.length > 9) this.spec = SPECIALS[n(a[9], 0, SPECIALS.length - 1)].id;
     this.bag = a.length > 10 ? n(a[10], 0, (1 << ITEMS.length) - 1) : 0;
@@ -127,7 +128,7 @@ class NetInput {
     const c = a.length > 12 ? n(a[12], 0, CHARMS.length) : 0; this.charm = c ? CHARMS[c - 1].id : null;
     this.guns = a.length > 13 ? n(a[13], 1, (1 << WEAPONS.length) - 1) : 1;
   }
-  take(n) { const v = this.q[n]; this.q[n] = false; return v; }
+  take(n) { const v = this.q[n] | 0; if (v > 0) { this.q[n] = v - 1; return true; } return false; }
 }
 
 // ---------------------------------------------------------------------
@@ -287,7 +288,7 @@ class ServerRoom {
         if (this.ws !== ws) return;
         let m; try { m = JSON.parse(e.data); } catch (_) { return; }
         if (!m || typeof m !== 'object') return;
-        if (m.t === 'p') { const o = this.others.get(m.id); if (o && m.d && typeof m.d === 'object') Object.assign(o.p, m.d); }
+        if (m.t === 'p') { const o = this.others.get(m.id); if (o && m.d && typeof m.d === 'object') { Object.assign(o.p, m.d); if (m.d.s && this.onSnap) this.onSnap(m.d.s); } }
         else if (m.t === 'hello') {
           this.open = true; this.slot = m.slot | 0; this.pend = {};
           for (const o of (Array.isArray(m.peers) ? m.peers : [])) this.others.set(o.id, { slot: o.slot | 0, p: (o.p && typeof o.p === 'object') ? o.p : {} });
@@ -362,7 +363,7 @@ class LanRoom {
     ch.onmessage = e => {
       let m; try { m = JSON.parse(e.data); } catch (_) { return; }
       if (!m || typeof m !== 'object' || typeof m.n !== 'number' || m.n <= this.nIn || !m.p || typeof m.p !== 'object') return;
-      const first = !this.theirs; this.nIn = m.n; this.lastIn = performance.now(); this.theirs = m.p;
+      const first = !this.theirs; this.nIn = m.n; this.lastIn = performance.now(); this.theirs = m.p; if (m.p.s && this.onSnap) this.onSnap(m.p.s);
       if (first && this.cb) this.cb();
     };
   }
@@ -2391,7 +2392,7 @@ class Game {
       if (Q.ground && Q.y === GY) for (const g of this.R.ground) if (Q.x > g[0] + 40 && Q.x < g[1] - 40) { Q.lastSafe = Q.x; break; }
       if (!Q.dead && Q.y > H + 60) {                   // fell in a pit: lose 1 HP, pop back up
         Q.inv = 0; Q.hurt(this);
-        if (!Q.dead) { Q.x = Math.max(r.camX + 40, Q.lastSafe || 120); Q.y = GY - 260; Q.vy = 0; }
+        if (!Q.dead) { Q.x = Math.max(r.camX + 40, Q.lastSafe || 120); Q.y = GY - 260; Q.vy = 0; Q.tp = (Q.tp | 0) + 1; }
       }
     }
     for (const e of r.ents) {
@@ -2586,7 +2587,7 @@ class Game {
     this.wind = this.mode === 'boss' && B.st === 'gale' ? -B.windF : 0;
     P.update(dt, this);
     if (this.duo) {
-      for (const k of [1, 2]) if (this.act[k]) { const Q = this.ps[k], I = this.ins[k], pd = this.net.ok ? this.net.peerData(k) : null; I.feed(pd ? pd.i : null); Q.spec = I.spec || 'blast'; Q.update(dt, this); }
+      for (const k of [1, 2]) if (this.act[k]) { const Q = this.ps[k], I = this.ins[k], pd = this.net.ok ? this.net.peerData(k) : null; I.feed(pd ? pd.i : null); Q.spec = I.spec || 'blast'; Q.update(dt, this); this.followGuest(Q, I, dt); }
       this.updDuo(dt);
     }
     if (this.mode === 'run') this.updRun(dt); else {
@@ -3633,7 +3634,7 @@ class Game {
   hostTick(dt) {
     const N = this.net; if (!N.r) return;
     if (++N.tick2 % 2) return;                           // ~30 times a second
-    const s = { st:this.state, pv:this.prev || '', md:this.mode, lv:this.level, id:this.startId || 0, du:this.duo ? 1 | (this.act[1] ? 2 : 0) | (this.act[2] ? 4 : 0) : 0, d:this.diffName || this.settings.diff,
+    const s = { ht:Math.round(performance.now()), k:this.ps.map(q => q.tp | 0), st:this.state, pv:this.prev || '', md:this.mode, lv:this.level, id:this.startId || 0, du:this.duo ? 1 | (this.act[1] ? 2 : 0) | (this.act[2] ? 4 : 0) : 0, d:this.diffName || this.settings.diff,
       rt:rnd2(this.readyT || 0), ft:rnd2(this.fightTime || 0), au:rnd2(this.auraT || 0), sh:rnd2(this.shake), wi:this.wind || 0, f:N.fx, u:N.ufx, ov:this.overlay ? this.overlay.type : '' };
     if (this.state === 'win') s.w = [this.grade, rnd2(this.score), this.gained || 0, this.newBest ? 1 : 0];
     if (this.state === 'map' || (this.state === 'pause' && this.prev === 'map') || this.state === 'title' || this.state === 'coop') {
@@ -3644,8 +3645,8 @@ class Game {
       s.p = this.ps.slice(0, this.duo && this.act[2] ? 3 : 2).map(q => PK.map(k => rnd2(q[k])));
       const B = this.boss; s.b = bossKeys(B).map(k => rnd2(B[k]));
       s.v = this.vines.filter(v => v.on).map(v => [Math.round(v.x), v.st, rnd2(v.t), Math.round(v.h), Math.round(v.H), rnd2(v.warn)]);
-      s.e = this.eb.a.filter(p => p.on).map(p => [p.kind, Math.round(p.x), Math.round(p.y), p.r, rnd2(p.ang), p.golden ? 1 : 0, rnd2(p.tel), rnd2(p.tel0), p.st || '', Math.round(p.vx), Math.round(p.vy), p.crow ? 1 : 0, rnd2(p.t)]);
-      s.q = this.pb.a.filter(b => b.on).map(b => [b.kind, Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), rnd2(b.t), b.r]);
+      s.e = []; this.eb.a.forEach((p, i) => { if (p.on) s.e.push([p.kind, Math.round(p.x), Math.round(p.y), p.r, rnd2(p.ang), p.golden ? 1 : 0, rnd2(p.tel), rnd2(p.tel0), p.st || '', Math.round(p.vx), Math.round(p.vy), p.crow ? 1 : 0, rnd2(p.t), i]); });
+      s.q = []; this.pb.a.forEach((b, i) => { if (b.on) s.q.push([b.kind, Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), rnd2(b.t), b.r, i]); });
       s.po = this.pops.filter(q => q.on).map(q => [q.s, Math.round(q.x), Math.round(q.y), rnd2(q.t)]);
       if (this.mode === 'run') {
         const r = this.run, c = r.camX; s.r = [Math.round(c), r.got.map(v => v ? 1 : 0), r.done ? 1 : 0, []];
@@ -3658,6 +3659,21 @@ class Game {
       j = JSON.stringify(s);
     }
     N.r.presence({ s }).catch(() => {});
+  }
+  // A guest hero moves on its own phone (so its buttons feel instant) and P1's phone puts it where that phone says.
+  // Anything that knocks it about (a hit, a bounce, a pit, going down) bumps Q.tp, and P1's phone moves it on its own
+  // until the guest's phone has taken that knock in (its reports carry the tp it has seen).
+  followGuest(Q, I, dt) {
+    const sig = Q.hp + '|' + Q.bounces + '|' + Q.dead + '|' + Q.block + '|' + Q.keyUp;
+    if (Q._sig !== undefined && sig !== Q._sig) Q.tp = (Q.tp | 0) + 1;
+    Q._sig = sig;
+    const mv = I.mv, num = v => (typeof v === 'number' && isFinite(v)) ? v : 0;
+    if (!mv || mv.length < 11 || Q.dead || (num(mv[10]) | 0) !== (Q.tp | 0)) { Q._mvT = 0; return; }
+    if (mv !== Q._mv) { Q._mv = mv; Q._mvT = 0; } else Q._mvT = Math.min(0.1, (Q._mvT || 0) + dt);
+    const a = Q._mvT, lo = this.mode === 'run' && this.run ? this.run.camX - 60 : -60, hi = this.mode === 'run' ? this.R.len + 60 : W + 60;
+    Q.x = clamp(num(mv[0]) + num(mv[2]) * a, lo, hi); Q.vx = num(mv[2]); Q.face = num(mv[4]) < 0 ? -1 : 1; Q.ground = !!mv[5];
+    Q.y = clamp(Q.ground ? num(mv[1]) : num(mv[1]) + num(mv[3]) * a, -600, H + 400); Q.vy = num(mv[3]);
+    Q.dashT = num(mv[6]); Q.spinT = num(mv[7]); Q.spinDur = num(mv[8]) || 0.42; if (Q.ground) { Q.airJumps = Q.maxAir; Q.airDash = true; }
   }
   guestSetup(level, diff) {     // build the same level locally so the snapshot has something to fill in
     this.level = level; this.diffName = DIFF[diff] ? diff : 'normal'; this.d = DIFF[this.diffName];
@@ -3682,14 +3698,56 @@ class Game {
     const M = this.mySave || this.save, own = i => i === 0 || !!(M.own && M.own[WEAPONS[i].id]);
     let guns = 0; WEAPONS.forEach((w, i) => { if (own(i)) guns |= 1 << i; });
     const gun = own(this.settings.weapon | 0) ? this.settings.weapon | 0 : 0, ch = M.charm && M.own && M.own[M.charm] ? CHARMS.findIndex(c => c.id === M.charm) + 1 : 0;
-    const inp = [I.mx, I.ay, I.lock ? 1 : 0, I.jumpHeld ? 1 : 0, I.shoot ? 1 : 0].concat(N.cnt, [Math.max(0, SPECIALS.findIndex(q => q.id === this.mySpec())), this.myBag(), gun, ch, guns]), key = inp.join();
-    if (key !== N.sentIn && N.r) { N.sentIn = key; N.r.presence({ i: inp }).catch(() => {}); }
+    const inp = [I.mx, I.ay, I.lock ? 1 : 0, I.jumpHeld ? 1 : 0, I.shoot ? 1 : 0].concat(N.cnt, [Math.max(0, SPECIALS.findIndex(q => q.id === this.mySpec())), this.myBag(), gun, ch, guns]);
+    const me = this.ps[N.slot];
+    if (me && this.predOn() && !me.dead) inp.push([Math.round(me.x), Math.round(me.y), Math.round(me.vx), Math.round(me.vy), me.face, me.ground ? 1 : 0, rnd2(me.dashT), rnd2(Math.min(me.spinT, 9)), rnd2(me.spinDur), 0, this.myTp | 0]);
+    const key = inp.join(), cKey = N.cnt.join(), now2 = performance.now();
+    if (key !== N.sentIn && N.r && (cKey !== N.sentCnt || now2 - (N.inT || 0) > 30)) { N.sentIn = key; N.sentCnt = cKey; N.inT = now2; N.r.presence({ i: inp }).catch(() => {}); }
     this.sfx.music(this.settings.sound && N.ok && (this.state === 'fight' || this.state === 'ready' || this.state === 'map'));
-    const pd = N.peerData(), s = pd && pd.s;
-    if (!s || typeof s !== 'object') { if (this.state !== 'coop' && !N.ok) this.state = 'coop'; return; }
-    const fresh = s !== N.lastSnap;
+    const pd = N.peerData(), s0 = pd && pd.s;
+    if (!s0 || typeof s0 !== 'object') { if (this.state !== 'coop' && !N.ok) this.state = 'coop'; return; }
+    const jb = this.jbuf(), s = jb.pick(s0);
+    const fresh = !!s && s !== N.lastSnap;
     if (fresh) { N.lastSnap = s; try { this.guestApply(s); } catch (e) { /* a bad snapshot is skipped */ } }
     this.guestStep(dt, fresh);
+  }
+  // Snapshots reach a phone in bursts (mobile data is like that). Showing each one the moment it lands makes the boss
+  // and the shots stutter, so the guest keeps a small queue and shows them at the pace P1's phone made them,
+  // just far enough behind to ride out the bumps (it learns how bumpy the line is as it goes).
+  jbuf() {
+    const N = this.net;
+    if (N.jb && N.jb.r === N.r) return N.jb;
+    const jb = N.jb = { r: N.r, q: [], offs: [], seen: new WeakSet(), D: 60,
+      add(s) {
+        if (!s || typeof s !== 'object' || jb.seen.has(s)) return; jb.seen.add(s);
+        if (typeof s.ht !== 'number') { jb.q.length = 0; jb.q.push(s); return; }
+        const now = performance.now(); jb.offs.push([now, now - s.ht]);
+        while (jb.offs.length > 2 && now - jb.offs[0][0] > 4000) jb.offs.shift();
+        let mn = Infinity; for (const o of jb.offs) mn = Math.min(mn, o[1]); jb.min = mn;
+        const lag = jb.offs.map(o => o[1] - mn).sort((a, b) => a - b), p = lag[Math.floor(lag.length * 0.9)] || 0;
+        jb.D = clamp(p + 12, 25, 220);
+        if (jb.q.length && typeof jb.q[jb.q.length - 1].ht === 'number' && s.ht <= jb.q[jb.q.length - 1].ht) return;   // old news
+        jb.q.push(s); if (jb.q.length > 40) jb.q.shift();
+      },
+      pick(latest) {
+        jb.add(latest);
+        if (!jb.q.length) return null;
+        if (typeof jb.q[0].ht !== 'number') return jb.q.shift();
+        const t = jb.now(); let out = null;
+        while (jb.q.length && jb.q[0].ht <= t) out = jb.q.shift();
+        if (!out && jb.q.length > 12) out = jb.q.shift();      // way behind: catch up
+        if (out) jb.cur = out;
+        return out;
+      },
+      now() { return performance.now() - jb.min - jb.D; },
+      // where we are between the snapshot on screen (a) and the next one (b): 0..1, or -1 if there is no b yet
+      span() {
+        const a = jb.cur, b = jb.q[0]; if (!a || typeof a.ht !== 'number') return null;
+        const t = jb.now(), tau = Math.max(0, (t - a.ht) / 1000);
+        return { tau, al: b && typeof b.ht === 'number' && b.ht > a.ht ? clamp((t - a.ht) / (b.ht - a.ht), 0, 1) : -1, b };
+      } };
+    if (N.r) N.r.onSnap = s => jb.add(s);
+    return jb;
   }
   predOn() { const st = this.state; return this.duo && this.act[this.net.slot] && (st === 'fight' || st === 'ready'); }
   // Between snapshots the guest keeps things moving on its own, so its screen is smooth:
@@ -3700,7 +3758,8 @@ class Game {
       const g = this; this.gStub = Object.create(this);
       Object.assign(this.gStub, { sfx: { play() {} }, fireWeapon() {}, fireSpecial() {}, pop() {}, ownedGuns() { return [g.me().weapon]; } });
     }
-    const my = this.net.slot, pred = this.predOn();
+    const my = this.net.slot, pred = this.predOn(), jb = this.net.jb, sp = jb && jb.span && jb.span(), cur = jb && jb.cur;
+    if (sp && cur && cur.st === this.state && (Array.isArray(cur.p) || Array.isArray(cur.e))) { this.guestLerp(dt, sp, my, pred); return; }
     this.ps.forEach((q, i) => {
       if (!this.act[i] || !this.duo) return;
       if (i === my && pred) { q.I = this.predIn; const hs = this.hitStop; q.update(dt, this.gStub); this.hitStop = hs; return; }
@@ -3713,6 +3772,46 @@ class Game {
     if (fresh) return;
     for (const p of this.eb.a) if (p.on) { p.t += dt; if (p.tel > 0) p.tel = Math.max(0, p.tel - dt); else { p.x += p.vx * dt; p.y += p.vy * dt; } }
     for (const b of this.pb.a) if (b.on) { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; }
+  }
+  guestLerp(dt, sp, my, pred) {
+    const al = sp.al, b = sp.b, tau = Math.min(sp.tau, 0.25), L = (a, c, k) => a + (c - a) * k, num = v => (typeof v === 'number' && isFinite(v)) ? v : 0;
+    const map = (arr, idx) => { const m = new Map(); if (Array.isArray(arr)) for (const a of arr) if (Array.isArray(a)) m.set(num(a[idx]), a); return m; };
+    if (al >= 0 && !b._m) b._m = { e: map(b.e, 13), q: map(b.q, 7), r: b.r && Array.isArray(b.r[3]) ? map(b.r[3], 0) : new Map(), bk: bossKeys(this.boss) };
+    const M = al >= 0 ? b._m : null;
+    this.ps.forEach((q, i) => {
+      if (!this.act[i] || !this.duo) return;
+      if (i === my && pred) { q.I = this.predIn; const hs = this.hitStop; q.update(dt, this.gStub); this.hitStop = hs; return; }
+      if (q._ax === undefined || q.dead) return;
+      const n = M && Array.isArray(b.p) && b.p[i];
+      if (n && Math.abs(num(n[0]) - q._ax) < 220 && Math.abs(num(n[1]) - q._ay) < 220) { q.x = L(q._ax, num(n[0]), al); q.y = L(q._ay, num(n[1]), al); }
+      else { const t = Math.min(tau, 0.12); q.x = q._ax + q._avx * t; q.y = q._ag ? q._ay : Math.min(q._ay + q._avy * t + 1100 * t * t, GY); }
+    });
+    const B = this.boss;
+    if (B._ax !== undefined) {
+      const bk = M && M.bk, ix = bk ? bk.indexOf('cx') : -1, iy = bk ? bk.indexOf('cy') : -1, n = M && Array.isArray(b.b) ? b.b : null;
+      if (n && ix >= 0 && Math.abs(num(n[ix]) - B._ax) < 150 && Math.abs(num(n[iy]) - B._ay) < 150) { B.cx = L(B._ax, num(n[ix]), al); B.cy = L(B._ay, num(n[iy]), al); }
+      else { B.cx = B._ax; B.cy = B._ay; }
+    }
+    for (const p of this.eb.a) if (p.on && p.x0 !== undefined) {
+      const n = M && M.e.get(p.id);
+      p.t = p.t0 + tau;
+      if (n && n[0] === p.kind && Math.abs(num(n[1]) - p.x0) < 260 && Math.abs(num(n[2]) - p.y0) < 260) { p.x = L(p.x0, num(n[1]), al); p.y = L(p.y0, num(n[2]), al); p.tel = Math.max(0, L(p.tel_a, num(n[6]), al)); p.ang = L(p.ang0, num(n[4]), al); }
+      else { p.tel = Math.max(0, p.tel_a - tau); const mt = Math.max(0, tau - p.tel_a); p.x = p.x0 + p.vx * mt; p.y = p.y0 + p.vy * mt; }
+    }
+    for (const p of this.pb.a) if (p.on && p.x0 !== undefined) {
+      const n = M && M.q.get(p.id);
+      p.t = p.t0 + tau;
+      if (n && n[0] === p.kind && Math.abs(num(n[1]) - p.x0) < 260) { p.x = L(p.x0, num(n[1]), al); p.y = L(p.y0, num(n[2]), al); }
+      else { p.x = p.x0 + p.vx * tau; p.y = p.y0 + p.vy * tau; }
+    }
+    if (this.mode === 'run' && this.run && this.run._cx0 !== undefined) {
+      const r = this.run, n = M && Array.isArray(b.r) ? b.r : null;
+      r.camX = n && Math.abs(num(n[0]) - r._cx0) < 300 ? L(r._cx0, num(n[0]), al) : r._cx0;
+      if (M) r.ents.forEach((e, i) => { if (!e.act || e._x0 === undefined) return;
+        const m = M.r.get(i);
+        if (m && Math.abs(num(m[2]) - e._x0) < 200 && Math.abs(num(m[3]) - e._y0) < 200) { e.x = L(e._x0, num(m[2]), al); e.y = L(e._y0, num(m[3]), al); }
+      });
+    }
   }
   guestApply(s) {
     const str = v => typeof v === 'string' ? v.slice(0, 24) : '', num = v => (typeof v === 'number' && isFinite(v)) ? v : 0;
@@ -3753,32 +3852,37 @@ class Game {
       const m = {}; PK.forEach((k, j) => { m[k] = typeof q[k] === 'boolean' ? !!a[j] : num(a[j]); });
       const hp0 = q.hp, b0 = q.bounces, far = Math.abs(m.x - q.x) > 160 || Math.abs(m.y - q.y) > 170;
       if (i === my && pred && !q._snap) {        // my hero: keep my own movement, take everything else from P1's phone
+        const tp = Array.isArray(s.k) ? num(s.k[i]) | 0 : -1, knocked = tp >= 0 ? tp !== (this.myTp | 0) : (q.hp < hp0 || q.bounces !== b0 || far);
         for (const k of PK) if (!MOVEK.has(k)) q[k] = m[k];
-        if (q.dead || q.hp < hp0 || q.bounces !== b0 || far) for (const k of MOVEK) q[k] = m[k];     // hit, bounce or way off: jump to P1's view
-        else if (Math.abs(m.x - q.x) > 36 || (!this.predIn.mx && q.ground && m.ground)) q.x += (m.x - q.x) * (this.predIn.mx ? 0.2 : 0.35);   // standing still: settle onto P1's spot
+        if (q.dead || knocked || Math.abs(m.x - q.x) > 700) { for (const k of MOVEK) q[k] = m[k]; if (q.ground) { q.airJumps = q.maxAir; q.airDash = true; } }     // hit, bounce, fall or down: take P1's view
+        if (tp >= 0) this.myTp = tp;
         q._tx = undefined;
       } else {
         const snap = q._snap || far || q._tx === undefined, dx = q.x, dy = q.y;
         for (const k of PK) q[k] = m[k];
-        q._tx = m.x; q._ty = m.y;
-        if (!snap) { q.x = dx; q.y = dy; }     // keep showing where it was; it glides to the new spot
+        q._tx = m.x; q._ty = m.y; q._ax = m.x; q._ay = m.y; q._avx = m.vx; q._avy = m.vy; q._ag = m.ground;
+        if (!snap && typeof s.ht !== 'number') { q.x = dx; q.y = dy; }     // (no clock from P1: keep showing where it was; it glides to the new spot)
       }
+      if (i === my && q._snap && Array.isArray(s.k)) this.myTp = num(s.k[i]) | 0;
       q._snap = false;
     });
     const B = this.boss, bx = B.cx, by = B.cy;
     if (Array.isArray(s.b)) bossKeys(B).forEach((k, j) => { const v = s.b[j]; if (typeof B[k] === 'string') B[k] = str(v); else if (typeof B[k] === 'boolean') B[k] = !!v; else B[k] = num(v); });
-    if (typeof B.cx === 'number' && typeof bx === 'number' && Math.abs(B.cx - bx) < 120 && Math.abs(B.cy - by) < 120) { B._tx = B.cx; B._ty = B.cy; B.cx = bx; B.cy = by; } else B._tx = undefined;
+    B._ax = B.cx; B._ay = B.cy;
+    if (typeof s.ht !== 'number' && typeof B.cx === 'number' && typeof bx === 'number' && Math.abs(B.cx - bx) < 120 && Math.abs(B.cy - by) < 120) { B._tx = B.cx; B._ty = B.cy; B.cx = bx; B.cy = by; } else B._tx = undefined;
     this.vines.forEach((v, i) => { const a = Array.isArray(s.v) && s.v[i]; v.on = !!a; if (a) { v.x = num(a[0]); v.st = str(a[1]); v.t = num(a[2]); v.h = num(a[3]); v.H = num(a[4]); v.warn = num(a[5]); } });
     this.eb.clear(); if (Array.isArray(s.e)) for (const a of s.e) { const p = this.eb.get(); if (!p || !Array.isArray(a)) break;
-      Object.assign(p, { kind:str(a[0]), x:num(a[1]), y:num(a[2]), r:num(a[3]), ang:num(a[4]), golden:!!a[5], tel:num(a[6]), tel0:num(a[7]) || 1, st:str(a[8]), vx:num(a[9]), vy:num(a[10]), crow:!!a[11], t:num(a[12]) }); }
+      Object.assign(p, { kind:str(a[0]), x:num(a[1]), y:num(a[2]), r:num(a[3]), ang:num(a[4]), golden:!!a[5], tel:num(a[6]), tel0:num(a[7]) || 1, st:str(a[8]), vx:num(a[9]), vy:num(a[10]), crow:!!a[11], t:num(a[12]), id:a.length > 13 ? num(a[13]) : -1 });
+      p.x0 = p.x; p.y0 = p.y; p.tel_a = p.tel; p.t0 = p.t; p.ang0 = p.ang; }
     this.pb.clear(); if (Array.isArray(s.q)) for (const a of s.q) { const b = this.pb.get(); if (!b || !Array.isArray(a)) break;
-      Object.assign(b, { kind:str(a[0]), x:num(a[1]), y:num(a[2]), vx:num(a[3]), vy:num(a[4]), t:num(a[5]), r:num(a[6]) || 9 }); }
+      Object.assign(b, { kind:str(a[0]), x:num(a[1]), y:num(a[2]), vx:num(a[3]), vy:num(a[4]), t:num(a[5]), r:num(a[6]) || 9, id:a.length > 7 ? num(a[7]) : -1 });
+      b.x0 = b.x; b.y0 = b.y; b.t0 = b.t; }
     this.pops.forEach((q, i) => { const a = Array.isArray(s.po) && s.po[i]; q.on = !!a; if (a) { q.s = str(a[0]); q.x = num(a[1]); q.y = num(a[2]); q.t = num(a[3]); } });
     if (this.mode === 'run' && Array.isArray(s.r) && this.run) {
-      const r = this.run; r.camX = num(s.r[0]); if (Array.isArray(s.r[1])) r.got = r.got.map((v, i) => !!s.r[1][i]); r.done = !!s.r[2];
+      const r = this.run; r.camX = r._cx0 = num(s.r[0]); if (Array.isArray(s.r[1])) r.got = r.got.map((v, i) => !!s.r[1][i]); r.done = !!s.r[2];
       for (const e of r.ents) e.act = false;
       if (Array.isArray(s.r[3])) for (const a of s.r[3]) { const e = Array.isArray(a) && r.ents[num(a[0])]; if (!e) continue;
-        e.act = true; e.on = !!a[1]; e.x = num(a[2]); e.y = num(a[3]); e.st = num(a[4]); e.flash = a[5] ? 0.05 : 0; e.cd = num(a[6]); e.t = num(a[7]); }
+        e.act = true; e.on = !!a[1]; e.x = e._x0 = num(a[2]); e.y = e._y0 = num(a[3]); e.st = num(a[4]); e.flash = a[5] ? 0.05 : 0; e.cd = num(a[6]); e.t = num(a[7]); }
     }
   }
   drawGuestUI(t) {     // what the guest sees on top of the mirrored game
