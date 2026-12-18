@@ -65,13 +65,17 @@ const WEAPONS = [
   { id:'ink',  name:'Lilac Shot',  short:'LILAC', rate:0.11, col:'#c9a8f0', desc:'Lilac Shot: straight shots, good all-rounder' },
   { id:'fan',  name:'Petal Fan',   short:'PETAL', rate:0.17, col:'#f59ac0', desc:'Petal Fan: 3-way spray, short range, strong up close' },
   { id:'seek', name:'Sky Seeker',  short:'SKY',   rate:0.16, col:'#8fd3f0', desc:'Sky Seeker: orbs that curve to the boss, but hit softer' },
-  { id:'coil', name:'Sun Bounce',  short:'SUN',   rate:0.42, col:'#f7c95a', desc:'Sun Bounce: slow, heavy orbs that bounce on the ground' }
+  { id:'coil', name:'Sun Bounce',  short:'SUN',   rate:0.42, col:'#f7c95a', desc:'Sun Bounce: slow, heavy orbs that bounce on the ground' },
+  { id:'lance', name:'Thorn Lance', short:'THORN', rate:0.34, col:'#9fd36a', desc:'Thorn Lance: fast thorns that pierce every foe in a line' },
+  { id:'rang', name:'Boomerleaf',  short:'LEAF',  rate:0.4,  col:'#f0a04a', desc:'Boomerleaf: a leaf flies out and back, hitting twice' }
 ];
 // ---- Shop stock (prices in coins) ----
 const SHOP = [
   { id:'fan',  gun:1, price:3 },
   { id:'seek', gun:2, price:3 },
   { id:'coil', gun:3, price:3 },
+  { id:'lance', gun:4, price:4 },
+  { id:'rang', gun:5, price:4 },
   { id:'gear',   charm:1, price:3, name:'Spare Gear',   short:'Gear',   desc:'Start every level with 1 extra HP.' },
   { id:'boots',  charm:1, price:3, name:'Spring Boots', short:'Boots',  desc:'Jump three times in the air: a triple somersault!' },
   { id:'clover', charm:1, price:3, name:'Lucky Clover', short:'Clover', desc:'Start every level with one special card already full.' },
@@ -693,6 +697,8 @@ class Sound {
     const t = this.ac.currentTime;
     switch (n) {
       case 'shoot': this.tone(900 + Math.random() * 120, 0.05, 'square', 0.022, -400); break;
+      case 'lance': this.tone(1400, 0.09, 'sawtooth', 0.025, -900); this.tone(700, 0.06, 'triangle', 0.03, -200); break;
+      case 'rang': this.tone(520, 0.14, 'triangle', 0.04, 260); break;
       case 'jump': this.tone(320, 0.14, 'square', 0.05, 380); break;
       case 'jump2': this.tone(480, 0.16, 'square', 0.05, 520); this.tone(960, 0.1, 'triangle', 0.03, 0, t + 0.05); break;
       case 'dash': this.noise(0.16, 0.14, 2600); break;
@@ -906,7 +912,6 @@ class Player {
     if (I.take('jump')) {
       this.jumpBuf = 0.12;
       if (!this.ground) {
-        this.bounceT = 0.18;                               // jump in air = ring-bounce window
         if (this.airJumps > 0 && this.dashT <= 0) {        // double jump, with its own somersault
           this.airJumps--; this.vy = -820; this.noCut = false; this.spinT = 0; this.jumpBuf = 0;
           this.sx = 0.8; this.sy = 1.25; g.sfx.play('jump2');
@@ -916,6 +921,7 @@ class Player {
     }
     if (I.take('dash') && this.dashCd <= 0 && (this.ground || this.airDash)) {
       this.dashT = 0.2; this.dashCd = 0.55; if (!this.ground) this.airDash = false;
+      this.bounceT = 0.26;                                 // dashing = parry window: dash into a golden shot
       if (I.mx) this.face = I.mx;
       g.sfx.play('dash'); puff(this.x, this.y - 20, 6, C.cream, 160, 7);
     }
@@ -972,6 +978,7 @@ class Player {
   }
   bounce(g, p) {     // ring-bounce off a golden projectile
     this.vy = -820; this.noCut = true; this.ground = false; this.airDash = true; this.bounceT = 0; this.spinT = 0; this.airJumps = this.maxAir;
+    this.dashT = 0; this.dashCd = 0;                       // the parry ends the dash and lets you dash again right away
     this.spark = Math.min(500, this.spark + 100); this.bounces++; p.on = false;
     g.sfx.play('bounce'); g.hitStop = 0.05; ring(p.x, p.y, C.gold, 40); puff(p.x, p.y, 8, C.gold, 260, 6);
     g.pop('DING!', p.x, p.y - 30);
@@ -2189,6 +2196,7 @@ class Game {
     this.pb.clear(); this.eb.clear(); parts.clear(); for (const v of this.vines) v.on = false; for (const p of this.pops) p.on = false;
     this.input.release(); this.state = 'ready'; this.readyT = 0; this.fightTime = 0; this.endT = 0; this.newBest = false;
     this.sfx.play('ready');
+    if (!this.parryTip && !(this.toastT > 0)) { this.parryTip = true; this.toast('Tip: DASH into a golden shot to parry it!'); }
   }
   showBoss() {      // Lord Gourdon standing on the title screen
     this.stage = 1; this.boss = this.bosses[0];
@@ -2431,7 +2439,7 @@ class Game {
       } else if (e.type === 'sprout') {                 // turret plant that lobs seeds
         if (Math.abs(L.x - e.x) < 950 && !L.dead) { e.cd -= dt; if (e.cd <= 0) { e.cd = 2.3 / d.spd; this.runSeed(e); } }
       } else if (e.type === 'puff') {
-        for (const Q of PS) if (!Q.dead && Q.bounceT > 0 && !Q.ground && this.hitsPlayer(e.x, e.y, e.r + 22, Q)) { Q.bounce(this, e); e.cd = 3; break; }
+        for (const Q of PS) if (!Q.dead && (Q.dashT > 0 || Q.bounceT > 0) && this.hitsPlayer(e.x, e.y, e.r + 26, Q)) { Q.bounce(this, e); e.cd = 3; break; }
         continue;
       } else if (e.type === 'coin') {
         if (PS.some(Q => !Q.dead && this.hitsPlayer(e.x, e.y, e.r, Q))) {
@@ -2510,8 +2518,10 @@ class Game {
     if (w.id === 'ink') { const b = shot('shot', ang, 1150, 1.5, 9, 3); if (b) b.y += P.zig * 3; }
     else if (w.id === 'fan') { shot('fan', ang - 0.2, 1000, 1.15, 8, 0.4); shot('fan', ang, 1000, 1.15, 8, 0.4); shot('fan', ang + 0.2, 1000, 1.15, 8, 0.4); }
     else if (w.id === 'seek') shot('seek', ang + P.zig * 0.3, 520, 1.25, 10, 2.6);
+    else if (w.id === 'lance') { const b = shot('lance', ang, 1500, 4.4, 11, 1.2); if (b) { b.hits = []; b.ang = ang; } }
+    else if (w.id === 'rang') { const b = shot('rang', ang, 1300, 2.6, 14, 3); if (b) { b.hits = []; b.ax = P.aimX; b.ay = P.aimY; b.trip = 0; } }
     else { const b = shot('coil', 0, 0, 4.2, 15, 3.5); if (b) { b.vx = P.aimX * 640; b.vy = P.aimY * 560 - 420; } }
-    this.sfx.play(w.id === 'coil' ? 'coil' : 'shoot');
+    this.sfx.play(w.id === 'coil' ? 'coil' : w.id === 'lance' ? 'lance' : w.id === 'rang' ? 'rang' : 'shoot');
   }
   addVine(x, delay) {
     const v = this.vines.find(v => !v.on); if (!v) return;
@@ -2609,10 +2619,20 @@ class Game {
         b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp;
       }
       if (b.kind === 'coil') b.vy += 1600 * dt;
+      if (b.kind === 'rang') {
+        const o = b.own || P;
+        if (b.trip === 0) { const sp = 1300 - 1500 * b.t; if (sp <= 0) { b.trip = 1; b.hits = []; b.tt = b.t; } else { b.vx = b.ax * sp; b.vy = b.ay * sp; } }
+        if (b.trip === 1) {
+          const dx = o.x - b.x, dy = o.y - 40 - b.y, l = Math.hypot(dx, dy) || 1, sp = Math.min(1200, 150 + (b.t - b.tt) * 2600);
+          b.vx = dx / l * sp; b.vy = dy / l * sp;
+          if (l < 34 || o.dead) { b.on = false; puff(b.x, b.y, 3, WEAPONS[5].col, 90, 5); continue; }
+        }
+      }
       b.x += b.vx * dt; b.y += b.vy * dt;
+      if (b.kind === 'rang' && b.y > GY - 8) b.y = GY - 8;
       if (b.kind !== 'blast' && b.t > b.life) { b.on = false; puff(b.x, b.y, 2, C.plum2, 60, 4); continue; }
       const bx0 = this.mode === 'run' ? this.run.camX : 0;
-      if (b.x < bx0 - 60 || b.x > bx0 + W + 60 || b.y < (b.kind === 'coil' ? -500 : -60)) { b.on = false; continue; }
+      if (b.kind !== 'rang' && (b.x < bx0 - 60 || b.x > bx0 + W + 60 || b.y < (b.kind === 'coil' ? -500 : -60))) { b.on = false; continue; }
       if (b.y > GY) {
         if (b.kind === 'coil' && b.st !== 'b2') { b.y = GY; b.vy = -Math.abs(b.vy) * 0.62; b.st = b.st === 'b1' ? 'b2' : 'b1'; puff(b.x, GY, 4, '#8a5a3a', 120, 5); continue; }
         b.on = false; puff(b.x, GY, 3, C.ink, 90, 5); continue;
@@ -2622,7 +2642,9 @@ class Game {
           if (!e.on || !e.act || !this.isFoe(e)) continue;
           const ey = this.entY(e), rr2 = e.r + b.r;
           if ((b.x - e.x) * (b.x - e.x) + (b.y - ey) * (b.y - ey) > rr2 * rr2) continue;
-          if (b.kind === 'blast') { if (e.hitBy === b) continue; e.hitBy = b; } else b.on = false;
+          if (b.kind === 'blast') { if (e.hitBy === b) continue; e.hitBy = b; }
+          else if (b.hits && (b.kind === 'lance' || b.kind === 'rang')) { if (b.hits.includes(e)) continue; b.hits.push(e); }
+          else b.on = false;
           e.hp -= b.dmg; e.flash = 0.06; this.sfx.play('bhit'); puff(b.x, b.y, 3, C.ink, 150, 6);
           if (!b.spec) { const o = b.own || P; o.spark = Math.min(500, o.spark + b.dmg * 1.33); }
           if (e.hp <= 0) { e.on = false; puff(e.x, ey, 7, e.type === 'bee' ? C.gold : e.type === 'moth' ? '#d9c8f0' : e.type === 'sprout' ? C.moss : '#9a6332', 280, 9, 900, 'chunk'); ring(e.x, ey, C.cream, 40); }
@@ -2631,7 +2653,8 @@ class Game {
         continue;
       }
       if (B.hitTest(b.x, b.y, b.r)) {
-        b.on = false;
+        if (b.hits && (b.kind === 'lance' || b.kind === 'rang')) { if (b.hits.includes(B)) continue; b.hits.push(B); }
+        else b.on = false;
         if (B.damage(b.dmg, this)) {
           if (!b.spec) { const o = b.own || P; o.spark = Math.min(500, o.spark + b.dmg * 1.33); } this.sfx.play('bhit');
         }
@@ -2707,7 +2730,7 @@ class Game {
       if (!p.on || p.tel > 0) continue;
       for (const Q of this.players()) {
         if (Q.dead) continue;
-        if (p.golden && Q.bounceT > 0 && !Q.ground && this.hitsPlayer(p.x, p.y, p.r + 22, Q)) { Q.bounce(this, p); break; }
+        if (p.golden && (Q.dashT > 0 || Q.bounceT > 0) && this.hitsPlayer(p.x, p.y, p.r + 26, Q)) { Q.bounce(this, p); break; }
         if (Q.inv <= 0 && this.hitsPlayer(p.x, p.y, p.r * 0.8, Q)) { Q.hurt(this); if (p.kind !== 'wave' && p.kind !== 'wheel' && p.kind !== 'blade') p.on = false; break; }
       }
     }
@@ -2871,6 +2894,16 @@ class Game {
       const col = b.kind === 'rain' ? '#f7c95a' : '#9fe0f0', l = Math.hypot(b.vx, b.vy) || 1;
       for (let k = 1; k <= 3; k++) { circ(-b.vx / l * k * 9, -b.vy / l * k * 9, b.r * (0.8 - k * 0.15)); X.globalAlpha = 0.45 - k * 0.1; X.fillStyle = col; X.fill(); }
       X.globalAlpha = 1; orb(b.r * 0.75, col);
+    } else if (b.kind === 'lance') {      // long green thorn with a pale tip
+      const a = Math.atan2(b.vy, b.vx); X.rotate(a);
+      X.globalAlpha = 0.35; X.fillStyle = '#9fd36a'; X.fillRect(-46, -3, 30, 6); X.globalAlpha = 1;
+      X.beginPath(); X.moveTo(22, 0); X.lineTo(-4, -7); X.lineTo(-26, -4); X.lineTo(-26, 4); X.lineTo(-4, 7); X.closePath(); fs('#9fd36a', 3);
+      X.beginPath(); X.moveTo(22, 0); X.lineTo(8, -4); X.lineTo(8, 4); X.closePath(); X.fillStyle = '#f3f9e0'; X.fill();
+      X.fillStyle = '#5f8f3a'; for (const k of [-16, -6]) { X.beginPath(); X.moveTo(k, -5); X.lineTo(k - 6, -11); X.lineTo(k + 2, -5); X.fill(); X.beginPath(); X.moveTo(k, 5); X.lineTo(k - 6, 11); X.lineTo(k + 2, 5); X.fill(); }
+    } else if (b.kind === 'rang') {       // spinning orange leaf
+      X.rotate(t * 18 + b.x * 0.02);
+      X.beginPath(); X.moveTo(-18, 0); X.quadraticCurveTo(0, -16, 18, 0); X.quadraticCurveTo(0, 16, -18, 0); X.closePath(); fs('#f0a04a', 3);
+      X.beginPath(); X.moveTo(-16, 0); X.lineTo(16, 0); X.lineWidth = 2; X.strokeStyle = '#a3561f'; X.stroke();
     } else if (b.kind === 'star') {
       X.rotate(t * 8 + b.x * 0.01); X.beginPath();
       for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, r = k % 2 ? 7 : 16; X.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
@@ -3416,20 +3449,27 @@ class Game {
     rr(70, 130, 330, 30 + bub.length * 30, 16); fs('#fffaf0', 4); bub.forEach((l, i) => txt(l, 235, 160 + i * 30, 24, C.ink));
     rr(80, 590, 150, 60, 14); fs(C.cream, 4); this.coinIcon(112, 620, 17); txt('× ' + S.coins, 175, 622, 30, C.ink);
     this.button(250, 584, 170, 72, 'Leave', () => { this.overlay = null; }, false, 30);
-    SHOP.filter(it => shopTab(it) === tab).forEach((it, i) => {
-      const x = 450 + (i % 2) * 385, y = 176 + Math.floor(i / 2) * 252, w = 365, h = 240, cnt = it.item ? (S.items[it.id] | 0) : 0;
+    const list = SHOP.filter(it => shopTab(it) === tab), cols = list.length > 4 ? 3 : 2;
+    list.forEach((it, i) => {
+      const w = cols === 3 ? 248 : 365, x = 450 + (i % cols) * (w + 12), y = 176 + Math.floor(i / cols) * 252, h = 240, cnt = it.item ? (S.items[it.id] | 0) : 0;
       const own = it.item ? cnt >= ITEM_MAX : this.owns(it.id), sp = it.spec && SPECIALS[it.spec];
       const name = it.gun ? WEAPONS[it.gun].name : sp ? sp.name : it.name, desc = it.gun ? WEAPONS[it.gun].desc.split(': ')[1] : sp ? sp.desc : it.desc;
       rr(x, y, w, h, 18); fs(own ? '#e3d6b6' : '#fffaf0', 5);
       X.save(); X.translate(x + 56, y + 58);
-      if (it.gun) orb(22, WEAPONS[it.gun].col); else if (sp) this.drawSpecIcon(sp.id, t); else if (it.item) this.drawItem(it.id, t); else this.drawCharm(it.id, t);
+      if (it.gun) this.drawGunIcon(it.gun, t); else if (sp) this.drawSpecIcon(sp.id, t); else if (it.item) this.drawItem(it.id, t); else this.drawCharm(it.id, t);
       X.restore();
-      txt(name, x + 104, y + 46, 32, C.ink, 'left');
+      X.font = '32px ' + FONT; txt(name, x + 104, y + 46, Math.min(32, 32 * (w - 112) / X.measureText(name).width), C.ink, 'left');
       txt(it.gun ? 'Gun' : sp ? 'Special move' : it.item ? 'Item · used up · you have ' + cnt : 'Charm', x + 104, y + 78, 22, C.plum2, 'left');
-      this.wrap(desc, w - 40, 22).slice(0, 3).forEach((l, k) => txt(l, x + 20, y + 116 + k * 26, 22, C.ink, 'left'));
+      this.wrap(desc, w - 40, 22).slice(0, cols === 3 ? 2 : 3).forEach((l, k) => txt(l, x + 20, y + 116 + k * 26, 22, C.ink, 'left'));
       if (own) txt(it.item ? 'Bag full (' + ITEM_MAX + ')' : it.charm && S.charm === it.id ? 'Owned · Wearing' : sp && this.settings.spec === it.id ? 'Owned · Equipped' : 'Owned', x + w / 2, y + 204, 30, C.moss2);
-      else { this.coinIcon(x + 40, y + 204, 15); txt(String(it.price), x + 72, y + 206, 30, C.ink); this.button(x + 150, y + 174, 195, 56, 'Buy', () => this.buy(it), true, 30); }
+      else { this.coinIcon(x + 40, y + 204, 15); txt(String(it.price), x + 72, y + 206, 30, C.ink); this.button(x + w - 215 + (cols === 3 ? 70 : 0), y + 174, cols === 3 ? 125 : 195, 56, 'Buy', () => this.buy(it), true, 30); }
     });
+  }
+  drawGunIcon(i, t) {
+    const id = WEAPONS[i].id;
+    if (id === 'lance') { X.scale(1.3, 1.3); this.drawBullet({ kind:'lance', x:0, y:0, vx:1, vy:-0.35 }, t); }
+    else if (id === 'rang') { X.scale(1.4, 1.4); this.drawBullet({ kind:'rang', x:0, y:0, vx:0, vy:0 }, t * 0.25); }
+    else orb(22, WEAPONS[i].col);
   }
   drawSpecIcon(id, t) {    // little icons for each special move (drawn around 0,0)
     if (id === 'rain') { for (let k = 0; k < 3; k++) { const y = ((t * 50 + k * 22) % 60) - 30; X.save(); X.translate((k - 1) * 18, y); orb(8, '#f7c95a'); X.restore(); } }
@@ -3470,7 +3510,7 @@ class Game {
     this.panel(120, 20, 1040, 680);
     txt('EQUIP', W / 2, 66, 48, C.pump, 'center', 8);
     txt('Starting gun (you can still swap in a fight)', W / 2, 110, 24, C.ink);
-    row(WEAPONS.map((w, i) => { const own = i === 0 || S.own[w.id]; return [own ? w.name : 'Locked', () => { if (own) { st.weapon = i; this.saveSettings(); } else this.toast('Buy it at Bramble\'s wagon first.'); }, own && (st.weapon | 0) === i]; }), 128, 60, 28);
+    row(WEAPONS.map((w, i) => { const own = i === 0 || S.own[w.id]; return [own ? w.name : 'Locked', () => { if (own) { st.weapon = i; this.saveSettings(); } else this.toast('Buy it at Bramble\'s wagon first.'); }, own && (st.weapon | 0) === i]; }), 128, 60, WEAPONS.length > 4 ? 22 : 28);
     txt('Special move', W / 2, 222, 24, C.ink);
     const spec = this.mySpec();
     row(SPECIALS.map(q => { const own = q.id === 'blast' || S.own[q.id]; return [own ? q.name : 'Locked', () => { if (own) { st.spec = q.id; this.saveSettings(); } else this.toast('Buy it at Bramble\'s wagon first.'); }, own && spec === q.id]; }), 240, 60, 28);
@@ -3854,7 +3894,7 @@ class Game {
       if (i === my && pred && !q._snap) {        // my hero: keep my own movement, take everything else from P1's phone
         const tp = Array.isArray(s.k) ? num(s.k[i]) | 0 : -1, knocked = tp >= 0 ? tp !== (this.myTp | 0) : (q.hp < hp0 || q.bounces !== b0 || far);
         for (const k of PK) if (!MOVEK.has(k)) q[k] = m[k];
-        if (q.dead || knocked || Math.abs(m.x - q.x) > 700) { for (const k of MOVEK) q[k] = m[k]; if (q.ground) { q.airJumps = q.maxAir; q.airDash = true; } }     // hit, bounce, fall or down: take P1's view
+        if (q.dead || knocked || Math.abs(m.x - q.x) > 700) { for (const k of MOVEK) q[k] = m[k]; if (q.ground) { q.airJumps = q.maxAir; q.airDash = true; } if (q.bounces !== b0) { q.dashCd = 0; q.airDash = true; q.airJumps = q.maxAir; } }     // hit, bounce, fall or down: take P1's view
         if (tp >= 0) this.myTp = tp;
         q._tx = undefined;
       } else {
@@ -3967,8 +4007,8 @@ class Game {
     const run = this.mode === 'run';
     txt(run ? (this.level === 'run2' ? 'FIELD CLEARED!' : 'LANE CLEARED!') : this.boss.koText, W / 2, 130, 72, C.gold, 'center', 12);
     const P = this.player, mode = ['Mode', MODE_NAME[this.diffName] || 'Normal'];
-    const rows = run ? [['Time', this.fmt(this.fightTime)], ['Coins found', this.run.got.filter(Boolean).length + ' / 5'], ['Damage taken', String(P.hits)], ['Ring-bounces', String(P.bounces)], mode]
-                     : [['Time', this.fmt(this.fightTime)], ['Damage taken', String(P.hits)], ['Ring-bounces', String(P.bounces)], ['Specials used', String(P.specials)], mode];
+    const rows = run ? [['Time', this.fmt(this.fightTime)], ['Coins found', this.run.got.filter(Boolean).length + ' / 5'], ['Damage taken', String(P.hits)], ['Parries', String(P.bounces)], mode]
+                     : [['Time', this.fmt(this.fightTime)], ['Damage taken', String(P.hits)], ['Parries', String(P.bounces)], ['Specials used', String(P.specials)], mode];
     rows.forEach((r, i) => { txt(r[0], 260, 220 + i * 56, 36, C.ink, 'left'); txt(r[1], 700, 220 + i * 56, 36, C.plum2, 'right'); });
     circ(890, 310, 100); fs(C.gold, 7); txt(this.grade, 890, 316, 92, C.cream, 'center', 12);
     if (this.newBest) txt('New best!', 890, 438, 32, C.pump, 'center', 6);
