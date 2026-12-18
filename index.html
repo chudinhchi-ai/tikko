@@ -546,7 +546,7 @@ function segDist(px, py, ax, ay, bx, by) {
 function riverDist(x, y) { let d = 1e9; for (let i = 0; i < RIVER.length - 1; i++) d = Math.min(d, segDist(x, y, RIVER[i][0], RIVER[i][1], RIVER[i + 1][0], RIVER[i + 1][1])); return d; }
 
 const cv = document.getElementById('c');
-const main = cv.getContext('2d');
+const main = cv.getContext('2d', { alpha: false }) || cv.getContext('2d');
 let X = main;                         // current drawing context (swapped for pre-renders)
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -2590,6 +2590,12 @@ function buildBG(k) {
     const gr = X.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95);
     gr.addColorStop(0, 'rgba(28,16,24,0)'); gr.addColorStop(1, 'rgba(28,16,24,0.6)'); X.fillStyle = gr; X.fillRect(0, 0, W, H);
   });
+  bg.film = [];                     // old-film look baked: vignette + grain in one picture (4 grain variants)
+  for (let f = 0; f < 4; f++) bg.film.push(layer(W, H, 0.5, () => {
+    X.drawImage(bg.vig, 0, 0, W, H); X.globalAlpha = 0.09;
+    for (let gy = 0; gy < H; gy += 128) for (let gx = 0; gx < W; gx += 128) X.drawImage(FILMGRAIN[f], gx, gy, 128, 128);
+    X.globalAlpha = 1;
+  }));
   bg.aura = layer(W, H, 0.5, () => {
     const gr = X.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.95);
     gr.addColorStop(0, 'rgba(170,120,255,0)'); gr.addColorStop(0.55, 'rgba(225,205,255,0)'); gr.addColorStop(0.64, 'rgba(225,205,255,0.6)');
@@ -2640,6 +2646,7 @@ function buildMap(k) {      // static part of the world map, drawn once
     }
   });
 }
+const FILMGRAIN = [0, 1, 2, 3].map(() => makeGrain());
 function makeGrain() {
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), d = x.createImageData(128, 128);
   for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = Math.random() < 0.5 ? 60 : 0; }
@@ -2651,7 +2658,7 @@ function makeGrain() {
 // ---------------------------------------------------------------------
 class Game {
   constructor(data) {
-    this.settings = Object.assign({ sound:true, vib:true, ctrl:'medium', diff:'normal', weapon:0, stage:1, spec:'blast', hp:3, gold0:0 }, store.get('tikko-settings', {}), (data && data.settings) || {});
+    this.settings = Object.assign({ sound:true, vib:true, ctrl:'medium', diff:'normal', weapon:0, stage:1, spec:'blast', hp:3, gold0:0, gfx:'auto' }, store.get('tikko-settings', {}), (data && data.settings) || {});
     this.best = store.get('tikko-best', {});
     this.save = Object.assign({ coins:0, own:{}, clear:{}, paid:{}, runCoins:[0, 0, 0, 0, 0], runCoins2:[0, 0, 0, 0, 0], mapCoin:false, mx:300, my:950 }, store.get('tikko-save', {}));
     if (!this.save.items) this.save.items = {}; if (!this.save.bring) this.save.bring = {};
@@ -2673,7 +2680,7 @@ class Game {
     this.sfx.play = n => { play0(n); const N = this.net; if (N.host()) { N.fx.push([++N.fxId, n]); if (N.fx.length > 14) N.fx.shift(); } };
     this.net.init();
     if (!window.claude && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-    this.grain = makeGrain(); this.grainPat = main.createPattern(this.grain, 'repeat');
+    this.autoQ = clamp(+store.get('tikko-autoq', this.touch ? 1 : 2) || 0, 0, 2); this.pSum = 0; this.pN = 0; this.pBad = 0; this.fps = 0;
     this.bgK = 0; this.resize();
     addEventListener('resize', () => this.resize());
     if (window.visualViewport) visualViewport.addEventListener('resize', () => this.resize());
@@ -2729,18 +2736,35 @@ class Game {
   bridgeOpen() { return !!this.save.clear.b1; }
   saveSettings() { store.set('tikko-settings', this.settings); this.sfx.on = this.settings.sound; this.input.layout(); }
   resize() {
-    const vw = innerWidth, vh = innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
-    this.vw = vw; this.vh = vh; this.dpr = dpr;
-    cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); cv.style.width = vw + 'px'; cv.style.height = vh + 'px';
+    const vw = innerWidth, vh = innerHeight, dev = Math.min(2, window.devicePixelRatio || 1);
+    this.vw = vw; this.vh = vh;
     const cs = getComputedStyle(document.getElementById('sa'));
     this.sa = { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
     const aw = vw - this.sa.l - this.sa.r, ah = vh - this.sa.t - this.sa.b;
     this.sc = Math.max(0.1, Math.min(aw / W, ah / H));                    // keep the 16:9 game area
     this.ox = this.sa.l + (aw - W * this.sc) / 2; this.oy = this.sa.t + (ah - H * this.sc) / 2;
-    const k = clamp(Math.round(this.sc * dpr * 4) / 4, 0.75, 1.5);
+    // graphics level: fewer pixels to paint = smoother on phones. High = full sharpness,
+    // Medium = the game drawn at most 960x540, Low = at most 704x396, then stretched to the screen
+    const q = this.gq = this.gfxQ(), cap = q >= 2 ? 99 : q === 1 ? 0.75 : 0.55;
+    const dpr = this.dpr = Math.max(Math.min(dev, 0.5), Math.min(dev, cap / this.sc));
+    const cw = Math.round(vw * dpr), ch = Math.round(vh * dpr);
+    if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+    cv.style.width = vw + 'px'; cv.style.height = vh + 'px';
+    const k = clamp(Math.round(this.sc * dpr * 4) / 4, 0.5, 1.5);
     if (k !== this.bgK) { this.bgK = k; this.bg = buildBG(k); }
     setup(main); this.input.layout();
     if (this.mapBase) this.ensureMap();
+  }
+  gfxQ() { const s = this.settings.gfx; return s === 'high' ? 2 : s === 'medium' ? 1 : s === 'low' ? 0 : this.autoQ; }
+  perfTick(now) {       // Auto graphics: if play keeps running under ~50 FPS, step the picture quality down
+    const d = now - (this.pLast || now); this.pLast = now;
+    if (this.state !== 'fight' || document.hidden || d <= 0 || d > 150) return;
+    this.pSum += d; this.pN++;
+    if (this.pN < 90) return;
+    const avg = this.pSum / this.pN; this.pSum = 0; this.pN = 0; this.fps = Math.round(1000 / avg);
+    if (this.settings.gfx !== 'auto' && this.settings.gfx) return;
+    this.pBad = avg > 19.5 ? this.pBad + 1 : 0;
+    if (this.pBad >= 2 && this.autoQ > 0) { this.pBad = 0; this.autoQ--; store.set('tikko-autoq', this.autoQ); this.resize(); }
   }
   rotateNeeded() { return this.touch && this.vh > this.vw; }
   vibrate(ms) { if (this.settings.vib && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} } }
@@ -3665,11 +3689,9 @@ class Game {
     }
     if (this.rotateNeeded()) this.drawRotate(t);
   }
-  drawFilm() {          // old-film look: vignette, grain, flicker, rare scratch
-    X.drawImage(this.bg.vig, 0, 0, W, H);
-    X.save(); X.globalAlpha = 0.09; const gx = (Math.random() * 128) | 0, gy = (Math.random() * 128) | 0;
-    X.translate(-gx, -gy); X.fillStyle = this.grainPat; X.fillRect(0, 0, W + 128, H + 128); X.restore();
-    X.fillStyle = 'rgba(255,240,210,' + (Math.random() * 0.03) + ')'; X.fillRect(0, 0, W, H);
+  drawFilm() {          // old-film look: vignette + grain (one baked picture), flicker on High, rare scratch
+    X.drawImage(this.bg.film[(Math.random() * 4) | 0], 0, 0, W, H);
+    if (this.gq >= 2) { X.fillStyle = 'rgba(255,240,210,' + (Math.random() * 0.03) + ')'; X.fillRect(0, 0, W, H); }
     if (Math.random() < 0.04) { const x = rand(0, W); X.fillStyle = 'rgba(243,233,210,0.25)'; X.fillRect(x, 0, 1.5, H); }
   }
   drawActors(t) {       // player, bullets, enemy shots, particles, pop-up text (world coordinates)
@@ -3734,7 +3756,8 @@ class Game {
     }
     const zk = this.R.zone ? clamp((cx + W / 2 - this.R.zone) / 900, 0, 1) : 0;     // the new area: sunset by day, mist by night
     if (zk > 0) {
-      if (night) { const gr = X.createLinearGradient(0, GY - 260, 0, GY); gr.addColorStop(0, 'rgba(150,170,255,0)'); gr.addColorStop(1, 'rgba(150,170,255,' + 0.28 * zk + ')'); X.fillStyle = gr; X.fillRect(0, GY - 260, W, 260); }
+      if (night) { if (!this.mistGr) { this.mistGr = X.createLinearGradient(0, GY - 260, 0, GY); this.mistGr.addColorStop(0, 'rgba(150,170,255,0)'); this.mistGr.addColorStop(1, 'rgba(150,170,255,1)'); }
+        X.globalAlpha = 0.28 * zk; X.fillStyle = this.mistGr; X.fillRect(0, GY - 260, W, 260); X.globalAlpha = 1; }
       else { X.fillStyle = 'rgba(255,130,50,' + 0.2 * zk + ')'; X.fillRect(0, 0, W, H); }
     }
     X.save(); X.translate(-cx, 0);
@@ -4743,7 +4766,10 @@ class Game {
     this.button(R, y0 + gap, bw, bh, 'Vibration: ' + (S.vib ? 'On' : 'Off'), () => { S.vib = !S.vib; this.saveSettings(); if (S.vib) this.vibrate(40); });
     this.button(R, y0 + gap * 2, bw, bh, 'Controls: ' + S.ctrl[0].toUpperCase() + S.ctrl.slice(1), () => { S.ctrl = S.ctrl === 'small' ? 'medium' : S.ctrl === 'medium' ? 'large' : 'small'; this.saveSettings(); });
     this.button(R, y0 + gap * 3, bw, bh, 'Mode: ' + (MODE_NAME[S.diff] || 'Normal'), () => { S.diff = nextMode(S.diff); this.saveSettings(); });
-    txt(onMap ? 'Equip changes your gun and charm' : S.diff !== this.diffName ? 'New mode starts on restart' : 'Tap Resume to keep going', L + bw / 2, y0 + gap * 3 + 42, 28, C.ink);
+    const GN = { auto:'Auto', high:'High', medium:'Medium', low:'Low' }, gs = S.gfx || 'auto';
+    this.button(L, y0 + gap * 3, bw, bh, 'Graphics: ' + GN[gs], () => { S.gfx = { auto:'high', high:'medium', medium:'low', low:'auto' }[gs]; this.saveSettings(); this.pSum = this.pN = this.pBad = 0; this.resize(); });
+    const now = ['Low', 'Medium', 'High'][this.gq] + (gs === 'auto' ? ' now' : '') + (this.fps ? ' · ' + this.fps + ' FPS' : '');
+    txt((onMap ? 'Equip changes your gun and charm' : S.diff !== this.diffName ? 'New mode starts on restart' : 'Tap Resume to keep going') + '   ·   Picture: ' + now, W / 2, y0 + gap * 4 + 30, 24, C.ink);
   }
   drawWin() {
     X.fillStyle = 'rgba(28,16,24,0.45)'; X.fillRect(0, 0, W, H);
@@ -4804,9 +4830,10 @@ function start(data) {
   const STEP = 1 / 60; let last = performance.now(), acc = 0;
   function frame(now) {
     let dt = (now - last) / 1000; last = now; if (dt > 0.25) dt = 0.25; acc += dt;
-    let n = 0; while (acc >= STEP && n < 5) { game.update(STEP); acc -= STEP; n++; }
+    let n = 0; while (acc >= STEP * 0.8 && n < 5) { game.update(STEP); acc -= STEP; n++; }   // 0.8: a frame that comes a hair early still counts
     if (n === 5) acc = 0;
-    game.render(); requestAnimationFrame(frame);
+    if (n) { game.render(); game.perfTick(now); }
+    requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
   window.tikkoGame = game;   // handy for tinkering from the browser console
