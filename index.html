@@ -80,6 +80,8 @@ const SHOP = [
   { id:'boots',  charm:1, price:3, name:'Spring Boots', short:'Boots',  desc:'Jump three times in the air: a triple somersault!' },
   { id:'clover', charm:1, price:3, name:'Lucky Clover', short:'Clover', desc:'Start every level with one special card already full.' },
   { id:'scarf',  charm:1, price:2, name:'Cozy Scarf',   short:'Scarf',  desc:'After a hit you stay safe (blinking) for longer.' },
+  { id:'cloak',  charm:1, price:4, name:'Mist Cloak',   short:'Cloak',  desc:'Dash and you turn to mist: nothing can hurt you while you dash.' },
+  { id:'comet',  charm:1, price:6, name:'Comet Sash',   short:'Comet',  desc:'Mist dash that also slams any foe you dash through (10 damage).' },
   { id:'rain',  spec:1, price:4 },
   { id:'guard', spec:2, price:3 },
   { id:'swarm', spec:3, price:4 },
@@ -89,9 +91,11 @@ const SHOP = [
   { id:'lid',    item:1, price:2, name:'Tin Lid',     short:'Lid',    desc:'Blocks the first hit you take in a level.' },
   { id:'key',    item:1, price:2, name:'Spare Key',   short:'Key',    desc:'Wound down? Spring back up with 2 HP, once.' },
   { id:'pepper', item:1, price:2, name:'Hot Pepper',  short:'Pepper', desc:'Your shots hit 30% harder for the first 20 seconds.' },
-  { id:'feather',item:1, price:2, name:'Gold Feather',short:'Feather',desc:'Easy parries all level: a longer window, a bigger reach.' }
+  { id:'feather',item:1, price:2, name:'Gold Feather',short:'Feather',desc:'Easy parries all level: a longer window, a bigger reach.' },
+  { id:'tea',    item:1, price:2, name:'Ghost Tea',   short:'Tea',    desc:'One level of mist dashes: no harm can touch you while you dash.' }
 ];
-// ---- Special moves (the first one is free) ----
+// ---- Special moves (the first one is free). With all 5 cards full, the special becomes its SUPER version ----
+const SUPNAME = { blast:'MEGA NOVA', rain:'STARFALL', guard:'BUBBLE QUAKE', swarm:'STAR LEGION', beam:'SOLAR FLARE' };
 const SPECIALS = [
   { id:'blast', name:'Lilac Blast',  short:'Blast', col:'#b48ef0', desc:'One big orb flies where you aim and smashes through.' },
   { id:'rain',  name:'Orb Rain',     short:'Rain',  col:'#f7c95a', desc:'Golden orbs pour down from the sky onto the foe.' },
@@ -112,7 +116,7 @@ const SRV_DEFAULT = 'wss://tikko-coop.onrender.com';
 const SRV_OK = typeof WebSocket === 'function' && !window.claude;
 // keys sent over the network for each player (the host runs the game, the guest draws it)
 const MOVEK = new Set(['x','y','face','vx','vy','ground','dashT','spinT','spinDur','shooting','aimX','aimY','walk','sx','sy','shY']);
-const PK = ['x','y','face','vx','vy','ground','inv','dashT','spinT','spinDur','specT','shooting','aimX','aimY','dead','hp','weapon','spark','walk','sx','sy','shY','revT','hits','bounces','specials','shield','block','pepT'];
+const PK = ['x','y','face','vx','vy','ground','inv','dashT','spinT','spinDur','specT','shooting','aimX','aimY','dead','hp','weapon','spark','walk','sx','sy','shY','revT','hits','bounces','specials','shield','block','pepT', 'ghost', 'comet'];
 const BKEYS = new Map();
 function bossKeys(B) {      // the boss fields shared with the guest, in a fixed order
   if (!BKEYS.has(B.constructor)) { const o = new B.constructor(); o.reset(DIFF.normal); BKEYS.set(B.constructor, Object.keys(o).filter(k => typeof o[k] !== 'object')); }
@@ -746,6 +750,8 @@ class Sound {
       case 'warn': this.tone(988, 0.09, 'square', 0.05); if (this.ac) this.tone(988, 0.09, 'square', 0.05, 0, this.ac.currentTime + 0.14); break;
       case 'vine': this.noise(0.25, 0.16, 700); break;
       case 'buzz': this.tone(660, 0.12, 'sawtooth', 0.025, 120); break;
+      case 'superUp': this.tone(180, 0.95, 'sawtooth', 0.05, 900); this.tone(360, 0.95, 'sine', 0.05, 1300); this.noise(0.9, 0.06, 2400); break;
+      case 'superGo': this.noise(0.7, 0.4, 700); this.tone(90, 0.7, 'sine', 0.3, -40); this.tone(1320, 0.5, 'square', 0.05, -700); this.tone(660, 0.6, 'triangle', 0.08, 300, t + 0.05); break;
       case 'boing': this.tone(240, 0.24, 'sine', 0.1, 560); this.tone(480, 0.2, 'triangle', 0.04, 380, t + 0.04); break;
       case 'zap': this.noise(0.32, 0.22, 5200); this.tone(1300, 0.2, 'sawtooth', 0.05, -1000); break;
       case 'poof': this.noise(0.25, 0.1, 1800); break;
@@ -913,10 +919,12 @@ class Input {
     for (const n of ['jump', 'shoot', 'dash', 'special', 'swap']) {
       const b = L[n], held = this.btns[n].id !== null, on = held || (n === 'shoot' && this.auto);
       const ready = n !== 'special' || P.spark >= 100, r = b.r * (held ? 0.9 : 1);
-      if (n === 'special' && ready) { circ(b.x, b.y, b.r + 6 + Math.sin(t * 8) * 3); X.lineWidth = 4; X.strokeStyle = 'rgba(242,193,75,0.85)'; X.stroke(); }
+      const sup = n === 'special' && P.spark >= 500;
+      if (sup) { for (let j = 0; j < 2; j++) { circ(b.x, b.y, b.r + 8 + j * 10 + Math.sin(t * 10 + j) * 4); X.lineWidth = 5 - j * 2; X.strokeStyle = j ? 'rgba(255,255,255,0.7)' : 'rgba(255,214,106,0.95)'; X.stroke(); } }
+      else if (n === 'special' && ready) { circ(b.x, b.y, b.r + 6 + Math.sin(t * 8) * 3); X.lineWidth = 4; X.strokeStyle = 'rgba(242,193,75,0.85)'; X.stroke(); }
       circ(b.x, b.y, r); X.globalAlpha = on ? 0.85 : ready ? 0.42 : 0.2; X.fillStyle = b.col; X.fill(); X.globalAlpha = 1;
       X.lineWidth = 3; X.strokeStyle = on ? C.cream : 'rgba(243,233,210,0.6)'; X.stroke();
-      txt(b.label, b.x, b.y + 1, Math.round(b.r * (n === 'special' ? 0.3 : 0.36)), ready ? C.cream : 'rgba(243,233,210,0.55)', 'center', 3);
+      txt(sup ? 'SUPER!' : b.label, b.x, b.y + 1, Math.round(b.r * (n === 'special' ? 0.3 : 0.36)), sup ? C.gold : ready ? C.cream : 'rgba(243,233,210,0.55)', 'center', 3);
       if (n === 'swap') txt(WEAPONS[P.weapon].short, b.x, b.y + b.r + 14, 13, C.gold, 'center', 3);
       if (n === 'shoot') txt(this.auto ? 'AUTO ON' : 'tap = auto', b.x, b.y + b.r + 14, 12, C.cream, 'center', 3);
     }
@@ -931,7 +939,7 @@ class Player {
     Object.assign(this, { x:230, y:GY, vx:0, vy:0, ground:true, face:1, hp:3, inv:0, dashT:0, dashCd:0, airDash:true,
       fire:0, spark:0, bounceT:0, pepT:0, feather:false, sx:1, sy:1, walk:0, aimX:1, aimY:0, shooting:false, hits:0, bounces:0, specials:0,
       dead:false, jumpBuf:0, noCut:false, zig:1, weapon:0, spinT:9, spinDur:0.42, specT:0, airJumps:1, maxAir:1, invHit:1.6, shY:GY,
-      spec:'blast', shield:0, block:0, keyUp:false, maxHp:3 });
+      spec:'blast', shield:0, block:0, keyUp:false, maxHp:3, ghost:false, comet:false, ghostT:0, supT:0, supPose:0 });
   }
   box() { return [this.x - 15, this.y - 58, this.x + 15, this.y - 4]; }
   update(dt, g) {
@@ -942,7 +950,7 @@ class Player {
       const f = this.vy >= 0 ? g.floorAt(this.x, py, this.y) : null; if (f !== null) { this.y = f; this.vy = 0; }
       return;
     }
-    this.inv = Math.max(0, this.inv - dt); this.shield = Math.max(0, this.shield - dt); this.spinT += dt; this.specT -= dt; this.dashCd -= dt; this.bounceT -= dt; this.fire -= dt; this.jumpBuf -= dt; this.pepT = Math.max(0, (this.pepT || 0) - dt);
+    this.inv = Math.max(0, this.inv - dt); this.shield = Math.max(0, this.shield - dt); this.spinT += dt; this.specT -= dt; this.dashCd -= dt; this.bounceT -= dt; this.fire -= dt; this.jumpBuf -= dt; this.ghostT -= dt; this.supT -= dt; this.pepT = Math.max(0, (this.pepT || 0) - dt);
     if (I.take('jump')) {
       this.jumpBuf = 0.12;
       if (!this.ground) {
@@ -956,6 +964,7 @@ class Player {
     if (I.take('dash') && this.dashCd <= 0 && (this.ground || this.airDash)) {
       this.dashT = 0.2; this.dashCd = 0.55; if (!this.ground) this.airDash = false;
       this.bounceT = this.feather ? 0.42 : 0.26;          // dashing = parry window: dash into a golden shot
+      if (this.ghost) this.ghostT = 0.32;                  // Mist Cloak / Ghost Tea: no harm during the dash (and a hair after)
       if (I.mx) this.face = I.mx;
       g.sfx.play('dash'); puff(this.x, this.y - 20, 6, C.cream, 160, 7);
     }
@@ -963,7 +972,10 @@ class Player {
       const own = this.guns || g.ownedGuns(); this.weapon = own[(own.indexOf(this.weapon) + 1) % own.length]; this.fire = Math.max(this.fire, 0.08);
       g.sfx.play('swap'); g.pop(WEAPONS[this.weapon].name, this.x, this.y - 100);
     }
-    if (I.take('special') && this.spark >= 100) { this.spark -= 100; this.specials++; g.fireSpecial(this); }
+    if (I.take('special') && this.spark >= 100) {
+      if (this.spark >= 500) { this.spark = 0; this.specials++; g.startSuper(this); }       // all 5 cards: SUPER!
+      else { this.spark -= 100; this.specials++; g.fireSpecial(this); }
+    }
     if (this.dashT > 0) {
       this.dashT -= dt; this.vx = this.face * 900; this.vy = 0; this.sx = 1.35; this.sy = 0.75;
     } else {
@@ -1002,6 +1014,7 @@ class Player {
   }
   hurt(g) {
     if (this.inv > 0 || this.dead || this.shield > 0) return;
+    if (this.supT > 0 || (this.ghost && (this.dashT > 0 || this.ghostT > 0))) return;    // mid-super, or a mist dash
     if (this.block > 0) {                 // Tin Lid item soaks up this hit
       this.block--; this.inv = this.invHit; g.useItem('lid', this); g.sfx.play('bounce'); g.pop('BLOCKED!', this.x, this.y - 100);
       ring(this.x, this.y - 30, C.cream, 50); puff(this.x, this.y - 30, 8, '#c8c8d0', 240, 7); return;
@@ -1022,7 +1035,14 @@ class Player {
     g.sfx.play('parry'); g.hitStop = 0.1; g.shake = Math.max(g.shake, 5); g.vibrate(40); g.parryFx(p.x, p.y);
   }
   draw(t) {
+    const mist = !this.dead && (this.ghostT > 0 || (this.ghost && this.dashT > 0));
+    if (mist) {                         // mist dash: a see-through hero with a trail of mist (and fire, with the Comet Sash)
+      for (let k = 1; k <= 3; k++) { circ(this.x - this.face * k * 26, this.y - 34 + Math.sin(k * 2.1) * 6, 20 - k * 4); X.fillStyle = this.comet ? 'rgba(255,170,90,' + (0.5 - k * 0.12) + ')' : 'rgba(220,235,255,' + (0.45 - k * 0.1) + ')'; X.fill(); }
+      if (this.comet && this.dashT > 0) { X.strokeStyle = 'rgba(255,214,106,0.85)'; X.lineWidth = 5; for (let k = 0; k < 3; k++) { X.beginPath(); X.moveTo(this.x - this.face * 20, this.y - 50 + k * 16); X.lineTo(this.x - this.face * (90 + k * 20), this.y - 50 + k * 16); X.stroke(); } }
+      X.globalAlpha = 0.5;
+    }
     if (!(this.inv > 0 && !this.dead && Math.floor(this.inv * 16) % 2 === 0)) this.drawBody(t);  // hurt flicker
+    X.globalAlpha = 1;
     if (this.pepT > 0 && !this.dead) {     // Hot Pepper: little flames dance on the hero
       X.save(); X.globalAlpha = Math.min(1, this.pepT);
       for (let k = 0; k < 3; k++) { const fx = this.x + (k - 1) * 14, fy = this.y - 92 - Math.abs(Math.sin(t * 9 + k * 2)) * 8, h = 16 + Math.sin(t * 13 + k) * 4;
@@ -1039,11 +1059,13 @@ class Player {
   }
   drawBody(t) {
     const f = this.face, moving = this.ground && Math.abs(this.vx) > 1 && this.dashT <= 0;
-    const sw = moving ? Math.sin(this.walk) : 0, bob = moving ? -Math.abs(Math.cos(this.walk)) * 4 : Math.sin(t * 3) * 1.2;
+    const pw = this.supPose || 0;           // 0..1 while a SUPER charges: wide stance, fists clenched, shaking
+    const sw = moving && !pw ? Math.sin(this.walk) : 0, bob = pw ? 3 * pw : moving ? -Math.abs(Math.cos(this.walk)) * 4 : Math.sin(t * 3) * 1.2;
     const pal = this.pal || {}, SKIN = '#f8d9c4', HAIR = pal.hair || '#2f5d62', JACKET = pal.jacket || C.moss, PANTS = pal.pants || C.plum;
     const hgt = (this.shY > 0 ? this.shY : GY) - this.y;
     if (this.shY > 0) { X.fillStyle = 'rgba(28,16,24,0.35)'; X.beginPath(); X.ellipse(this.x, this.shY + 3, Math.max(8, 22 - hgt * 0.04), 6, 0, 0, TAU); X.fill(); }
     X.save(); X.translate(this.x, this.y); X.scale(this.sx * f, this.sy);   // drawn facing right, flipped by face
+    if (pw) X.translate(Math.sin(t * 95) * 2.6 * pw, Math.sin(t * 71) * 1.3 * pw);
     if (this.dashT > 0) {
       X.strokeStyle = 'rgba(243,233,210,0.75)'; X.lineWidth = 4;
       for (let k = 0; k < 3; k++) { X.beginPath(); X.moveTo(-30 - k * 8, -60 + k * 18); X.lineTo(-76 - k * 18, -60 + k * 18); X.stroke(); }
@@ -1057,7 +1079,8 @@ class Player {
     }
     // legs + shoes
     let f1x, f1y, f2x, f2y;
-    if (spin) { f1x = -4; f1y = -14; f2x = 8; f2y = -18; }
+    if (pw) { f1x = -13; f1y = 0; f2x = 13; f2y = 0; }
+    else if (spin) { f1x = -4; f1y = -14; f2x = 8; f2y = -18; }
     else if (!this.ground) { f1x = -9; f1y = -6; f2x = 9; f2y = -12; }
     else {
       f1x = -6 + sw * 9; f1y = moving ? -Math.max(0, Math.sin(this.walk)) * 6 : 0;
@@ -1068,7 +1091,8 @@ class Player {
     blob(f1x + 3, f1y - 4, 8, 5.5, 0.06, 3, 10); fs('#6b3f2c', 3);
     blob(f2x + 3, f2y - 4, 8, 5.5, 0.06, 5, 10); fs('#6b3f2c', 3);
     // back arm
-    limb(-9, -30 + bob, -18, -24 + bob, -15, -17 + bob, 6, JACKET); circ(-15, -17 + bob, 4.5); fs(SKIN, 2.5);
+    if (pw) { limb(-9, -30 + bob, -21, -28 + bob, -11, -39 + bob, 6, JACKET); circ(-11, -39 + bob, 5.5); fs(SKIN, 2.5); }
+    else { limb(-9, -30 + bob, -18, -24 + bob, -15, -17 + bob, 6, JACKET); circ(-15, -17 + bob, 4.5); fs(SKIN, 2.5); }
     X.save(); X.translate(0, bob);
     // torso: jacket with a clock pin, orange scarf
     blob(0, -24, 14, 13, 0.04, 11, 12); fs(JACKET, 4);
@@ -1082,7 +1106,7 @@ class Player {
     X.beginPath(); X.moveTo(-25, -56); X.quadraticCurveTo(-28, -84, -2, -87); X.quadraticCurveTo(24, -88, 27, -64);
     X.quadraticCurveTo(22, -70, 18, -63); X.quadraticCurveTo(13, -72, 6, -66); X.quadraticCurveTo(0, -74, -6, -66); X.quadraticCurveTo(-12, -72, -14, -60);
     X.quadraticCurveTo(-20, -62, -25, -56); X.closePath(); fs(HAIR, 4);
-    const goggles = this.specT > 0;
+    const goggles = this.specT > 0 || pw > 0;
     if (goggles) {                   // special: goggles flipped down, lenses glowing lilac
       const gl = 0.6 + 0.4 * Math.sin(t * 30);
       circ(11, -55, 20 + gl * 4); X.fillStyle = 'rgba(200,160,255,0.35)'; X.fill();
@@ -1097,12 +1121,14 @@ class Player {
       if (!blink) { X.fillStyle = '#fff'; circ(8, -57, 1.3); X.fill(); circ(19, -57, 1.3); X.fill(); }
     }
     X.fillStyle = 'rgba(232,116,90,0.45)'; circ(1, -47, 3.5); X.fill(); circ(23, -47, 3); X.fill();
-    if (this.inv > 1.1) { circ(13, -44, 3); fs(C.mouth, 2); }
+    if (pw) { rr(6, -50, 15, 7, 2); fs('#fff', 2); X.beginPath(); X.moveTo(6, -46.5); X.lineTo(21, -46.5); X.moveTo(11, -50); X.lineTo(11, -43); X.moveTo(16, -50); X.lineTo(16, -43); X.lineWidth = 1.5; X.strokeStyle = C.ink; X.stroke(); }   // gritted teeth
+    else if (this.inv > 1.1) { circ(13, -44, 3); fs(C.mouth, 2); }
     else { X.beginPath(); X.arc(13, -47, 3.5, 0.15 * Math.PI, 0.85 * Math.PI); X.lineWidth = 2.2; X.strokeStyle = C.ink; X.stroke(); }
     X.restore();
     // front arm: finger pointed where the shots go
     const shx = 8, shy = -31 + bob;
-    if (this.shooting || this.specT > 0.3) {
+    if (pw) { limb(shx, shy, 21, -27 + bob, 12, -40 + bob, 6, JACKET); circ(12, -40 + bob, 5.5); fs(SKIN, 2.5); }
+    else if (this.shooting || this.specT > 0.3) {
       const ax = this.aimX * f, ay = this.aimY, hx = shx + ax * 15, hy = shy + ay * 15;
       limb(shx, shy, shx + ax * 7, shy + ay * 9, hx, hy, 6, JACKET);
       hose(hx, hy, hx + ax * 5, hy + ay * 5, hx + ax * 10, hy + ay * 10, 5.5); X.lineWidth = 3; X.strokeStyle = SKIN; X.stroke();  // index finger
@@ -2700,7 +2726,13 @@ function buildMap(k) {      // static part of the world map, drawn once
   });
 }
 const FILMGRAIN = [0, 1, 2, 3].map(() => makeGrain());
-const CLOUDPIC = new Map();
+const CLOUDPIC = new Map(), SGLOW = new Map();
+function superGlow(col) {           // soft round glow in one colour, drawn once
+  let c = SGLOW.get(col); if (c) return c;
+  c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 4, 64, 64, 64);
+  gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.25, col); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.globalAlpha = 0.85; x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+  SGLOW.set(col, c); return c;
+}
 function cloudSprite(w, kind, k) {   // a standing cloud: (w + 60) x 110, its walking line 26 from the top
   k = Math.min(k, 1.25); const key = w + '|' + kind + '|' + k;
   let c = CLOUDPIC.get(key); if (c) return c;
@@ -2744,7 +2776,7 @@ class Game {
     this.mode = 'boss'; this.level = 'b1'; this.mapK = 0; this.tg = { x:0, y:0 }; this.R = RUN; this.coinKey = 'runCoins'; this.wind = 0;
     this.sfx = new Sound(); this.sfx.on = this.settings.sound;
     this.player = new Player(); this.p2 = new Player(); this.p2in = new NetInput(); this.p3 = new Player(); this.p3in = new NetInput(); this.p2.pal = P2PAL; this.p3.pal = P3PAL; this.wDisp = {}; this.ps = [this.player, this.p2, this.p3]; this.ins = [null, this.p2in, this.p3in]; this.solo = [this.player]; this.predIn = { mx:0, ay:0, lock:false, jumpHeld:false, shoot:false, q:{}, take(k) { const v = this.q[k]; this.q[k] = false; return v; } }; this.setAct([true, true, false]); this.duo = false; this.aimIdx = 0; this.aimT = 0; this.net = new Net(this); this.bosses = [new Boss(), new Boss2(), new Boss3(), new Boss4()]; this.boss = this.bosses[0]; this.input = new Input(this);
-    this.pb = new Pool(40); this.eb = new Pool(80);
+    this.pb = new Pool(64); this.eb = new Pool(80); this.sup = null; this.timers = [];
     this.vines = []; for (let i = 0; i < 6; i++) this.vines.push({ on:false, x:0, t:0, st:'', warn:1, H:250, h:0 });
     this.pops = []; for (let i = 0; i < 6; i++) this.pops.push({ on:false, s:'', x:0, y:0, t:0 });
     this.state = 'title'; this.t = 0; this.shake = 0; this.hitStop = 0; this.boilT = 0; this.ui = [];
@@ -2887,7 +2919,7 @@ class Game {
     }
     if (this.mode === 'run') this.initRun();
     this.pb.clear(); this.eb.clear(); parts.clear(); for (const v of this.vines) v.on = false; for (const p of this.pops) p.on = false;
-    this.input.release(); this.state = 'ready'; this.readyT = 0; this.fightTime = 0; this.endT = 0; this.newBest = false;
+    this.input.release(); this.state = 'ready'; this.readyT = 0; this.fightTime = 0; this.endT = 0; this.newBest = false; this.sup = null; this.timers = [];
     this.sfx.play('ready');
     if (this.level === 'run3' && !(this.toastT > 0)) this.toast('No floor up here! Grey clouds blow away, pink clouds bounce you high.');
     if (this.level === 'b4' && !(this.toastT > 0)) this.toast('Farmer Gloam never stands still. DASH through him to switch sides!');
@@ -2897,9 +2929,10 @@ class Game {
     this.stage = 1; this.boss = this.bosses[0];
     const B = this.boss; B.reset(DIFF[this.settings.diff]); B.st = 'show'; B.sink = 0; B.cy = GY - 128;
   }
-  toTitle() { this.state = 'title'; this.mode = 'boss'; this.overlay = null; this.eb.clear(); this.pb.clear(); for (const v of this.vines) v.on = false; this.showBoss(); }
+  toTitle() { this.sup = null; this.timers = []; this.state = 'title'; this.mode = 'boss'; this.overlay = null; this.eb.clear(); this.pb.clear(); for (const v of this.vines) v.on = false; this.showBoss(); }
   ensureMap() { const k = clamp(Math.round(this.sc * this.dpr * 4) / 4, 0.5, 1); if (k !== this.mapK) { this.mapK = k; this.mapBase = buildMap(k); } }
   toMap() {
+    this.sup = null; this.timers = [];
     this.state = 'map'; this.mode = 'map'; this.overlay = null;
     this.eb.clear(); this.pb.clear(); parts.clear(); for (const v of this.vines) v.on = false; for (const p of this.pops) p.on = false;
     this.input.release(); this.ensureMap();
@@ -3026,6 +3059,8 @@ class Game {
     if (ch === 'boots') { P.maxAir = 2; P.airJumps = 2; }
     if (ch === 'clover') P.spark = 100;
     if (ch === 'scarf') P.invHit = 2.6;
+    if (ch === 'cloak' || ch === 'comet') P.ghost = true;
+    if (ch === 'comet') P.comet = true;
   }
   startHp() { return clamp(Math.round(+this.settings.hp) || 3, 1, 9); }
   mySpec() { const id = this.settings.spec, S = this.mySave || this.save; return id === 'blast' || (S.own && S.own[id] && SPECIALS.some(q => q.id === id)) ? id : 'blast'; }
@@ -3053,6 +3088,7 @@ class Game {
     if (has('key')) { P.keyUp = true; used.push('Spare Key ready'); }
     if (has('pepper')) { P.pepT = 20; take('pepper'); used.push('Pepper: hot shots!'); }
     if (has('feather')) { P.feather = true; take('feather'); used.push('Gold Feather: easy parries'); }
+    if (has('tea')) { P.ghost = true; take('tea'); used.push('Ghost Tea: mist dashes'); }
     return used;
   }
   buy(it) {
@@ -3336,6 +3372,7 @@ class Game {
     if (this.state === 'pause' || this.state === 'title' || this.state === 'coop') return;
     if (this.state === 'map') { this.updateMap(dt); return; }
     if (this.hitStop > 0) { this.hitStop -= dt; return; }
+    if (this.sup && this.updSuper(dt)) return;          // the SUPER wind-up holds the whole world still
     this.shake = Math.max(0, this.shake - dt * 40);
     for (const p of this.pops) if (p.on) { p.t -= dt; p.y -= 40 * dt; if (p.t <= 0) p.on = false; }
     updParts(dt);
@@ -3359,21 +3396,114 @@ class Game {
       B.update(dt, this);
       if (B.st !== this.lastBossSt) { this.lastBossSt = B.st; const w = WARN[this.stage] && WARN[this.stage][B.st]; if (w && !B.dead) this.sfx.play('warn'); }
     }
+    this.cometHits();
+    for (let i = this.timers.length - 1; i >= 0; i--) { const q = this.timers[i]; if ((q.t -= dt) <= 0) { this.timers.splice(i, 1); q.fn(); } }
     this.updBullets(dt); this.updEnemies(dt); this.updVines(dt);
+  }
+  later(t, fn) { this.timers.push({ t, fn }); }
+  cometHits() {         // Comet Sash: a mist dash that rams through foes, once per dash
+    for (const Q of this.players()) {
+      const on = !Q.dead && Q.comet && Q.dashT > 0; if (!on) { Q._cHit = false; continue; } if (Q._cHit) continue;
+      const x = Q.x, y = Q.y - 32;
+      if (this.mode === 'run') {
+        for (const e of this.run.ents) { if (!e.on || !e.act || !this.isFoe(e)) continue; const ey = this.entY(e);
+          if (Math.hypot(e.x - x, ey - y) < e.r + 34) { e.hp -= 10; e.flash = 0.06; Q._cHit = true; if (e.hp <= 0) { e.on = false; puff(e.x, ey, 7, '#ffb36b', 280, 9, 900, 'chunk'); ring(e.x, ey, C.cream, 40); } } }
+      } else { const hx = x + Q.face * 70;                 // the comet's blazing head, just ahead of the hero
+        if ((this.boss.hitTest(hx, y - 8, 70) || this.boss.hitTest(hx, y - 78, 70)) && this.boss.damage(10, this)) Q._cHit = true; }
+      if (Q._cHit) { this.sfx.play('bhit'); ring(x, y, '#ffb36b', 56); puff(x, y, 8, '#ffb36b', 260, 8); Q.spark = Math.min(500, Q.spark + 13); this.shake = Math.max(this.shake, 6); }
+    }
+  }
+  startSuper(P) {       // all 5 cards: freeze the world, the hero powers up, then the SUPER goes off
+    const kind = P.spec || 'blast';
+    P.supT = 0.9;                                  // safe while it goes off (this counts after the freeze)
+    if (this.sup) { this.fireSuper(P, kind); return; }   // someone else is mid-super: no second freeze
+    this.sup = { id: (this.supId = (this.supId | 0) + 1), P, kind, ph:'charge', t:0, dur:0.95 };
+    this.sfx.play('superUp'); this.vibrate(80); this.hitStop = 0;
+  }
+  updSuper(dt) {        // true = the world stays frozen this step
+    const S = this.sup; S.t += dt;
+    if (S.ph === 'charge') { if (S.t < S.dur) return true; S.ph = 'go'; S.t = 0; this.fireSuper(S.P, S.kind); return false; }
+    if (S.t > 0.55) this.sup = null;
+    return false;
+  }
+  fireSuper(P, kind) {
+    const orbB = (k, x, y, vx, vy, dmg, r, life) => { const b = this.pb.get(); if (!b) return null;
+      Object.assign(b, { kind:k, x, y, vx, vy, dmg, r, life, t:0, st:'', own:P, spec:true, sup:true, hits:null, big:0 }); return b; };
+    const tg = this.seekTarget({ x:P.x, y:P.y - 40 }), ax = P.aimX, ay = P.aimY, col = (SPECIALS.find(q => q.id === kind) || SPECIALS[0]).col;
+    this.shake = 20; this.sfx.play('superGo'); this.vibrate(160); this.auraT = 1.8; P.specT = 1.1; this.flashT = performance.now();
+    ring(P.x, P.y - 40, col, 170); ring(P.x, P.y - 40, '#ffffff', 110); puff(P.x, P.y - 40, 16, col, 420, 12);
+    if (kind === 'rain') {          // STARFALL: blazing meteors crash down in a line over the foe, with a golden downpour
+      const cx = tg ? tg.x : P.x + P.face * 380;
+      for (let k = 0; k < 7; k++) orbB('meteor', cx + (k - 3) * 64 + rand(-18, 18), -140 - k * 160, rand(-40, 40), 1150, 18, 30, 4);
+      for (let k = 0; k < 18; k++) orbB('rain', cx + rand(-260, 260), -60 - k * 70, rand(-30, 30), 900, 4, 16, 4);
+    } else if (kind === 'guard') {  // BUBBLE QUAKE: a long bubble, and three shock rings that slam everything around
+      P.shield = 5;
+      for (let w = 0; w < 3; w++) this.later(w * 0.5, () => {
+        if (P.dead) return; const b = orbB('swave', P.x, P.y - 40, 0, 0, 45, 40, 0.8); if (b) b.hits = [];
+        for (let k = 0; k < 10; k++) { const a = k * TAU / 10 + w * 0.3; orbB('gorb', P.x + Math.cos(a) * 30, P.y - 32 + Math.sin(a) * 30, Math.cos(a) * 820, Math.sin(a) * 820, 6, 14, 1.4); }
+        this.sfx.play('slam'); this.shake = Math.max(this.shake, 12);
+      });
+    } else if (kind === 'beam') {   // SOLAR FLARE: a huge beam for two seconds
+      const b = orbB('flare', P.x + ax * 40, P.y - 40 + ay * 30, ax * 10, ay * 10, 7, 70, 2.0); if (b) b.tick = 0;
+    } else if (kind === 'swarm') {  // STAR LEGION: a fan of homing stars and one giant star
+      for (let k = 0; k < 16; k++) { const a = -Math.PI / 2 + (k - 7.5) * 0.21; orbB('star', P.x, P.y - 50, Math.cos(a) * 560, Math.sin(a) * 560, 7, 12, 3.4); }
+      const big = orbB('star', P.x, P.y - 60, P.face * 320, -220, 40, 30, 3.6); if (big) big.big = 1;
+    } else {                        // MEGA NOVA: a giant orb that drills into the foe, then blows up
+      const b = orbB('nova', P.x + ax * 60, P.y - 50 + ay * 50, ax * 620, ay * 620, 7, 66, 3); if (b) { b.tick = 0; b.inT = 0; }
+      P.vx = -ax * 300;
+    }
+  }
+  updNova(b, dt) {
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    if (Math.random() < 0.7) puff(b.x - b.vx * 0.04 + rand(-30, 30), b.y - b.vy * 0.04 + rand(-30, 30), 1, '#d9c2ff', 140, 9);
+    const run = this.mode === 'run', B = this.boss, ox = run ? this.run.camX : 0;
+    const boom = () => {
+      b.on = false; this.shake = 22; this.sfx.play('slam'); this.flashT = performance.now();
+      ring(b.x, b.y, '#b48ef0', 220); ring(b.x, b.y, '#ffffff', 150); puff(b.x, b.y, 22, '#d9c2ff', 520, 14); puff(b.x, b.y, 10, C.gold, 380, 9);
+      if (run) { for (const e of this.run.ents) if (e.on && e.act && this.isFoe(e) && Math.hypot(e.x - b.x, this.entY(e) - b.y) < 230) { e.hp -= 60; e.flash = 0.06; if (e.hp <= 0) { e.on = false; puff(e.x, this.entY(e), 7, '#d9c2ff', 280, 9, 900, 'chunk'); } } }
+      else if (B.hitTest(b.x, b.y, 200)) B.damage(60, this);
+    };
+    let inside = false;
+    if (run) { for (const e of this.run.ents) if (e.on && e.act && this.isFoe(e) && Math.hypot(e.x - b.x, this.entY(e) - b.y) < b.r + e.r) inside = true; }
+    else inside = B.vulnerable() && B.hitTest(b.x, b.y, b.r * 0.7);
+    if (inside) {
+      b.inT += dt; if (Math.hypot(b.vx, b.vy) > 80) { b.vx *= 0.88; b.vy *= 0.88; }
+      if ((b.tick -= dt) <= 0) {
+        b.tick = 0.07; this.sfx.play('bhit'); puff(b.x + rand(-40, 40), b.y + rand(-40, 40), 3, '#fff3a8', 220, 7);
+        if (run) { for (const e of this.run.ents) if (e.on && e.act && this.isFoe(e) && Math.hypot(e.x - b.x, this.entY(e) - b.y) < b.r + e.r) { e.hp -= b.dmg; e.flash = 0.06; if (e.hp <= 0) { e.on = false; puff(e.x, this.entY(e), 7, '#d9c2ff', 280, 9, 900, 'chunk'); } } }
+        else B.damage(b.dmg, this);
+      }
+      if (b.inT > 1.1) { boom(); return; }
+    }
+    if (b.t > b.life || b.x < ox - 120 || b.x > ox + W + 120 || b.y < -160 || b.y > GY + 30) { if (b.inT > 0 || b.y > GY) boom(); else b.on = false; }
+  }
+  updSwave(b, dt) {     // a shock ring that grows from where the hero stood and hits each foe once
+    const R = b.t / b.life * 760;
+    if (b.t > b.life) { b.on = false; return; }
+    if (this.mode === 'run') {
+      for (const e of this.run.ents) { if (!e.on || !e.act || !this.isFoe(e) || b.hits.includes(e)) continue; const ey = this.entY(e), d = Math.hypot(e.x - b.x, ey - b.y);
+        if (Math.abs(d - R) < e.r + 30) { b.hits.push(e); e.hp -= b.dmg; e.flash = 0.06; if (e.hp <= 0) { e.on = false; puff(e.x, ey, 7, '#9fe0f0', 280, 9, 900, 'chunk'); } } }
+      return;
+    }
+    const B = this.boss; if (b.hits.includes(B)) return;
+    const dx = B.cx - b.x, dy = (B.cy - 60) - b.y, l = Math.hypot(dx, dy) || 1, px = b.x + dx / l * R, py = b.y + dy / l * R;
+    if (B.hitTest(px, py, 40)) { b.hits.push(B); if (B.damage(b.dmg, this)) { this.sfx.play('bhit'); ring(px, py, '#9fe0f0', 90); puff(px, py, 10, '#ffffff', 300, 9); this.shake = Math.max(this.shake, 10); } }
   }
   updBullets(dt) {
     const B = this.boss, P = this.player, a = this.pb.a;
     for (let i = 0; i < a.length; i++) {
       const b = a[i]; if (!b.on) continue;
       b.t += dt;
-      const tg = b.kind === 'seek' || (b.kind === 'star' && b.t > 0.25) ? this.seekTarget(b) : null;
+      const tg = b.kind === 'seek' || b.kind === 'nova' || (b.kind === 'star' && b.t > 0.25) ? this.seekTarget(b) : null;
       if (tg) {                                                   // steer toward the boss / nearest foe
         const want = Math.atan2(tg.y - b.y, tg.x - b.x), cur = Math.atan2(b.vy, b.vx);
         let d = want - cur; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU;
-        const na = cur + clamp(d, -7 * dt, 7 * dt), sp = Math.min(820, Math.hypot(b.vx, b.vy) + dt * 300);
+        const tr = b.kind === 'nova' ? 2.2 : 7, na = cur + clamp(d, -tr * dt, tr * dt), sp = b.kind === 'nova' ? Math.hypot(b.vx, b.vy) : Math.min(820, Math.hypot(b.vx, b.vy) + dt * 300);
         b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp;
       }
-      if (b.kind === 'beam') { this.updBeam(b, dt); continue; }
+      if (b.kind === 'beam' || b.kind === 'flare') { this.updBeam(b, dt); continue; }
+      if (b.kind === 'nova') { this.updNova(b, dt); continue; }
+      if (b.kind === 'swave') { this.updSwave(b, dt); continue; }
       if (b.kind === 'coil') b.vy += 1600 * dt;
       if (b.kind === 'rang') {
         const o = b.own || P;
@@ -3388,10 +3518,12 @@ class Game {
       if (b.kind === 'rang' && b.y > GY - 8) b.y = GY - 8;
       if (b.kind !== 'blast' && b.t > b.life) { b.on = false; puff(b.x, b.y, 2, C.plum2, 60, 4); continue; }
       const bx0 = this.mode === 'run' ? this.run.camX : 0;
-      if (b.kind !== 'rang' && (b.x < bx0 - 60 || b.x > bx0 + W + 60 || b.y < (b.kind === 'coil' ? -500 : -60))) { b.on = false; continue; }
+      if (b.kind !== 'rang' && (b.x < bx0 - 60 || b.x > bx0 + W + 60 || b.y < (b.kind === 'coil' ? -500 : b.sup && b.vy > 0 ? -1600 : -60))) { b.on = false; continue; }
       if (b.y > GY) {
         if (b.kind === 'coil' && b.st !== 'b2') { b.y = GY; b.vy = -Math.abs(b.vy) * 0.62; b.st = b.st === 'b1' ? 'b2' : 'b1'; puff(b.x, GY, 4, '#8a5a3a', 120, 5); continue; }
-        b.on = false; puff(b.x, GY, 3, C.ink, 90, 5); continue;
+        b.on = false; puff(b.x, GY, 3, C.ink, 90, 5);
+        if (b.kind === 'meteor') { ring(b.x, GY - 10, '#ffb36b', 90); puff(b.x, GY - 10, 12, '#ffb36b', 380, 10, 700); this.shake = Math.max(this.shake, 9); }
+        continue;
       }
       if (this.mode === 'run') {
         for (const e of this.run.ents) {
@@ -3416,6 +3548,7 @@ class Game {
         }
         puff(b.x, b.y, b.kind === 'blast' ? 14 : b.kind === 'coil' ? 7 : 3, b.kind === 'coil' ? C.gold : C.ink, b.kind === 'blast' ? 320 : 150, b.kind === 'blast' ? 12 : 6);
         if (b.kind === 'blast') { ring(b.x, b.y, '#d9c2ff', 80); this.shake = 8; }
+        if (b.kind === 'meteor' || b.big) { ring(b.x, b.y, b.big ? '#fff3a8' : '#ffb36b', 110); puff(b.x, b.y, 12, b.big ? '#fff3a8' : '#ffb36b', 380, 10); this.shake = Math.max(this.shake, 11); }
       }
     }
   }
@@ -3429,7 +3562,7 @@ class Game {
       for (const e of this.run.ents) {
         if (!e.on || !e.act || !this.isFoe(e)) continue;
         const ey = this.entY(e), ux = e.x - b.x, uy = ey - b.y, along = ux * dx + uy * dy;
-        if (along < -20 || along > 1300 || Math.abs(ux * dy - uy * dx) > e.r + 30) continue;
+        if (along < -20 || along > 1300 || Math.abs(ux * dy - uy * dx) > e.r + (b.kind === 'flare' ? 75 : 30)) continue;
         e.hp -= b.dmg; e.flash = 0.06; puff(e.x, ey, 3, '#ffd86a', 150, 6);
         if (e.hp <= 0) { e.on = false; puff(e.x, ey, 7, C.gold, 280, 9, 900, 'chunk'); ring(e.x, ey, C.cream, 40); }
       }
@@ -3437,7 +3570,7 @@ class Game {
     }
     const B = this.boss;
     for (let k = 1; k <= 26; k++) { const px = b.x + dx * k * 48, py = b.y + dy * k * 48; if (px < -40 || px > W + 40 || py < -40 || py > GY + 10) break;
-      if (B.hitTest(px, py, 30)) { if (B.damage(b.dmg, this)) this.sfx.play('bhit'); puff(px, py, 4, '#fff3a8', 220, 7); break; } }
+      if (B.hitTest(px, py, b.kind === 'flare' ? 70 : 30)) { if (B.damage(b.dmg, this)) this.sfx.play('bhit'); puff(px, py, b.kind === 'flare' ? 9 : 4, '#fff3a8', 260, 8); if (b.kind === 'flare') this.shake = Math.max(this.shake, 4); break; } }
   }
   parryFx(x, y) {        // gold burst, double ring, sparks, a quick flash and a big PARRY!
     const now = performance.now(), L = this.pfx || (this.pfx = []);
@@ -3736,7 +3869,35 @@ class Game {
   }
   drawBullet(b, t) {
     X.save(); X.translate(b.x, b.y);
-    if (b.kind === 'blast') {          // special: big lilac orb with spinning white rings
+    if (b.kind === 'nova') {           // SUPER: a giant lilac orb, crackling, with rings and a white-hot heart
+      const g = b.r * 2.6 + Math.sin(t * 30) * 8; X.drawImage(superGlow('#b48ef0'), -g, -g, g * 2, g * 2);
+      orb(b.r * 0.82, '#b48ef0');
+      circ(0, 0, b.r * 0.45 + Math.sin(t * 40) * 3); X.fillStyle = '#f4ecff'; X.fill();
+      X.rotate(t * 9); X.strokeStyle = 'rgba(255,255,255,0.95)'; X.lineWidth = 6;
+      for (let k = 0; k < 3; k++) { X.beginPath(); X.arc(0, 0, b.r + 8, k * TAU / 3, k * TAU / 3 + 1.3); X.stroke(); }
+      X.rotate(-t * 21); X.lineWidth = 3; X.strokeStyle = '#fff3a8';
+      for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + Math.sin(t * 13 + k) * 0.3; X.beginPath(); X.moveTo(Math.cos(a) * b.r * 0.6, Math.sin(a) * b.r * 0.6); X.lineTo(Math.cos(a + 0.2) * b.r * 0.95, Math.sin(a + 0.2) * b.r * 0.95); X.lineTo(Math.cos(a - 0.1) * b.r * 1.3, Math.sin(a - 0.1) * b.r * 1.3); X.stroke(); }
+    } else if (b.kind === 'meteor') {  // SUPER: a blazing meteor with a fire tail
+      const l = Math.hypot(b.vx, b.vy) || 1, ux = -b.vx / l, uy = -b.vy / l;
+      for (let k = 6; k >= 1; k--) { circ(ux * k * 16, uy * k * 16, b.r * (1.05 - k * 0.12)); X.fillStyle = k > 3 ? 'rgba(255,120,60,' + (0.5 - k * 0.05) + ')' : 'rgba(255,214,106,' + (0.85 - k * 0.12) + ')'; X.fill(); }
+      const g = b.r * 2.2; X.drawImage(superGlow('#ffb36b'), -g, -g, g * 2, g * 2);
+      orb(b.r * 0.8, '#f7c95a'); circ(-6, -5, 5); X.fillStyle = '#c4561c'; X.fill(); circ(7, 6, 4); X.fill();
+    } else if (b.kind === 'swave') {   // SUPER: a bubble shock ring
+      const k = clamp(b.t / 0.8, 0, 1), R = k * 760;
+      X.globalAlpha = 1 - k; circ(0, 0, R); X.lineWidth = 34 * (1 - k) + 4; X.strokeStyle = '#9fe0f0'; X.stroke();
+      X.lineWidth = 10 * (1 - k) + 2; X.strokeStyle = '#ffffff'; X.stroke(); X.globalAlpha = 1;
+    } else if (b.kind === 'flare') {   // SUPER: SOLAR FLARE, a huge beam with a sun at the hand
+      const k = clamp(Math.min(b.t * 8, (2.0 - b.t) * 5), 0, 1), w = (70 + Math.sin(t * 40) * 8) * k;
+      X.rotate(Math.atan2(b.vy, b.vx));
+      X.fillStyle = 'rgba(255,190,90,0.25)'; X.fillRect(0, -w * 1.5, 1600, w * 3);
+      X.fillStyle = 'rgba(255,216,106,0.55)'; X.fillRect(0, -w * 1.05, 1600, w * 2.1);
+      X.fillStyle = '#ffd86a'; X.fillRect(0, -w * 0.65, 1600, w * 1.3);
+      X.fillStyle = '#fffbe8'; X.fillRect(0, -w * 0.28, 1600, w * 0.56);
+      X.strokeStyle = 'rgba(255,255,255,' + (0.8 * k) + ')'; X.lineWidth = 5;
+      for (let j = 0; j < 6; j++) { const x = ((t * 1300 + j * 240) % 1500); X.beginPath(); X.ellipse(x, 0, 10, w * 1.1, 0, 0, TAU); X.stroke(); }
+      X.save(); X.rotate(t * 3); for (let j = 0; j < 12; j++) { X.rotate(TAU / 12); X.fillStyle = j % 2 ? '#ffd86a' : '#fff3a8'; X.fillRect(-5, -w * 1.7, 10, w * 0.6); } X.restore();
+      circ(0, 0, w * 1.2); X.fillStyle = '#fff3a8'; X.fill(); circ(0, 0, w * 0.7); X.fillStyle = '#ffffff'; X.fill();
+    } else if (b.kind === 'blast') {          // special: big lilac orb with spinning white rings
       circ(0, 0, b.r + 12 + 5 * Math.sin(t * 20)); X.fillStyle = 'rgba(190,150,255,0.3)'; X.fill();
       orb(b.r * 0.8, '#b48ef0');
       X.rotate(t * 10); X.strokeStyle = 'rgba(255,255,255,0.9)'; X.lineWidth = 4;
@@ -3765,6 +3926,7 @@ class Game {
       X.beginPath(); X.moveTo(-18, 0); X.quadraticCurveTo(0, -16, 18, 0); X.quadraticCurveTo(0, 16, -18, 0); X.closePath(); fs('#f0a04a', 3);
       X.beginPath(); X.moveTo(-16, 0); X.lineTo(16, 0); X.lineWidth = 2; X.strokeStyle = '#a3561f'; X.stroke();
     } else if (b.kind === 'star') {
+      if (b.r > 20) { const g = b.r * 2.4; X.drawImage(superGlow('#fff3a8'), -g, -g, g * 2, g * 2); X.scale(b.r / 12, b.r / 12); }
       X.rotate(t * 8 + b.x * 0.01); X.beginPath();
       for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, r = k % 2 ? 7 : 16; X.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
       X.closePath(); fs('#fff3a8', 3);
@@ -3796,6 +3958,11 @@ class Game {
     X.save(); X.beginPath(); X.rect(0, 0, W, H); X.clip();
     const mapView = this.state === 'map' || (this.state === 'pause' && this.prev === 'map');
     const runView = !mapView && this.mode === 'run' && this.state !== 'title';
+    const S = !mapView && this.sup, zm = S && S.ph === 'charge' ? 1 + 0.1 * (1 - Math.pow(1 - clamp(S.t / S.dur, 0, 1), 2)) : 1;
+    if (zm > 1) {                       // SUPER wind-up: the camera pushes in on the hero
+      const zx = S.P.x - (runView ? this.run.camX : 0), zy = S.P.y - 44;
+      X.save(); X.translate(zx, zy); X.scale(zm, zm); X.translate(-zx, -zy);
+    }
     if (mapView) this.drawMap(t);
     else if (runView) this.drawRunWorld(t);
     else this.drawBossWorld(t);
@@ -3809,8 +3976,11 @@ class Game {
       circ(ax, P.y - 45, 46); X.fillStyle = 'rgba(190,150,255,' + (0.3 * k) + ')'; X.fill();
       X.globalAlpha = 1;
     }
+    if (!mapView) this.drawSuper(t, runView);
+    if (zm > 1) X.restore();
     this.drawFilm();
     this.drawUI(t);
+    if (!mapView) this.drawSuperBanner();
     X.restore();
     // screen-space overlays: touch controls, pause button, rotate screen
     X.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -3821,6 +3991,51 @@ class Game {
       X.fillStyle = C.cream; X.fillRect(pz.x - 8, pz.y - 9, 5, 18); X.fillRect(pz.x + 3, pz.y - 9, 5, 18);
     }
     if (this.rotateNeeded()) this.drawRotate(t);
+  }
+  drawSuper(t, runView) {    // the SUPER: dark screen, speed lines rushing in, the hero powering up, then a white blast
+    const S = this.sup;
+    if (!S) { if (this._supP) { this._supP.supPose = 0; this._supP = null; } return; }
+    const P = S.P, ox = runView && this.run ? this.run.camX : 0, hx = P.x - ox, hy = P.y - 44 - (S.ph === 'charge' ? 22 * clamp(S.t / S.dur, 0, 1) : 0), col = (SPECIALS.find(q => q.id === S.kind) || SPECIALS[0]).col;
+    if (S.ph === 'charge') {
+      const k = clamp(S.t / S.dur, 0, 1), e = 1 - (1 - k) * (1 - k);
+      P.supPose = Math.max(0.35, k); this._supP = P;
+      X.fillStyle = 'rgba(16,8,26,' + (0.74 * Math.min(1, k * 5)) + ')'; X.fillRect(-60, -60, W + 120, H + 120);
+      X.save(); X.translate(hx, hy); X.rotate(t * 0.5);
+      for (let i = 0; i < 40; i++) {                   // speed lines rushing in toward the hero
+        const a = i / 40 * TAU + (i % 3) * 0.04, ph = (t * 2.4 + i * 0.37) % 1, r1 = 980 - ph * 780, r2 = r1 + 110 + (i % 4) * 70;
+        X.globalAlpha = 0.2 + 0.6 * ph; X.strokeStyle = i % 2 ? '#ffffff' : col; X.lineWidth = 2 + (i % 3) * 2.5;
+        X.beginPath(); X.moveTo(Math.cos(a) * r1, Math.sin(a) * r1); X.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); X.stroke();
+      }
+      X.restore(); X.globalAlpha = 1;
+      const gs = 120 + 160 * e + Math.sin(t * 34) * 12; X.drawImage(superGlow(col), hx - gs, hy - gs, gs * 2, gs * 2);
+      for (let i = 0; i < 26; i++) { const ph = (t * 1.7 + i * 0.113) % 1, a = i * 2.4, r = (1 - ph) * 330;   // sparks pulled in
+        circ(hx + Math.cos(a) * r, hy + Math.sin(a) * r * 0.85, 2.5 + ph * 4.5); X.fillStyle = i % 2 ? '#ffffff' : col; X.fill(); }
+      const hs = 1 + 0.5 * e;                                               // the hero, bright, on top of the dark, and growing
+      X.save(); X.translate(hx, P.y); X.scale(hs, hs); X.translate(-P.x, -P.y); P.drawBody(t); X.restore();
+      for (let j = 0; j < 3; j++) { const ph = (t * 3.2 + j / 3) % 1; circ(hx, hy, 36 + (1 - ph) * 130); X.globalAlpha = ph; X.lineWidth = 7 * ph; X.strokeStyle = j % 2 ? '#ffffff' : col; X.stroke(); }
+      X.globalAlpha = 1;
+      if (k > 0.86) { X.fillStyle = 'rgba(255,255,255,' + ((k - 0.86) / 0.14 * 0.95) + ')'; X.fillRect(-60, -60, W + 120, H + 120); }
+    } else {
+      P.supPose = 0;
+      const k = clamp(S.t / 0.55, 0, 1);
+      X.fillStyle = 'rgba(255,255,255,' + (0.9 * (1 - k) * (1 - k)) + ')'; X.fillRect(-60, -60, W + 120, H + 120);
+      for (let j = 0; j < 2; j++) { circ(hx, hy, 60 + k * (720 + j * 260)); X.globalAlpha = 1 - k; X.lineWidth = 34 * (1 - k) + 2; X.strokeStyle = j ? '#ffffff' : col; X.stroke(); }
+      X.globalAlpha = 1;
+    }
+  }
+  drawSuperBanner() {        // "SUPER!" and the move's name slide across the top
+    const S = this.sup; if (!S) return;
+    const k = S.ph === 'charge' ? S.t / S.dur : 1 + S.t / 0.55; if (k > 1.9) return;
+    const a = clamp((k - 0.06) / 0.22, 0, 1), o = clamp((k - 1.35) / 0.5, 0, 1), x = -(1 - (1 - (1 - a) * (1 - a))) * W * 1.1 + o * o * W * 1.1;
+    const col = (SPECIALS.find(q => q.id === S.kind) || SPECIALS[0]).col;
+    X.save(); X.translate(x, 0);
+    X.beginPath(); X.moveTo(-20, 150); X.lineTo(W + 20, 112); X.lineTo(W + 20, 236); X.lineTo(-20, 274); X.closePath(); X.fillStyle = C.plum; X.fill();
+    X.lineWidth = 7; X.strokeStyle = C.ink; X.stroke();
+    X.beginPath(); X.moveTo(-20, 160); X.lineTo(W + 20, 122); X.moveTo(-20, 264); X.lineTo(W + 20, 226); X.lineWidth = 5; X.strokeStyle = col; X.stroke();
+    X.translate(W / 2, 193); X.rotate(-0.03);
+    txt('SUPER!', 0, -14, 78, C.gold, 'center', 12);
+    txt(SUPNAME[S.kind] || 'SUPER', 0, 46, 34, C.cream, 'center', 7);
+    X.restore();
   }
   drawFilm() {          // old-film look: vignette + grain (one baked picture), flicker on High, rare scratch
     X.drawImage(this.bg.film[(Math.random() * 4) | 0], 0, 0, W, H);
@@ -4379,6 +4594,10 @@ class Game {
     rr(24, 22, 118, 60, 14); fs(low ? C.red : C.cream, 5);
     txt('HP ' + Math.max(0, P.hp), 83, 54, P.hp > 9 ? 30 : 36, low ? C.cream : C.ink, 'center', low ? 5 : 0);
     if (P.block > 0) { X.save(); X.translate(136, 26); X.scale(0.45, 0.45); this.drawItem('lid', 0); X.restore(); }
+    if (P.spark >= 500) {          // all 5 full: SUPER ready
+      const gl = 0.5 + 0.5 * Math.sin(t * 8); rr(150, 18, 172, 68, 12); X.fillStyle = 'rgba(255,214,106,' + (0.35 + 0.35 * gl) + ')'; X.fill();
+      txt('SUPER READY!', 236, 100, 20, C.gold, 'center', 5);
+    }
     for (let i = 0; i < 5; i++) {
       const x = 158 + i * 34, k = clamp((P.spark - i * 100) / 100, 0, 1), y = 26;
       rr(x, y, 26, 52, 6); fs('rgba(243,233,210,0.35)', 4);
@@ -4460,12 +4679,14 @@ class Game {
     this.drawBramble(235, 470, 0.85, t);
     const tab = o.tab || 'gun';
     [['gun', 'Guns'], ['charm', 'Charms'], ['spec', 'Specials'], ['item', 'Items']].forEach(([k, l], i) =>
-      this.button(450 + i * 193, 104, 180, 58, l, () => { o.tab = k; }, tab === k, 28));
+      this.button(450 + i * 193, 104, 180, 58, l, () => { o.tab = k; o.pg = 0; }, tab === k, 28));
     const bub = this.wrap(o.msg, 300, 24);
     rr(70, 130, 330, 30 + bub.length * 30, 16); fs('#fffaf0', 4); bub.forEach((l, i) => txt(l, 235, 160 + i * 30, 24, C.ink));
     rr(80, 590, 150, 60, 14); fs(C.cream, 4); this.coinIcon(112, 620, 17); txt('× ' + S.coins, 175, 622, 30, C.ink);
     this.button(250, 584, 170, 72, 'Leave', () => { this.overlay = null; }, false, 30);
-    const list = SHOP.filter(it => shopTab(it) === tab), cols = list.length > 4 ? 3 : 2;
+    const all = SHOP.filter(it => shopTab(it) === tab), pages = Math.ceil(all.length / 6), pg = Math.min(o.pg || 0, pages - 1);
+    const list = all.slice(pg * 6, pg * 6 + 6), cols = all.length > 4 ? 3 : 2;
+    if (pages > 1) this.button(80, 506, 340, 62, 'More (' + (pg + 1) + '/' + pages + ') ▸', () => { o.pg = (pg + 1) % pages; }, false, 26);
     list.forEach((it, i) => {
       const w = cols === 3 ? 248 : 365, x = 450 + (i % cols) * (w + 12), y = 176 + Math.floor(i / cols) * 252, h = 240, cnt = it.item ? (S.items[it.id] | 0) : 0;
       const own = it.item ? cnt >= ITEM_MAX : this.owns(it.id), sp = it.spec && SPECIALS[it.spec];
@@ -4504,6 +4725,12 @@ class Game {
     else if (id === 'feather') { X.rotate(0.5 + Math.sin(t * 2.5) * 0.15); X.beginPath(); X.moveTo(0, 32); X.quadraticCurveTo(-22, 0, 0, -32); X.quadraticCurveTo(22, 0, 0, 32); X.closePath(); fs(C.gold, 4);
       X.beginPath(); X.moveTo(0, 36); X.lineTo(0, -28); X.lineWidth = 3; X.strokeStyle = '#b8862c'; X.stroke(); for (const y of [-14, -2, 10]) { X.beginPath(); X.moveTo(0, y); X.lineTo(-10, y - 8); X.moveTo(0, y); X.lineTo(10, y - 8); X.stroke(); } }
     else if (id === 'lid') { X.beginPath(); X.ellipse(0, 6, 30, 22, 0, 0, TAU); fs('#c8c8d0', 4); X.beginPath(); X.ellipse(0, 4, 18, 12, 0, 0, TAU); X.lineWidth = 3; X.strokeStyle = '#8a8a96'; X.stroke(); rr(-8, -24, 16, 12, 5); fs('#8a8a96', 3); }
+    else if (id === 'tea') {          // a cup of ghost tea, its steam curling into a little ghost
+      X.beginPath(); X.moveTo(-22, -4); X.lineTo(22, -4); X.quadraticCurveTo(20, 26, 0, 26); X.quadraticCurveTo(-20, 26, -22, -4); X.closePath(); fs('#f3e9d2', 4);
+      X.beginPath(); X.arc(24, 8, 8, -1.2, 1.4); X.lineWidth = 4; X.strokeStyle = C.ink; X.stroke(); X.beginPath(); X.ellipse(0, -4, 22, 5, 0, 0, TAU); fs('#8fd0b0', 3);
+      const y = -30 + Math.sin(t * 3) * 3; X.globalAlpha = 0.85; X.beginPath(); X.moveTo(-10, y + 14); X.quadraticCurveTo(-12, y - 12, 0, y - 12); X.quadraticCurveTo(12, y - 12, 10, y + 14); X.lineTo(5, y + 9); X.lineTo(0, y + 14); X.lineTo(-5, y + 9); X.closePath(); fs('#e8f4ff', 2.5);
+      X.globalAlpha = 1; X.fillStyle = C.ink; circ(-4, y - 2, 2); X.fill(); circ(4, y - 2, 2); X.fill();
+    }
     else { X.rotate(-0.5 + Math.sin(t * 3) * 0.1); circ(0, -14, 14); fs(C.gold, 4); circ(0, -14, 5); fs('#efe2c4', 2.5); rr(-4, -2, 8, 32, 3); fs(C.gold, 3.5); X.fillStyle = C.gold; X.fillRect(4, 14, 10, 6); X.fillRect(4, 24, 7, 5); }
   }
   drawCharm(id, t) {      // little icons for each charm (drawn around 0,0)
@@ -4519,6 +4746,16 @@ class Game {
       for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.4; circ(Math.cos(a) * 14, Math.sin(a) * 14 - 4, 12); fs('#6fb04a', 3.5); }
       circ(0, -4, 5); fs(C.gold, 2.5);
       if (Math.sin(t * 3) > 0.7) { X.fillStyle = '#fff6c0'; circ(18, -24, 4); X.fill(); }
+    } else if (id === 'cloak') {      // misty hooded cloak
+      X.globalAlpha = 0.9; X.beginPath(); X.moveTo(0, -32); X.quadraticCurveTo(26, -28, 24, 4); X.quadraticCurveTo(30, 22, 22, 32); X.quadraticCurveTo(12, 24, 6, 32); X.quadraticCurveTo(0, 22, -6, 32);
+      X.quadraticCurveTo(-12, 24, -22, 32); X.quadraticCurveTo(-30, 22, -24, 4); X.quadraticCurveTo(-26, -28, 0, -32); X.closePath(); fs('#b9cfe8', 4); X.globalAlpha = 1;
+      X.beginPath(); X.ellipse(0, -10, 13, 15, 0, 0, TAU); X.fillStyle = '#3a3150'; X.fill(); X.fillStyle = '#e8f4ff'; circ(-5, -10, 2.6); X.fill(); circ(5, -10, 2.6); X.fill();
+      X.strokeStyle = 'rgba(232,244,255,0.85)'; X.lineWidth = 3; for (let k = 0; k < 3; k++) { const y = 10 + k * 9, w = Math.sin(t * 4 + k) * 4; X.beginPath(); X.moveTo(-40 + w, y); X.quadraticCurveTo(-34, y - 5, -28 + w, y); X.stroke(); }
+    } else if (id === 'comet') {      // sash with a blazing comet on it
+      X.rotate(-0.5); rr(-34, -9, 68, 18, 8); fs(C.plum2, 4); X.rotate(0.5);
+      const g = 26 + Math.sin(t * 9) * 3; X.drawImage(superGlow('#ffb36b'), -g, -g - 4, g * 2, g * 2);
+      for (let k = 3; k >= 1; k--) { circ(-k * 9, k * 7 - 4, 12 - k * 2.5); X.fillStyle = k > 1 ? 'rgba(255,140,70,0.8)' : '#ffd86a'; X.fill(); }
+      circ(4, -6, 11); fs('#f7c95a', 3.5);
     } else {
       X.beginPath(); X.moveTo(-28, -14); X.quadraticCurveTo(0, -26 + Math.sin(t * 3) * 3, 28, -14); X.lineTo(28, 2); X.quadraticCurveTo(0, -10, -28, 2); X.closePath(); fs(C.pump, 4);
       X.beginPath(); X.moveTo(8, -2); X.lineTo(14, 30); X.lineTo(26, 28); X.lineTo(20, -6); X.closePath(); fs(C.pump, 4);
@@ -4548,7 +4785,7 @@ class Game {
     txt('Items to bring (tap to bring or leave home)', W / 2, 500, 24, C.ink);
     row(ITEMS.map(it => { const n = S.items[it.id] | 0, on = n > 0 && S.bring[it.id] !== false;
       return [it.short + ' ×' + n + (n ? (on ? ' · On' : ' · Off') : ''), () => { if (!n) { this.toast('None left. Bramble sells ' + it.name + 's.'); return; } S.bring[it.id] = !on; this.saveGame(); }, on]; }), 518, 58, ITEMS.length > 4 ? 19 : 26);
-    txt('Honey, Candy, Pepper and Feather are used when a level starts. Lid and Key only when they save you.', W / 2, 600, 21, C.plum2);
+    txt('Honey, Candy, Pepper, Feather and Tea are used when a level starts. Lid and Key only when they save you.', W / 2, 600, 21, C.plum2);
     this.button(530, 622, 220, 64, 'Done', () => { this.overlay = null; }, true, 30);
   }
   // ---- co-op lobby ----
@@ -4698,7 +4935,8 @@ class Game {
     const N = this.net; if (!N.r) return;
     if (++N.tick2 % 2) return;                           // ~30 times a second
     const s = { ht:Math.round(performance.now()), k:this.ps.map(q => q.tp | 0), st:this.state, pv:this.prev || '', md:this.mode, lv:this.level, id:this.startId || 0, du:this.duo ? 1 | (this.act[1] ? 2 : 0) | (this.act[2] ? 4 : 0) : 0, d:this.diffName || this.settings.diff,
-      rt:rnd2(this.readyT || 0), ft:rnd2(this.fightTime || 0), au:rnd2(this.auraT || 0), sh:rnd2(this.shake), wi:this.wind || 0, f:N.fx, u:N.ufx, pf:N.pf || [], ov:this.overlay ? this.overlay.type : '' };
+      rt:rnd2(this.readyT || 0), ft:rnd2(this.fightTime || 0), au:rnd2(this.auraT || 0), sh:rnd2(this.shake), wi:this.wind || 0, f:N.fx, u:N.ufx, pf:N.pf || [], ov:this.overlay ? this.overlay.type : '',
+      su:this.sup ? [this.sup.id, this.ps.indexOf(this.sup.P), this.sup.kind, this.sup.ph === 'charge' ? 0 : 1, rnd2(this.sup.t)] : 0 };
     if (this.state === 'win') s.w = [this.grade, rnd2(this.score), this.gained || 0, this.newBest ? 1 : 0];
     if (this.state === 'map' || (this.state === 'pause' && this.prev === 'map') || this.state === 'title' || this.state === 'coop') {
       const m = this.mp; s.m = [Math.round(m.x), Math.round(m.y), m.face, rnd2(m.walk), m.moving ? 1 : 0];
@@ -4740,7 +4978,7 @@ class Game {
   }
   guestSetup(level, diff) {     // build the same level locally so the snapshot has something to fill in
     this.level = level; this.diffName = DIFF[diff] ? diff : 'normal'; this.d = DIFF[this.diffName];
-    this.mode = RUNS[level] ? 'run' : 'boss'; this.R = RUNS[level] || RUN; this.coinKey = COINKEY[level] || 'runCoins';
+    this.mode = RUNS[level] ? 'run' : 'boss'; this.R = RUNS[level] || RUN; this.coinKey = COINKEY[level] || 'runCoins'; this.sup = null;
     this.stage = { b1:1, b2:2, b3:3, b4:4 }[level] || 1; this.boss = this.bosses[this.stage - 1]; this.boss.reset(this.d);
     for (const q of this.ps) { q.reset(); q._snap = true; q._tx = undefined; } this.p2.pal = P2PAL; this.p3.pal = P3PAL; this.boss._tx = undefined; this.eb.clear(); this.pb.clear(); for (const v of this.vines) v.on = false;
     if (this.mode === 'run') this.initRun();
@@ -4772,6 +5010,10 @@ class Game {
     const jb = this.jbuf(), s = jb.pick(s0);
     const fresh = !!s && s !== N.lastSnap;
     if (fresh) { N.lastSnap = s; try { this.guestApply(s); } catch (e) { /* a bad snapshot is skipped */ } }
+    if (this.sup) {                     // the SUPER wind-up holds everything still here too
+      const S = this.sup; S.t += dt;
+      if (S.ph === 'charge') { if (S.t < S.dur) return; S.ph = 'go'; S.t = 0; } else if (S.t > 0.55) this.sup = null;
+    }
     if (this.mode === 'run' && this.run && (this.state === 'fight' || this.state === 'ready')) { const me = this.ps[N.slot]; this.gStub && (this.gStub._fp = null); this.stepClouds(dt, this.predOn() && me ? [me] : []); }
     this.guestStep(dt, fresh);
   }
@@ -4820,7 +5062,7 @@ class Game {
   guestStep(dt, fresh) {
     if (!this.gStub) {
       const g = this; this.gStub = Object.create(this);
-      Object.assign(this.gStub, { sfx: { play() {} }, fireWeapon() {}, fireSpecial() {}, pop() {}, ownedGuns() { return [g.me().weapon]; } });
+      Object.assign(this.gStub, { sfx: { play() {} }, fireWeapon() {}, fireSpecial() {}, startSuper() {}, cometHits() {}, pop() {}, ownedGuns() { return [g.me().weapon]; } });
     }
     const my = this.net.slot, pred = this.predOn(), jb = this.net.jb, sp = jb && jb.span && jb.span(), cur = jb && jb.cur;
     if (sp && cur && cur.st === this.state && (Array.isArray(cur.p) || Array.isArray(cur.e))) { this.guestLerp(dt, sp, my, pred); return; }
@@ -4883,6 +5125,9 @@ class Game {
     this.state = ST.includes(s.st) ? s.st : 'title'; this.prev = ST.includes(s.pv) ? s.pv : 'map';
     if (this.state === 'coop' || this.state === 'title') this.state = 'coop';
     if (Array.isArray(s.f)) for (const f of s.f) if (Array.isArray(f) && num(f[0]) > this.net.seenFx) { this.net.seenFx = num(f[0]); this.sfx.play(str(f[1])); }
+    if (Array.isArray(s.su) && num(s.su[0]) > (this.supSeen || 0)) {      // P1's phone started a SUPER: play the same show here
+      this.supSeen = num(s.su[0]); this.sup = { id:this.supSeen, P:this.ps[num(s.su[1])] || this.player, kind:str(s.su[2]), ph:s.su[3] ? 'go' : 'charge', t:num(s.su[4]), dur:0.95 };
+    }
     if (Array.isArray(s.pf)) for (const f of s.pf) if (Array.isArray(f) && num(f[0]) > (this.net.seenPf || 0)) { this.net.seenPf = num(f[0]); this.parryFx(num(f[1]), num(f[2])); }
     if (Array.isArray(s.u)) for (const u of s.u) if (Array.isArray(u) && num(u[0]) > this.net.seenU) {      // one of my items got used
       this.net.seenU = num(u[0]); if ((num(u[2]) || 1) !== this.net.slot) continue;
