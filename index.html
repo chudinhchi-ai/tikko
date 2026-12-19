@@ -3755,12 +3755,10 @@ class Game {
       X.fillStyle = 'rgba(255,240,225,0.85)';                               // chevrons running the way the attack will go
       const m = (y0 + y1) / 2, sh = (t * 260) % 90, chev = (x, k) => { X.beginPath(); X.moveTo(x, m); X.lineTo(x + 22 * k, m - 16); X.lineTo(x + 22 * k, m - 6); X.lineTo(x + 12 * k, m); X.lineTo(x + 22 * k, m + 6); X.lineTo(x + 22 * k, m + 16); X.closePath(); X.fill(); };
       if (dir > 0) for (let x = a + 40 + sh; x < W - 20; x += 90) chev(x, -1); else for (let x = b - 40 - sh; x > 20; x -= 90) chev(x, 1);
-      txt(lane === 'low' ? 'JUMP!' : 'STAY LOW!', dir > 0 ? W - 300 : 300, lane === 'low' ? GY - 108 : GY - 204, 54, '#ff4a36', 'center', 9);
     };
     if (w.lane) band(w.lane, w.dir || -1, w.x0 !== undefined ? w.x0 : B.cx);
     if (w.lane2) band(w.lane2, w.dir2, w.x2);
     if (w.wind) {
-      txt('WIND!', 300, 200, 54, '#ff4a36', 'center', 9);
       X.strokeStyle = 'rgba(255,240,225,0.8)'; X.lineWidth = 5;
       for (let i = 0; i < 5; i++) { const y = 260 + i * 60, x = W - ((t * 420 + i * 230) % (W + 200)); X.beginPath(); X.moveTo(x, y); X.lineTo(x + 120, y); X.moveTo(x, y); X.lineTo(x + 18, y - 12); X.moveTo(x, y); X.lineTo(x + 18, y + 12); X.stroke(); }
     }
