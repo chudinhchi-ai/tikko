@@ -491,7 +491,26 @@ const RUN2 = {
   props: [['scare',400],['lamp',900],['cart',1700],['lamp',2200],['scare',2900],['well',3700],['lamp',4200],['scare',4800],['cart',5900],['lamp',6300],
           ['arch',7220],['lamp',7800],['house',8100],['lamp',8650],['scare',9000],['house',9450],['lamp',9800],['lamp',10100]]
 };
-const RUNS = { run: RUN, run2: RUN2 };
+// ---- Run & gun level 3 "Cloudhop Heights" (up in the sky: no floor at all, a fall costs 1 HP) ----
+// clouds: [x, top y, width, kind, a, b]   kind: 0 = still cloud · 'h' drifts side to side (a px, every b s)
+//         'v' bobs up and down · 'c' grey puff that blows away soon after you land (comes back later) · 'b' pink bouncy cloud
+const RUN3 = {
+  len: 10200, gate: 10050, sky: true, zone: 5800, zoneName: 'STORM SHELF',
+  ground: [[0, 760], [5250, 5800], [9500, 10200]],          // floating islands
+  plats: [[900,520,220],[1260,460,200],[1600,520,180,'c'],[1900,440,220],[2250,500,160,'h',120,3.2],[2650,540,150,'b'],[2950,430,220],
+          [3300,480,170,'v',70,3],[3600,400,200],[3950,470,140,'c'],[4200,420,140,'c'],[4500,480,220],[4850,380,160,'h',140,3.6],
+          [5950,500,160,'h',160,3],[6350,420,150,'c'],[6650,340,180],[7000,460,140,'b'],[7250,240,200],[7600,330,160],
+          [7950,450,140,'v',90,2.6],[8250,380,160,'c'],[8530,320,140,'c'],[8850,430,200,'h',130,3],[9250,500,200]],
+  coins: [[2725,200],[3700,250],[7350,170],[6740,240],[8600,170]],
+  nuts: [], bees: [1800,3400,4700,6600,8300], moths: [2900,5000,6900,8900],
+  sprouts: [[1960,440],[4600,480],[9350,500]],                 // [x, y]: sitting on a cloud
+  thorns: [], logs: [], hogs: [], crows: [2200,4300,7700,9300],
+  storms: [3800,6200,7400,8700],                               // grumpy thunderclouds
+  puffs: [[2560,380],[5600,360],[7150,330],[8750,300]],
+  props: [['vane',300],['sign',640],['balloon',1500],['isle',2600],['kite',4000],['balloon',5500],['isle',6800],['kite',8200],['isle',9250],['flag',9800]]
+};
+const RUNS = { run: RUN, run2: RUN2, run3: RUN3 };
+const COINKEY = { run:'runCoins', run2:'runCoins2', run3:'runCoins3' };
 const FALL = new Set(['acorn', 'needle', 'flour']);
 // boss wind-ups: shown with a big "!" and, for attacks along one lane, a red band (low = jump, high = stay low)
 const WARN = {
@@ -505,9 +524,9 @@ const WARN = {
 const MAPW = 2000, MAPH = 1250;
 const MAPN = { house:[300,950], j1:[600,880], shop:[620,690], j2:[900,800], run:[930,1010], b1:[1150,640],
   mole:[800,520], hay:[480,430], bw:[1330,760], be:[1540,720], b2:[1720,470], frog:[1300,1060],
-  run2:[1640,1000], gt:[1715,880], b3:[1790,760], b4:[1215,885] };
+  run2:[1640,1000], gt:[1715,880], b3:[1790,760], b4:[1215,885], run3:[1580,330] };
 const MAPE = [['house','j1'],['j1','shop'],['j1','j2'],['j2','run'],['j2','b1'],['shop','mole'],['mole','hay'],
-  ['b1','bw'],['bw','be','b1'],['be','b2'],['run','frog'],['be','run2'],['run2','gt'],['gt','b3','run2'],['bw','b4','b1']];
+  ['b1','bw'],['bw','be','b1'],['be','b2'],['run','frog'],['be','run2'],['run2','gt'],['gt','b3','run2'],['bw','b4','b1'],['b2','run3','b3']];
   // a third item locks that road until the named level is cleared (bridge, mill gate)
 const RIVER = [[1350,-20],[1420,400],[1435,760],[1470,1100],[1500,1270]];
 const SPOTS = [
@@ -521,6 +540,7 @@ const SPOTS = [
   { id:'b4', at:'b4', kind:'level', level:'b4', label:'FIGHT', name:'Hollow Acre', sub:'Boss: Farmer Gloam, a ghost farmer who never stands still.' },
   { id:'b2', at:'b2', kind:'level', level:'b2', label:'FIGHT', name:'Strawbones Field', sub:'Boss: Baron Strawbones, the night scarecrow.' },
   { id:'run2', at:'run2', kind:'level', level:'run2', label:'GO', name:'Cornfield Chase', sub:'Night run & gun. Watch for moths that dive at you. 5 more coins!' },
+  { id:'run3', at:'run3', kind:'level', level:'run3', label:'GO', name:'Cloudhop Heights', sub:'Sky run & gun. No ground up here: hop cloud to cloud and don\'t fall! 5 more coins.' },
   { id:'b3', at:'b3', kind:'level', level:'b3', label:'FIGHT', name:'Whirlwick Hill', sub:'Boss: Old Whirlwick, the grumpy windmill. Mind the wind!' },
   { id:'gate', at:'gt', kind:'talk', label:'LOOK', name:'Mill gate', lines:[
     "A wooden gate, chained shut. A sign says: WHIRLWICK HILL. KEEP OUT. GRUMPY MILL.",
@@ -726,6 +746,9 @@ class Sound {
       case 'warn': this.tone(988, 0.09, 'square', 0.05); if (this.ac) this.tone(988, 0.09, 'square', 0.05, 0, this.ac.currentTime + 0.14); break;
       case 'vine': this.noise(0.25, 0.16, 700); break;
       case 'buzz': this.tone(660, 0.12, 'sawtooth', 0.025, 120); break;
+      case 'boing': this.tone(240, 0.24, 'sine', 0.1, 560); this.tone(480, 0.2, 'triangle', 0.04, 380, t + 0.04); break;
+      case 'zap': this.noise(0.32, 0.22, 5200); this.tone(1300, 0.2, 'sawtooth', 0.05, -1000); break;
+      case 'poof': this.noise(0.25, 0.1, 1800); break;
       case 'phase': this.tone(196, 0.6, 'sawtooth', 0.08, -120); this.noise(0.6, 0.15, 500); break;
       case 'win': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.3, 'square', 0.06, 0, t + i * 0.14)); break;
       case 'lose': [392, 330, 262].forEach((f, i) => this.tone(f, 0.35, 'triangle', 0.08, 0, t + i * 0.2)); break;
@@ -959,9 +982,14 @@ class Player {
     const py = this.y; this.y += this.vy * dt;
     const fy = this.vy >= 0 ? g.floorAt(this.x, py, this.y) : null;     // ground or a platform under the feet
     if (fy !== null) {
-      if (!this.ground) { this.sx = 1.3; this.sy = 0.75; puff(this.x, fy, 4, '#8a5a3a', 90, 5); }
+      const cl = this.onCl = g._fp || null;
+      if (!this.ground) { this.sx = 1.3; this.sy = 0.75; puff(this.x, fy, 4, cl && g.R.sky ? '#f6f3ea' : '#8a5a3a', 90, 5); }
       this.y = fy; this.vy = 0; this.ground = true; this.airDash = true; this.noCut = false; this.airJumps = this.maxAir;
-    } else this.ground = false;
+      if (cl && cl.k === 'b') {            // pink bouncy cloud: boing!
+        this.vy = -1300; this.ground = false; this.noCut = true; this.spinT = 0; this.sx = 0.75; this.sy = 1.35; cl.sq = 1; this.onCl = null;
+        g.sfx.play('boing'); ring(this.x, fy, 'rgba(255,190,215,0.9)', 30);
+      }
+    } else { this.ground = false; this.onCl = null; }
     this.shY = run ? (this.ground ? this.y : -1) : GY;
     if (this.ground && Math.abs(this.vx) > 1) this.walk += dt * 14;
     // aiming in 8 directions
@@ -2349,6 +2377,31 @@ function buildBG(k) {
       X.beginPath(); X.moveTo(x, GY + 2); X.lineTo(x + 4, GY - 14); X.lineTo(x + 9, GY + 2); X.lineTo(x + 15, GY - 11); X.lineTo(x + 19, GY + 2); X.closePath(); fs(C.moss, 3);
     }
   });
+  bg.skyHi = layer(W, H, k, () => {           // Cloudhop Heights: bright high sky with the sun
+    const gr = X.createLinearGradient(0, 0, 0, H);
+    gr.addColorStop(0, '#4f9fd8'); gr.addColorStop(0.5, '#9fd2ee'); gr.addColorStop(0.85, '#f8e6c4'); gr.addColorStop(1, '#f6d3a8');
+    X.fillStyle = gr; X.fillRect(0, 0, W, H);
+    for (let i = 3; i >= 0; i--) { circ(1040, 140, 80 + i * 34); X.fillStyle = 'rgba(255,246,200,' + (0.1 + (3 - i) * 0.04) + ')'; X.fill(); }
+    circ(1040, 140, 66); fs('#fff1b8', 4);
+  });
+  bg.cloudFar = layer(W, H, k, () => {        // tileable far clouds, faint
+    X.globalAlpha = 0.38;                       // no outline + see-through: clearly far away, never something to stand on
+    for (const [x, y, s] of [[120, 250, 1.3], [420, 330, 1.7], [760, 220, 1.1], [1040, 380, 1.6]]) for (const ox of [-W, 0, W]) {
+      for (const p of [[-50, 6, 34], [-14, -14, 42], [30, -4, 36], [62, 10, 26], [0, 14, 40]]) { blob(x + ox + p[0] * s, y + p[1] * s, p[2] * s, p[2] * 0.8 * s, 0.05, x + p[0], 12); fs('#ffffff', 0); }
+    }
+    X.globalAlpha = 1;
+  });
+  bg.cloudLow = layer(W, H, k, () => {        // tileable: the farm, tiny and hazy far below, with wisps
+    const fy = 664;
+    const cols = ['#8fb06a', '#a8c47a', '#c9b56a', '#7f9d5c', '#b6a271'];
+    for (let i = 0; i < 16; i++) { const x = i * 80; X.fillStyle = cols[(i * 7) % 5]; X.beginPath(); X.moveTo(x, fy); X.lineTo(x + 80, fy); X.lineTo(x + 92, H); X.lineTo(x - 12, H); X.closePath(); X.fill(); }
+    X.strokeStyle = 'rgba(60,80,50,0.35)'; X.lineWidth = 2; for (let i = 0; i <= 16; i++) { X.beginPath(); X.moveTo(i * 80, fy); X.lineTo(i * 80 - 12, H); X.stroke(); }
+    const hz = X.createLinearGradient(0, fy - 40, 0, H); hz.addColorStop(0, 'rgba(214,232,246,0.85)'); hz.addColorStop(1, 'rgba(214,232,246,0.3)');
+    X.fillStyle = hz; X.fillRect(0, fy - 40, W, H - fy + 40);
+    X.globalAlpha = 0.85;
+    for (const [x, y, rx] of [[100, 650, 120], [420, 672, 160], [760, 646, 110], [1050, 668, 150]]) for (const ox of [-W, 0, W]) { blob(x + ox, y, rx, 20, 0.08, x, 14); fs('#ffffff', 0); }
+    X.globalAlpha = 1;
+  });
   bg.runFar = layer(W, H, k, () => {          // tileable hills for the scrolling level
     const hy = x => 470 - Math.sin(x / W * TAU * 2) * 30 - Math.sin(x / W * TAU * 5) * 10;
     X.beginPath(); X.moveTo(0, H); for (let x = 0; x <= W; x += 16) X.lineTo(x, hy(x)); X.lineTo(W, H); X.closePath(); fs('#6b3b5e', 4);
@@ -2616,11 +2669,11 @@ function buildMap(k) {      // static part of the world map, drawn once
     for (let i = 0; i < 26; i++) { const a = rnd() * TAU, r = rnd() * 0.8; blob(1000 + Math.cos(a) * 920 * r, 640 + Math.sin(a) * 590 * r, 90 + rnd() * 90, 50 + rnd() * 50, 0.08, i, 14); fs('#93b45c', 0); }
     const line = (pts, w, col) => { X.beginPath(); pts.forEach((q, i) => i ? X.lineTo(q[0], q[1]) : X.moveTo(q[0], q[1])); X.lineWidth = w; X.strokeStyle = col; X.stroke(); };
     line(RIVER, 104, C.ink); line(RIVER, 92, '#3f7f95'); line(RIVER, 46, '#5c9db0');
-    for (const e of MAPE) { if (e[2] === 'b1') continue; const a = MAPN[e[0]], b = MAPN[e[1]]; line([a, b], 60, C.ink); }
-    for (const n in MAPN) { if (n === 'b4') continue; circ(MAPN[n][0], MAPN[n][1], 54); X.fillStyle = C.ink; X.fill(); }
-    for (const e of MAPE) { if (e[2] === 'b1') continue; const a = MAPN[e[0]], b = MAPN[e[1]]; line([a, b], 50, '#c9a06a'); }
-    for (const n in MAPN) { if (n === 'b4') continue; circ(MAPN[n][0], MAPN[n][1], 49); X.fillStyle = '#c9a06a'; X.fill(); }
-    for (const e of MAPE) { if (e[2] === 'b1') continue; const a = MAPN[e[0]], b = MAPN[e[1]]; line([a, b], 18, '#d8b37e'); }
+    for (const e of MAPE) { if (e[2] === 'b1' || e[1] === 'run3') continue; const a = MAPN[e[0]], b = MAPN[e[1]]; line([a, b], 60, C.ink); }
+    for (const n in MAPN) { if (n === 'b4' || n === 'run3') continue; circ(MAPN[n][0], MAPN[n][1], 54); X.fillStyle = C.ink; X.fill(); }
+    for (const e of MAPE) { if (e[2] === 'b1' || e[1] === 'run3') continue; const a = MAPN[e[0]], b = MAPN[e[1]]; line([a, b], 50, '#c9a06a'); }
+    for (const n in MAPN) { if (n === 'b4' || n === 'run3') continue; circ(MAPN[n][0], MAPN[n][1], 49); X.fillStyle = '#c9a06a'; X.fill(); }
+    for (const e of MAPE) { if (e[2] === 'b1' || e[1] === 'run3') continue; const a = MAPN[e[0]], b = MAPN[e[1]]; line([a, b], 18, '#d8b37e'); }
     // scenery placed by a fixed random seed, kept off roads and water
     const items = [];
     for (let i = 0; i < 420 && items.length < 190; i++) {
@@ -2647,6 +2700,30 @@ function buildMap(k) {      // static part of the world map, drawn once
   });
 }
 const FILMGRAIN = [0, 1, 2, 3].map(() => makeGrain());
+const CLOUDPIC = new Map();
+function cloudSprite(w, kind, k) {   // a standing cloud: (w + 60) x 110, its walking line 26 from the top
+  k = Math.min(k, 1.25); const key = w + '|' + kind + '|' + k;
+  let c = CLOUDPIC.get(key); if (c) return c;
+  const col = kind === 'b' ? ['#ffd3e2', '#f0a6c2'] : kind === 'c' ? ['#e8e2e6', '#bdb3c2'] : kind === 'h' || kind === 'v' ? ['#eef8ff', '#b4d0ea'] : ['#fdf9f0', '#d6cde4'];
+  c = layer(w + 60, 110, k, () => {
+    X.translate(30, 26);
+    const n = Math.max(3, Math.round(w / 44)), xs = []; for (let i = 0; i < n; i++) xs.push(18 + i * (w - 36) / (n - 1));
+    const lobes = grow => { for (let i = 0; i < n; i++) { const e = i === 0 || i === n - 1;
+      blob(xs[i], 30, (e ? 24 : 30) + grow, 20 + grow, 0.06, i * 3 + w, 12); X.fill();
+      blob(xs[i], e ? 8 : 2, (e ? 22 : 28) + grow, (e ? 18 : 20) + grow, 0.06, i * 5 + w, 12); X.fill(); } };
+    X.fillStyle = C.ink; lobes(4);                    // one clean outline around the whole cloud
+    X.fillStyle = col[1]; for (let i = 0; i < n; i++) { blob(xs[i], 30, (i === 0 || i === n - 1 ? 24 : 30), 20, 0.06, i * 3 + w, 12); X.fill(); }
+    X.fillStyle = col[0]; for (let i = 0; i < n; i++) { const e = i === 0 || i === n - 1; blob(xs[i], e ? 6 : 0, e ? 22 : 28, e ? 18 : 19, 0.06, i * 5 + w, 12); X.fill(); }
+    X.fillRect(10, -4, w - 20, 24);
+    X.fillStyle = 'rgba(255,255,255,0.75)'; for (let i = 1; i < n - 1; i += 2) { X.beginPath(); X.ellipse(xs[i] - 6, -8, 12, 5, -0.2, 0, TAU); X.fill(); }
+    if (kind === 'c') { X.strokeStyle = 'rgba(90,80,100,0.6)'; X.lineWidth = 2.5; X.setLineDash([6, 6]);
+      for (let i = 0; i < n - 1; i++) { const x = (xs[i] + xs[i + 1]) / 2; X.beginPath(); X.moveTo(x, -2); X.lineTo(x + 6, 14); X.lineTo(x - 2, 30); X.stroke(); } X.setLineDash([]); }
+    if (kind === 'b') { X.strokeStyle = '#d0507e'; X.lineWidth = 3.5; X.lineCap = 'round';
+      for (const sx of [-1, 1]) { const x = w / 2 + sx * 22; X.beginPath(); X.moveTo(x - 9, 22); X.lineTo(x, 12); X.lineTo(x + 9, 22); X.stroke(); X.beginPath(); X.moveTo(x - 9, 32); X.lineTo(x, 22); X.lineTo(x + 9, 32); X.stroke(); } }
+  });
+  CLOUDPIC.set(key, c); if (CLOUDPIC.size > 80) CLOUDPIC.delete(CLOUDPIC.keys().next().value);
+  return c;
+}
 function makeGrain() {
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), d = x.createImageData(128, 128);
   for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = Math.random() < 0.5 ? 60 : 0; }
@@ -2660,7 +2737,7 @@ class Game {
   constructor(data) {
     this.settings = Object.assign({ sound:true, vib:true, ctrl:'medium', diff:'normal', weapon:0, stage:1, spec:'blast', hp:3, gold0:0, gfx:'auto' }, store.get('tikko-settings', {}), (data && data.settings) || {});
     this.best = store.get('tikko-best', {});
-    this.save = Object.assign({ coins:0, own:{}, clear:{}, paid:{}, runCoins:[0, 0, 0, 0, 0], runCoins2:[0, 0, 0, 0, 0], mapCoin:false, mx:300, my:950 }, store.get('tikko-save', {}));
+    this.save = Object.assign({ coins:0, own:{}, clear:{}, paid:{}, runCoins:[0, 0, 0, 0, 0], runCoins2:[0, 0, 0, 0, 0], runCoins3:[0, 0, 0, 0, 0], mapCoin:false, mx:300, my:950 }, store.get('tikko-save', {}));
     if (!this.save.items) this.save.items = {}; if (!this.save.bring) this.save.bring = {};
     if (this.save.charm === undefined) this.save.charm = this.save.own.gear && this.save.gearOn ? 'gear' : null;   // older saves
     this.mp = { x:this.save.mx, y:this.save.my, face:1, walk:0, moving:false }; this.overlay = null; this.near = null;
@@ -2776,7 +2853,7 @@ class Game {
     this.level = level || this.level || 'b1'; this.startId = (this.startId || 0) + 1;
     this.diffName = this.settings.diff; this.d = DIFF[this.diffName];
     this.mode = RUNS[this.level] ? 'run' : 'boss'; this.R = RUNS[this.level] || RUN;
-    this.coinKey = this.level === 'run2' ? 'runCoins2' : 'runCoins'; this.wind = 0;
+    this.coinKey = COINKEY[this.level] || 'runCoins'; this.wind = 0;
     this.stage = { b1:1, b2:2, b3:3, b4:4 }[this.level] || 1; this.boss = this.bosses[this.stage - 1];
     const P = this.player, own = this.ownedGuns(); P.reset();
     P.weapon = own.includes(this.settings.weapon | 0) ? this.settings.weapon | 0 : 0;
@@ -2812,6 +2889,7 @@ class Game {
     this.pb.clear(); this.eb.clear(); parts.clear(); for (const v of this.vines) v.on = false; for (const p of this.pops) p.on = false;
     this.input.release(); this.state = 'ready'; this.readyT = 0; this.fightTime = 0; this.endT = 0; this.newBest = false;
     this.sfx.play('ready');
+    if (this.level === 'run3' && !(this.toastT > 0)) this.toast('No floor up here! Grey clouds blow away, pink clouds bounce you high.');
     if (this.level === 'b4' && !(this.toastT > 0)) this.toast('Farmer Gloam never stands still. DASH through him to switch sides!');
     if (!this.parryTip && !(this.toastT > 0)) { this.parryTip = true; this.toast('Tip: DASH into a golden shot to parry it!'); }
   }
@@ -2827,9 +2905,10 @@ class Game {
     this.input.release(); this.ensureMap();
     if (!this.walkable(this.mp.x, this.mp.y)) { this.mp.x = MAPN.house[0]; this.mp.y = MAPN.house[1]; }
     if (this.bridgeNews) { this.bridgeNews = false; this.toast('Bridge fixed! And a green lantern glows down the old path...'); }
+    if (this.skyNews) { this.skyNews = false; this.toast('Old Whirlwick blows a friendly breeze... a balloon by Strawbones Field is ready for the sky!'); }
     if (this.gateNews) { this.gateNews = false; this.toast('The corn folk unlocked the gate to Whirlwick Hill!'); }
     const S = this.save;
-    if (!S.allDone && ['run', 'b1', 'b2', 'run2', 'b3'].every(k => S.clear[k])) { S.allDone = true; this.saveGame(); this.toast('Hollowmere Farm is saved! You cleared every level!'); }
+    if (!S.allDone && ['run', 'b1', 'b4', 'b2', 'run2', 'b3', 'run3'].every(k => S.clear[k])) { S.allDone = true; this.saveGame(); this.toast('Hollowmere Farm is saved! You cleared every level!'); }
   }
   enter() {
     if (this.state === 'title') { if (this.setup) this.setup = false; else this.toMap(); }
@@ -2854,6 +2933,7 @@ class Game {
     else if (!S.paid[this.level]) { S.paid[this.level] = 1; gained = 3; }
     if (this.level === 'b1' && !S.clear.b1) this.bridgeNews = true;
     if (this.level === 'run2' && !S.clear.run2) this.gateNews = true;
+    if (this.level === 'b3' && !S.clear.b3) this.skyNews = true;
     const rank = g => G.findIndex(x => x[1] === g);
     if (!S.clear[this.level] || rank(this.grade) < rank(S.clear[this.level])) S.clear[this.level] = this.grade;
     S.coins += gained; this.gained = gained; this.saveGame();
@@ -2949,7 +3029,7 @@ class Game {
   }
   startHp() { return clamp(Math.round(+this.settings.hp) || 3, 1, 9); }
   mySpec() { const id = this.settings.spec, S = this.mySave || this.save; return id === 'blast' || (S.own && S.own[id] && SPECIALS.some(q => q.id === id)) ? id : 'blast'; }
-  freshSave() { return { coins:GOLD_STEPS.includes(+this.settings.gold0) ? +this.settings.gold0 : 0, own:{}, charm:null, items:{}, bring:{}, clear:{}, paid:{}, runCoins:[0, 0, 0, 0, 0], runCoins2:[0, 0, 0, 0, 0], mapCoin:false, mx:300, my:950 }; }
+  freshSave() { return { coins:GOLD_STEPS.includes(+this.settings.gold0) ? +this.settings.gold0 : 0, own:{}, charm:null, items:{}, bring:{}, clear:{}, paid:{}, runCoins:[0, 0, 0, 0, 0], runCoins2:[0, 0, 0, 0, 0], runCoins3:[0, 0, 0, 0, 0], mapCoin:false, mx:300, my:950 }; }
   newGame() {
     this.save = this.freshSave(); this.saveGame(); this.mp = { x:300, y:950, face:1, walk:0, moving:false };
     this.settings.weapon = 0; this.settings.spec = 'blast'; this.saveSettings(); this.eraseArm = 0;
@@ -2993,7 +3073,8 @@ class Game {
     const r = this.run = { camX:0, ents:[], got:[false, false, false, false, false], done:false, doneT:0, lastSafe:120 };
     for (const x of this.R.nuts) r.ents.push({ type:'nut', x, y:GY, vy:0, hp:3, r:22, on:true, act:false, t:rand(0, 1.5), flash:0, cd:0, n:0 });
     for (const x of this.R.bees) r.ents.push({ type:'bee', x, y:440, y0:rand(400, 490), vy:0, hp:2, r:18, on:true, act:false, t:rand(0, 3), flash:0, cd:0, n:0 });
-    for (const x of this.R.sprouts) r.ents.push({ type:'sprout', x, y:GY, vy:0, hp:6, r:26, on:true, act:false, t:0, flash:0, cd:1.2, n:0 });
+    for (const q of (this.R.storms || [])) r.ents.push({ type:'storm', x:q, y:130, y0:rand(110, 150), vy:0, st:0, hp:5, r:34, on:true, act:false, t:rand(0, 3), flash:0, cd:1.2, n:0 });
+    for (const q of this.R.sprouts) { const x = Array.isArray(q) ? q[0] : q, y = Array.isArray(q) ? q[1] : GY; r.ents.push({ type:'sprout', x, y, vy:0, hp:6, r:26, on:true, act:false, t:0, flash:0, cd:1.2, n:0 }); }
     for (const x of (this.R.moths || [])) r.ents.push({ type:'moth', x, y:320, y0:rand(260, 380), vy:0, vx:0, st:0, hp:2, r:20, on:true, act:false, t:rand(0, 3), flash:0, cd:0, n:0 });
     for (const x of (this.R.thorns || [])) r.ents.push({ type:'thorn', x, y:GY, vy:0, hp:1, r:24, on:true, act:false, t:0, flash:0, cd:0, n:0 });
     for (const x of (this.R.logs || [])) r.ents.push({ type:'log', x, y:GY, vy:0, hp:1, r:28, on:true, act:false, t:0, flash:0, cd:0, n:0 });
@@ -3001,25 +3082,65 @@ class Game {
     for (const x of (this.R.crows || [])) r.ents.push({ type:'crow', x, y:150, y0:rand(130, 170), vy:0, hp:2, r:20, on:true, act:false, t:rand(0, 3), flash:0, cd:0.6, n:0 });
     for (const q of this.R.puffs) r.ents.push({ type:'puff', x:q[0], y:q[1], vy:0, hp:1, r:16, on:true, act:true, t:rand(0, 3), flash:0, cd:0, n:0 });
     this.R.coins.forEach((q, i) => r.ents.push({ type:'coin', x:q[0], y:q[1], vy:0, hp:1, r:20, on:true, act:true, t:i, flash:0, cd:0, n:i }));
-    this.player.x = 120; this.p2.x = 60; this.p3.x = 180; this.player.lastSafe = this.p2.lastSafe = this.p3.lastSafe = 120;
+    r.ct = 0; r.cl = this.R.plats.map((q, i) => ({ i, x0:q[0], y0:q[1], w:q[2], k:q[3] || 0, a:q[4] || 0, b:q[5] || 3, x:q[0], y:q[1], dx:0, dy:0, st:0, tt:0, sq:0 }));
+    for (const c of r.cl) this.cloudPos(c, 0);
+    for (const Q of this.ps) { Q.lastSafe = 120; Q.lastSafeY = GY; Q.onCl = null; }
+    this.player.x = 120; this.p2.x = 60; this.p3.x = 180;
+  }
+  cloudPos(c, ct) {      // where a drifting / bobbing cloud is at cloud-time ct
+    const o = c.a * Math.sin(ct * TAU / c.b + c.i), nx = c.k === 'h' ? c.x0 + o : c.x0, ny = c.k === 'v' ? c.y0 + o : c.y0;
+    c.dx = nx - c.x; c.dy = ny - c.y; c.x = nx; c.y = ny;
+  }
+  stepClouds(dt, PS) {   // move the clouds, carry whoever stands on a moving one, and blow away grey puffs that get stepped on
+    const r = this.run; if (!r || !r.cl) return;
+    r.ct += dt;
+    for (const c of r.cl) {
+      if (c.sq > 0) c.sq = Math.max(0, c.sq - dt * 3);
+      if (c.k === 'h' || c.k === 'v') this.cloudPos(c, r.ct);
+      else if (c.k === 'c' && c.st) { c.tt -= dt; if (c.tt <= 0) { if (c.st === 1) { c.st = 2; c.tt = 3.2; this.sfx.play('poof'); puff(c.x + c.w / 2, c.y + 10, 8, '#ece6ea', 160, 10, -60); } else c.st = 0; } }
+    }
+    for (const Q of PS) {
+      if (Q.dead || !Q.ground) continue;
+      const c = Q.onCl; if (c && (c.dx || c.dy)) { Q.x += c.dx; Q.y += c.dy; }
+      for (const g of r.cl) if (g.k === 'c' && g.st === 0 && Math.abs(Q.y - g.y) < 4 && Q.x > g.x - 10 && Q.x < g.x + g.w + 10) {
+        g.st = 1; g.tt = this.diffName === 'hard' ? 0.6 : this.diffName === 'easy' ? 1.1 : 0.8;
+      }
+    }
+  }
+  safeAt(x, y) {         // a still place to come back to after a fall: ground or a cloud that does not move or blow away
+    if (Math.abs(y - GY) < 1) for (const g of this.R.ground) if (x > g[0] + 40 && x < g[1] - 40) return GY;
+    for (const c of this.run.cl) if (c.k === 0 && Math.abs(y - c.y) < 2 && x > c.x + 30 && x < c.x + c.w - 30) return c.y;
+    return null;
+  }
+  safeSpot(Q) {
+    const r = this.run, lo = r.camX + 40;
+    if ((Q.lastSafe || 0) >= lo) return [Q.lastSafe, Q.lastSafeY || GY];
+    let best = null;                      // that spot scrolled off the screen: the first safe place on screen instead
+    const take = (a, b, y) => { const x = clamp(lo + 30, a, b); if (x > lo && (!best || x < best[0])) best = [x, y]; };
+    for (const g of this.R.ground) if (g[1] - 40 > lo) take(g[0] + 40, g[1] - 40, GY);
+    for (const c of r.cl) if (c.k === 0 && c.x + c.w - 30 > lo) take(c.x + 30, c.x + c.w - 30, c.y);
+    return best || [lo, GY];
   }
   floorAt(x, py, y) {
+    this._fp = null;
     if (this.mode !== 'run') return y >= GY ? GY : null;
-    for (const q of this.R.plats) if (x > q[0] - 10 && x < q[0] + q[2] + 10 && py <= q[1] + 2 && y >= q[1]) return q[1];
+    const cl = this.run && this.run.cl;
+    if (cl) { for (const q of cl) if (q.st !== 2 && x > q.x - 10 && x < q.x + q.w + 10 && py <= q.y + 2 && y >= q.y) { this._fp = q; return q.y; } }
+    else for (const q of this.R.plats) if (x > q[0] - 10 && x < q[0] + q[2] + 10 && py <= q[1] + 2 && y >= q[1]) return q[1];
     if (y >= GY && py <= GY + 2) for (const g of this.R.ground) if (x > g[0] - 8 && x < g[1] + 8) return GY;
     return null;
   }
   entY(e) { return e.type === 'nut' || e.type === 'hog' ? e.y - 22 : e.type === 'sprout' ? e.y - 58 : e.type === 'log' ? e.y - 28 : e.type === 'thorn' ? e.y - 16 : e.y; }
-  isFoe(e) { return e.type === 'nut' || e.type === 'bee' || e.type === 'sprout' || e.type === 'moth' || e.type === 'hog' || e.type === 'crow'; }
+  isFoe(e) { return e.type === 'storm' || e.type === 'nut' || e.type === 'bee' || e.type === 'sprout' || e.type === 'moth' || e.type === 'hog' || e.type === 'crow'; }
   onGround(x) { return this.R.ground.some(g => x > g[0] && x < g[1]); }
   updRun(dt) {
     const r = this.run, d = this.d, P = this.target(), L = this.lead(), PS = this.players();
     r.camX += (clamp(L.x - 420, 0, this.R.len - W) - r.camX) * Math.min(1, dt * 5);
     for (const Q of PS) {
-      if (Q.ground && Q.y === GY) for (const g of this.R.ground) if (Q.x > g[0] + 40 && Q.x < g[1] - 40) { Q.lastSafe = Q.x; break; }
+      if (Q.ground) { const sy = this.safeAt(Q.x, Q.y); if (sy !== null) { Q.lastSafe = Q.x; Q.lastSafeY = sy; } }
       if (!Q.dead && Q.y > H + 60) {                   // fell in a pit: lose 1 HP, pop back up
         Q.inv = 0; Q.hurt(this);
-        if (!Q.dead) { Q.x = Math.max(r.camX + 40, Q.lastSafe || 120); Q.y = GY - 260; Q.vy = 0; Q.tp = (Q.tp | 0) + 1; }
+        if (!Q.dead) { const sp = this.safeSpot(Q); Q.x = sp[0]; Q.y = sp[1] - (this.R.sky ? 220 : 260); Q.vy = 0; Q.onCl = null; Q.tp = (Q.tp | 0) + 1; }
       }
     }
     for (const e of r.ents) {
@@ -3055,6 +3176,16 @@ class Game {
           e.cd -= dt;
           if (e.cd <= 0) { e.st = 2; const dx = P.x - e.x, dy = P.y - 40 - e.y, l = Math.hypot(dx, dy) || 1; e.vx = dx / l * 470 * d.spd; e.vy = dy / l * 470 * d.spd; this.sfx.play('buzz'); }
         } else { e.x += e.vx * dt; e.y += e.vy * dt; if (e.y > H + 40 || e.y < -80) e.on = false; }
+      } else if (e.type === 'storm') {                  // grumpy thundercloud: drifts over you, crackles red, then drops lightning
+        if (e.st === 0) {
+          const dx = P.x - e.x; e.x += clamp(dx, -1, 1) * Math.min(Math.abs(dx), 85 * d.spd * dt); e.y = e.y0 + Math.sin(e.t * 1.5) * 10; e.cd -= dt;
+          if (e.cd <= 0 && Math.abs(dx) < 16 && !P.dead) { e.st = 1; e.cd = 0.85 * d.tel; this.sfx.play('buzz'); }
+        } else if (e.st === 1) { e.cd -= dt; if (e.cd <= 0) { e.st = 2; e.cd = 0.35; this.sfx.play('zap'); this.shake = Math.max(this.shake, 6); } }
+        else {
+          e.cd -= dt;
+          for (const Q of PS) if (!Q.dead && Q.inv <= 0 && Math.abs(Q.x - e.x) < 34 && Q.y > e.y + 20) Q.hurt(this);
+          if (e.cd <= 0) { e.st = 0; e.cd = 1.7 / d.spd; }
+        }
       } else if (e.type === 'sprout') {                 // turret plant that lobs seeds
         if (Math.abs(L.x - e.x) < 950 && !L.dead) { e.cd -= dt; if (e.cd <= 0) { e.cd = 2.3 / d.spd; this.runSeed(e); } }
       } else if (e.type === 'puff') {
@@ -3082,7 +3213,8 @@ class Game {
     const p = this.eb.get(); if (!p) return;
     const P = this.target(), T = 1.0 / this.d.spd, gr = 900, sx = e.x - 14, sy = e.y - 66, tx = P.x + rand(-40, 40);
     p.kind = 'seed'; p.x = sx; p.y = sy; p.r = 13; p.t = 0; p.tel = 0; p.ang = 0;
-    p.vx = (tx - sx) / T; p.vy = (GY - 12 - sy - 0.5 * gr * T * T) / T; p.golden = (++e.n % 3 === 0);
+    const ty = this.R.sky ? P.y - 12 : GY - 12;
+    p.vx = (tx - sx) / T; p.vy = (ty - sy - 0.5 * gr * T * T) / T; p.golden = (++e.n % 3 === 0);
     this.sfx.play('spit');
   }
   seekTarget(b) {
@@ -3217,6 +3349,7 @@ class Game {
     this.input.poll();
     const P = this.player, B = this.boss;
     this.wind = this.mode === 'boss' && B.st === 'gale' ? -B.windF : 0;
+    if (this.mode === 'run') this.stepClouds(dt, this.players());
     P.update(dt, this);
     if (this.duo) {
       for (const k of [1, 2]) if (this.act[k]) { const Q = this.ps[k], I = this.ins[k], pd = this.net.ok ? this.net.peerData(k) : null; I.feed(pd ? pd.i : null); Q.spec = I.spec || 'blast'; Q.update(dt, this); this.followGuest(Q, I, dt); }
@@ -3270,7 +3403,7 @@ class Game {
           else b.on = false;
           e.hp -= b.dmg; e.flash = 0.06; this.sfx.play('bhit'); puff(b.x, b.y, 3, C.ink, 150, 6);
           if (!b.spec) { const o = b.own || P; o.spark = Math.min(500, o.spark + b.dmg * 1.33); }
-          if (e.hp <= 0) { e.on = false; puff(e.x, ey, 7, e.type === 'bee' ? C.gold : e.type === 'moth' ? '#d9c8f0' : e.type === 'sprout' ? C.moss : '#9a6332', 280, 9, 900, 'chunk'); ring(e.x, ey, C.cream, 40); }
+          if (e.hp <= 0) { e.on = false; puff(e.x, ey, 7, e.type === 'storm' ? '#8a86a8' : e.type === 'bee' ? C.gold : e.type === 'moth' ? '#d9c8f0' : e.type === 'sprout' ? C.moss : '#9a6332', 280, 9, 900, 'chunk'); ring(e.x, ey, C.cream, 40); }
           break;
         }
         continue;
@@ -3745,6 +3878,7 @@ class Game {
     this.drawActors(t);
   }
   drawRunWorld(t) {
+    if (this.R.sky) { this.drawSkyWorld(t); return; }
     const r = this.run, cx = r.camX;
     X.drawImage(this.bg.sky, 0, 0, W, H);
     const night = this.R.night;
@@ -3780,22 +3914,72 @@ class Game {
       X.beginPath(); X.moveTo(sx - 30, GY - 92); X.lineTo(sx + 22, GY - 92); X.lineTo(sx + 40, GY - 74); X.lineTo(sx + 22, GY - 56); X.lineTo(sx - 30, GY - 56); X.closePath(); fs('#d89a62', 4);
       txt('JUMP', sx + 2, GY - 73, 18, C.ink);
     }
-    for (const q of this.R.plats) {
-      if (q[0] + q[2] < cx - 20 || q[0] > cx + W + 20) continue;
+    for (const c of r.cl) {
+      const q = [c.x, c.y, c.w]; if (q[0] + q[2] < cx - 20 || q[0] > cx + W + 20) continue;
       X.fillStyle = 'rgba(28,16,24,0.3)'; X.beginPath(); X.ellipse(q[0] + q[2] / 2, q[1] + 40, q[2] * 0.4, 7, 0, 0, TAU); X.fill();
       rr(q[0], q[1], q[2], 28, 9); fs('#d89a62', 6); X.fillStyle = '#f0bf7e'; X.fillRect(q[0] + 8, q[1] + 5, q[2] - 16, 5);
       X.strokeStyle = 'rgba(28,16,24,0.55)'; X.lineWidth = 2.5; for (let x = q[0] + 36; x < q[0] + q[2] - 10; x += 36) { X.beginPath(); X.moveTo(x, q[1] + 4); X.lineTo(x, q[1] + 24); X.stroke(); }
       blob(q[0] + 6, q[1] + 2, 16, 10, 0.1, q[0], 8); fs(C.moss, 3); blob(q[0] + q[2] - 6, q[1] + 2, 16, 10, 0.1, q[0] + 1, 8); fs(C.moss, 3);
     }
+    this.drawFinish(cx);
+    for (const e of r.ents) if (e.on && (e.act || e.x < cx + W + 80)) this.drawEnt(e, t);
+    this.drawActors(t);
+    X.restore();
+  }
+  drawFinish(cx) {
     const gx = this.R.gate;                                                         // finish arch
     if (gx - 200 < cx + W) {
       for (const s of [-1, 1]) { rr(gx + s * 80 - 10, GY - 230, 20, 232, 5); fs('#8a5a44', 5); }
       X.beginPath(); X.moveTo(gx - 96, GY - 220); X.quadraticCurveTo(gx, GY - 300, gx + 96, GY - 220); X.lineWidth = 22; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 14; X.strokeStyle = '#a0694e'; X.stroke();
       rr(gx - 80, GY - 228, 160, 48, 10); fs(C.gold, 5); txt('FINISH', gx, GY - 203, 30, C.ink);
     }
+  }
+  drawSkyWorld(t) {      // Cloudhop Heights: sky all around, the farm tiny far below
+    const r = this.run, cx = r.camX, bg = this.bg;
+    X.drawImage(bg.skyHi, 0, 0, W, H);
+    for (const [img, f] of [[bg.cloudFar, 0.12], [bg.cloudLow, 0.35]]) { const o = -((cx * f) % W); X.drawImage(img, o, 0, W, H); X.drawImage(img, o + W, 0, W, H); }
+    const zk = clamp((cx + W / 2 - this.R.zone) / 900, 0, 1);                   // the storm shelf: darker, with far-off flashes
+    if (zk > 0) {
+      X.fillStyle = 'rgba(48,40,84,' + (0.34 * zk) + ')'; X.fillRect(0, 0, W, H);
+      const fl = Math.sin(t * 0.9) * Math.sin(t * 2.3 + 1);
+      if (fl > 0.9) { X.fillStyle = 'rgba(255,250,225,' + ((fl - 0.9) * 2.2 * zk) + ')'; X.fillRect(0, 0, W, H); }
+    }
+    X.save(); X.translate(-cx, 0);
+    this.drawProps(t, cx);
+    for (const g of this.R.ground) {                                              // floating islands
+      if (g[1] < cx - 40 || g[0] > cx + W + 40) continue;
+      const w = g[1] - g[0], m = (g[0] + g[1]) / 2;
+      X.beginPath(); X.moveTo(g[0], GY); X.lineTo(g[1], GY); X.quadraticCurveTo(g[1] - 10, GY + 60, m + w * 0.18, GY + 96); X.quadraticCurveTo(m, GY + 150, m - w * 0.18, GY + 96);
+      X.quadraticCurveTo(g[0] + 10, GY + 60, g[0], GY); X.closePath(); fs('#8a5a3a', 5);
+      X.fillStyle = '#6e4630'; for (let x = g[0] + 50; x < g[1] - 40; x += 90) { blob(x, GY + 40 + (x % 3) * 10, 12, 7, 0.1, x, 8); fs('#6e4630', 0); }
+      rr(g[0] - 6, GY - 4, w + 12, 22, 10); fs(C.moss, 4.5);
+      const a = Math.max(g[0] + 8, cx - 30), b = Math.min(g[1] - 22, cx + W + 30);
+      for (let x = Math.ceil(a / 54) * 54 + 6; x < b; x += 54) { X.beginPath(); X.moveTo(x, GY + 2); X.lineTo(x + 4, GY - 14); X.lineTo(x + 9, GY + 2); X.lineTo(x + 15, GY - 11); X.lineTo(x + 19, GY + 2); X.closePath(); fs(C.moss, 3); }
+      for (let x = g[0] + 30; x < g[1] - 20; x += 70) { X.beginPath(); X.moveTo(x, GY + 14); X.quadraticCurveTo(x + 6, GY + 34 + (x % 4) * 6, x - 2, GY + 50 + (x % 5) * 6); X.lineWidth = 3; X.strokeStyle = '#4e6b2f'; X.stroke(); }
+    }
+    for (const c of r.cl) if (c.x + c.w > cx - 60 && c.x < cx + W + 60) this.drawCloudPlat(c, t);
+    this.drawFinish(cx);
     for (const e of r.ents) if (e.on && (e.act || e.x < cx + W + 80)) this.drawEnt(e, t);
     this.drawActors(t);
     X.restore();
+  }
+  drawCloudPlat(c, t) {  // a cloud you can stand on (pre-drawn picture, so it is cheap)
+    let al = 1, jx = 0;
+    if (c.st === 1) jx = Math.sin(t * 70 + c.i) * 3;                              // about to blow away
+    else if (c.st === 2) { if (c.tt > 0.9) return; al = (0.9 - c.tt) * 0.5; }      // coming back: a faint outline
+    const img = cloudSprite(c.w, c.k, this.bgK || 1);
+    X.save(); X.globalAlpha = al; X.translate(c.x + c.w / 2 + jx, c.y);
+    if (c.sq > 0) X.scale(1 + 0.12 * c.sq, 1 - 0.3 * c.sq);
+    X.drawImage(img, -c.w / 2 - 30, -26, c.w + 60, 110);
+    X.restore();
+    if (c.k === 'h' || c.k === 'v') {                                              // little wind streaks show which way it drifts
+      const s = c.k === 'h' ? Math.sign(c.dx) : Math.sign(c.dy); if (!s) return;
+      X.strokeStyle = 'rgba(255,255,255,0.8)'; X.lineWidth = 3;
+      for (let k = 0; k < 3; k++) { const ph = (t * 2 + k / 3) % 1;
+        if (c.k === 'h') { const x = s > 0 ? c.x - 14 - ph * 40 : c.x + c.w + 14 + ph * 40, y = c.y + 8 + k * 14; X.globalAlpha = 1 - ph; X.beginPath(); X.moveTo(x, y); X.lineTo(x - s * 26, y); X.stroke(); }
+        else { const x = c.x + 26 + k * (c.w - 52) / 2, y = s > 0 ? c.y - 18 - ph * 30 : c.y + 62 + ph * 30; X.globalAlpha = 1 - ph; X.beginPath(); X.moveTo(x, y); X.lineTo(x, y - s * 18); X.stroke(); } }
+      X.globalAlpha = 1;
+    }
   }
   drawProps(t, cx) {     // scenery behind the path, a bit dimmed so it never looks like a foe
     const night = this.R.night;
@@ -3827,6 +4011,35 @@ class Game {
         X.beginPath(); X.moveTo(-45, -40); X.lineTo(40, -120); X.moveTo(45, -40); X.lineTo(-40, -120); X.lineWidth = 5; X.stroke();
         rr(-70, -300, 140, 110, 10); fs('#a0694e', 5); X.beginPath(); X.moveTo(-80, -296); X.lineTo(0, -350); X.lineTo(80, -296); X.closePath(); fs('#5a2f55', 5);
         txt('MILL FARM', 0, -244, 20, C.cream, 'center', 4);
+      } else if (k === 'balloon' || k === 'isle' || k === 'kite') {      // far-off things in the sky (drawn faint so they never look like a foe)
+        X.globalAlpha = 0.55; const bob = Math.sin(t * 0.8 + x) * 8;
+        if (k === 'balloon') {
+          X.translate(0, -500 + bob);
+          for (const s2 of [-1, 1]) { X.beginPath(); X.moveTo(s2 * 10, 40); X.lineTo(s2 * 18, 8); X.lineWidth = 2; X.strokeStyle = C.ink; X.stroke(); }
+          rr(-12, 38, 24, 16, 3); fs('#a0694e', 3);
+          X.beginPath(); X.moveTo(-18, 10); X.bezierCurveTo(-50, -14, -36, -70, 0, -70); X.bezierCurveTo(36, -70, 50, -14, 18, 10); X.closePath(); fs('#7fb0d8', 3.5);
+          X.save(); X.clip(); X.fillStyle = '#f3e9d2'; for (const sx of [-24, 0, 24]) X.fillRect(sx - 6, -80, 12, 95); X.restore();
+        } else if (k === 'isle') {
+          X.translate(0, -470 + bob);
+          X.beginPath(); X.moveTo(-90, 0); X.lineTo(90, 0); X.quadraticCurveTo(40, 30, 0, 70); X.quadraticCurveTo(-40, 30, -90, 0); X.closePath(); fs('#9a7a64', 3);
+          rr(-94, -8, 188, 14, 7); fs('#7fa060', 3); rr(-6, -60, 12, 56, 3); fs('#6b4630', 3); blob(0, -72, 34, 26, 0.06, x, 12); fs('#6f9450', 3);
+        } else {
+          X.translate(0, -520 + bob); X.rotate(Math.sin(t * 1.3 + x) * 0.12);
+          X.beginPath(); X.moveTo(0, -40); X.lineTo(28, 0); X.lineTo(0, 46); X.lineTo(-28, 0); X.closePath(); fs('#e5707a', 3);
+          X.beginPath(); X.moveTo(0, -40); X.lineTo(0, 46); X.moveTo(-28, 0); X.lineTo(28, 0); X.lineWidth = 2; X.strokeStyle = C.ink; X.stroke();
+          X.beginPath(); X.moveTo(0, 46); for (let i = 1; i <= 6; i++) X.lineTo(Math.sin(t * 3 + i) * 10, 46 + i * 22); X.stroke();
+          for (let i = 1; i < 4; i++) { X.beginPath(); X.ellipse(Math.sin(t * 3 + i * 2) * 10, 46 + i * 34, 7, 4, 0.5, 0, TAU); fs(C.gold, 1.5); }
+        }
+      } else if (k === 'vane') {                    // weathervane on the first island
+        rr(-4, -150, 8, 150, 3); fs('#6b4630', 3.5);
+        X.save(); X.translate(0, -150); X.rotate(Math.sin(t * 0.9) * 0.3);
+        X.beginPath(); X.moveTo(-46, 0); X.lineTo(30, 0); X.lineWidth = 5; X.strokeStyle = C.ink; X.stroke();
+        X.beginPath(); X.moveTo(30, -10); X.lineTo(50, 0); X.lineTo(30, 10); X.closePath(); fs(C.gold, 3);
+        X.beginPath(); X.moveTo(-46, -14); X.lineTo(-30, 0); X.lineTo(-46, 14); X.closePath(); fs(C.pump, 3); X.restore();
+      } else if (k === 'sign' || k === 'flag') {
+        rr(-5, -96, 10, 98, 3); fs('#7a4a30', 3.5);
+        if (k === 'sign') { rr(-70, -120, 140, 50, 8); fs('#d89a62', 4); txt('NO FLOOR!', 0, -100, 22, C.ink); txt('hop on clouds', 0, -80, 14, C.ink); }
+        else { const w = Math.sin(t * 5) * 6; X.beginPath(); X.moveTo(5, -96); X.quadraticCurveTo(40, -100 + w, 70, -88); X.lineTo(70, -60); X.quadraticCurveTo(40, -70 - w, 5, -64); X.closePath(); fs(C.gold, 3.5); }
       } else if (k === 'mill') {
         rr(-40, -230, 80, 230, 6); fs('#d8c8a8', 5); X.beginPath(); X.moveTo(-50, -226); X.lineTo(0, -290); X.lineTo(50, -226); X.closePath(); fs('#5a2f55', 5);
         X.save(); X.translate(0, -240); X.rotate(t * 0.8);
@@ -3875,6 +4088,24 @@ class Game {
       X.fillStyle = '#fff'; X.beginPath(); X.ellipse(-8, -27, 5, 6, 0, 0, TAU); X.ellipse(4, -27, 5, 6, 0, 0, TAU); X.fill();
       X.fillStyle = C.ink; circ(-10, -26, 2.6); X.fill(); circ(2, -26, 2.6); X.fill();
       X.lineWidth = 3; X.strokeStyle = C.ink; X.beginPath(); X.moveTo(-14, -35); X.lineTo(-4, -31); X.moveTo(10, -35); X.lineTo(0, -31); X.moveTo(-8, -15); X.lineTo(2, -16); X.stroke();
+    } else if (e.type === 'storm') {                 // grumpy thundercloud
+      const ch = e.st === 1, k = ch ? 0.5 + 0.5 * Math.sin(t * 40) : 0;
+      if (ch) {                                     // warning: a red column where the bolt will fall
+        X.fillStyle = 'rgba(255,80,60,' + (0.14 + 0.12 * k) + ')'; X.fillRect(-32, 24, 64, H - e.y);
+        X.setLineDash([14, 12]); X.lineWidth = 3; X.strokeStyle = 'rgba(255,80,60,0.8)';
+        X.beginPath(); X.moveTo(-32, 24); X.lineTo(-32, H - e.y); X.moveTo(32, 24); X.lineTo(32, H - e.y); X.stroke(); X.setLineDash([]);
+      }
+      if (e.st === 2) {                             // the bolt
+        X.beginPath(); X.moveTo(0, 20); let y = 20, i = 0; while (y < H - e.y + 20) { y += 46; i++; X.lineTo((i % 2 ? 1 : -1) * (12 + ((i * 7 + Math.floor(t * 30)) % 9)), y); }
+        X.lineJoin = 'round'; X.lineWidth = 22; X.strokeStyle = 'rgba(255,240,160,0.35)'; X.stroke(); X.lineWidth = 12; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 6; X.strokeStyle = '#fff6b0'; X.stroke();
+      }
+      const body = col(ch ? (k > 0.5 ? '#8a7aa8' : '#6a6490') : '#5d5a80');
+      blob(-26, 4, 26, 20, 0.06, 3, 10); fs(body, 4); blob(26, 4, 26, 20, 0.06, 5, 10); fs(body, 4);
+      blob(0, -6, 40, 30, 0.06, 7, 12); fs(body, 4.5); blob(-14, 10, 30, 16, 0.05, 9, 10); fs(body, 0); blob(14, 10, 30, 16, 0.05, 11, 10); fs(body, 0);
+      for (const s2 of [-1, 1]) { X.beginPath(); X.ellipse(s2 * 13, -4, 8, 9, 0, 0, TAU); fs('#fff', 2.5); circ(s2 * 13 - 2, -1, 3.5); X.fillStyle = C.ink; X.fill();
+        X.beginPath(); X.moveTo(s2 * 24, -18); X.lineTo(s2 * 5, -11); X.lineWidth = 4; X.strokeStyle = C.ink; X.stroke(); }
+      X.beginPath(); X.moveTo(-10, 14); X.lineTo(-4, 10); X.lineTo(2, 15); X.lineTo(8, 10); X.lineTo(12, 14); X.lineWidth = 3; X.stroke();
+      if (!ch && e.st === 0) { X.beginPath(); X.moveTo(4, 26); X.lineTo(-4, 38); X.lineTo(3, 38); X.lineTo(-3, 50); X.lineWidth = 3; X.strokeStyle = '#ffe07a'; X.stroke(); }
     } else if (e.type === 'moth') {
       if (e.st === 1) { circ(0, 0, 30 + Math.sin(t * 30) * 6); X.fillStyle = 'rgba(255,90,60,0.45)'; X.fill(); }
       if (e.st === 2) X.rotate(Math.atan2(e.vy, e.vx) + Math.PI);
@@ -3957,7 +4188,7 @@ class Game {
     X.save(); X.translate(-cx, -cy);
     X.strokeStyle = 'rgba(230,245,250,0.55)'; X.lineWidth = 3;             // river shimmer
     for (let i = 0; i < 14; i++) { const y = ((i * 97 + t * 40) % 1300) - 20, x = 1350 + (y / 1270) * 150 + Math.sin(i) * 20; X.beginPath(); X.moveTo(x - 12, y); X.lineTo(x + 12, y); X.stroke(); }
-    this.drawHollow(t); this.drawBridge(t);
+    this.drawHollow(t); this.drawSkyport(t); this.drawBridge(t);
     const label = (s, x, y) => txt(s, x, y, 22, C.cream, 'center', 5);
     // cottage with a clock on the gable
     X.save(); X.translate(250, 880);
@@ -4084,6 +4315,32 @@ class Game {
     }
     txt('Hollow Acre', b[0], b[1] + 52, 22, C.cream, 'center', 5);
   }
+  drawSkyport(t) {      // Cloudhop Heights: a balloon by Strawbones Field, ready to fly once the windmill is beaten
+    const a = MAPN.b2, b = MAPN.run3, open = !!this.save.clear.b3;
+    const seg = (w, col) => { X.beginPath(); X.moveTo(a[0], a[1]); X.lineTo(b[0], b[1]); X.lineWidth = w; X.strokeStyle = col; X.stroke(); };
+    if (open) {
+      seg(60, C.ink); circ(b[0], b[1], 54); X.fillStyle = C.ink; X.fill();
+      seg(50, '#c9a06a'); circ(b[0], b[1], 49); X.fillStyle = '#c9a06a'; X.fill(); circ(a[0], a[1], 49); X.fill(); seg(18, '#d8b37e');
+    }
+    X.save(); X.translate(b[0] + 6, b[1] - 40);
+    if (open) {
+      const up = -34 + Math.sin(t * 1.6) * 6, sw = Math.sin(t * 1.1) * 0.05;
+      X.beginPath(); X.moveTo(0, 4); X.quadraticCurveTo(10, up * 0.5, 0, up + 4); X.lineWidth = 2.5; X.strokeStyle = C.ink; X.stroke();   // tether
+      X.save(); X.translate(0, up); X.rotate(sw);
+      for (const s2 of [-1, 1]) { X.beginPath(); X.moveTo(s2 * 13, -16); X.lineTo(s2 * 22, -52); X.lineWidth = 2.5; X.stroke(); }
+      rr(-16, -18, 32, 22, 4); fs('#a0694e', 4);
+      X.beginPath(); X.moveTo(-24, -54); X.bezierCurveTo(-64, -84, -46, -150, 0, -150); X.bezierCurveTo(46, -150, 64, -84, 24, -54); X.closePath(); fs(C.pump, 4.5);
+      X.save(); X.clip(); X.fillStyle = C.cream; for (const sx of [-30, 0, 30]) X.fillRect(sx - 7, -160, 14, 110); X.restore();
+      X.beginPath(); X.moveTo(-24, -54); X.bezierCurveTo(-64, -84, -46, -150, 0, -150); X.bezierCurveTo(46, -150, 64, -84, 24, -54); X.closePath(); X.lineWidth = 4.5; X.strokeStyle = C.ink; X.stroke();
+      X.restore();
+    } else {                                       // packed away until the mill calms down
+      blob(0, -6, 40, 15, 0.12, 31, 12); fs(C.pump2, 4); rr(-16, -26, 32, 22, 4); fs('#a0694e', 4);
+    }
+    X.restore();
+    for (let i = 0; i < 3; i++) { const x = b[0] + 30 + i * 34 + Math.sin(t * 0.7 + i) * 8, y = b[1] - 120 - (i % 2) * 40;      // little clouds drifting by
+      X.globalAlpha = open ? 0.9 : 0.55; blob(x, y, 26 - i * 3, 15, 0.08, 40 + i, 12); fs('#f6f3ea', 3); X.globalAlpha = 1; }
+    txt('Cloudhop Heights', b[0], b[1] + 52, 22, C.cream, 'center', 5);
+  }
   drawBridge(t) {
     const a = MAPN.bw, b = MAPN.be, ang = Math.atan2(b[1] - a[1], b[0] - a[0]), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     X.save(); X.translate(a[0], a[1]); X.rotate(ang);
@@ -4189,7 +4446,7 @@ class Game {
       this.wrap(sp.sub, 660, 30).forEach((l, i) => txt(l, W / 2, 250 + i * 38, 30, C.ink));
       const g = S.clear[lv];
       txt(g ? 'Best grade: ' + g : 'Not cleared yet', W / 2, 340, 34, C.plum2);
-      if (lv === 'run' || lv === 'run2') { const n = S[lv === 'run2' ? 'runCoins2' : 'runCoins'].filter(Boolean).length; txt('Coins found: ' + n + ' / 5', W / 2, 386, 30, C.ink); }
+      if (RUNS[lv]) { const n = (S[COINKEY[lv]] || []).filter(Boolean).length; txt('Coins found: ' + n + ' / 5', W / 2, 386, 30, C.ink); }
       else txt(S.paid[lv] ? 'Reward already collected' : 'First win reward: 3 coins', W / 2, 386, 30, C.ink);
       this.button(330, 460, 300, 88, "Let's go!", () => this.enterLevel(lv), true);
       this.button(650, 460, 300, 88, 'Not now', () => { this.overlay = null; });
@@ -4455,7 +4712,7 @@ class Game {
       s.q = []; this.pb.a.forEach((b, i) => { if (b.on) s.q.push([b.kind, Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), rnd2(b.t), b.r, i]); });
       s.po = this.pops.filter(q => q.on).map(q => [q.s, Math.round(q.x), Math.round(q.y), rnd2(q.t)]);
       if (this.mode === 'run') {
-        const r = this.run, c = r.camX; s.r = [Math.round(c), r.got.map(v => v ? 1 : 0), r.done ? 1 : 0, []];
+        const r = this.run, c = r.camX; s.r = [Math.round(c), r.got.map(v => v ? 1 : 0), r.done ? 1 : 0, [], rnd2(r.ct || 0), (r.cl || []).filter(q => q.st).map(q => [q.i, q.st, rnd2(q.tt)])];
         r.ents.forEach((e, i) => { if (e.act && e.x > c - 200 && e.x < c + W + 200) s.r[3].push([i, e.on ? 1 : 0, Math.round(e.x), Math.round(e.y), e.st || 0, e.flash > 0 ? 1 : 0, rnd2(e.cd), rnd2(e.t)]); });
       }
     }
@@ -4483,7 +4740,7 @@ class Game {
   }
   guestSetup(level, diff) {     // build the same level locally so the snapshot has something to fill in
     this.level = level; this.diffName = DIFF[diff] ? diff : 'normal'; this.d = DIFF[this.diffName];
-    this.mode = RUNS[level] ? 'run' : 'boss'; this.R = RUNS[level] || RUN; this.coinKey = level === 'run2' ? 'runCoins2' : 'runCoins';
+    this.mode = RUNS[level] ? 'run' : 'boss'; this.R = RUNS[level] || RUN; this.coinKey = COINKEY[level] || 'runCoins';
     this.stage = { b1:1, b2:2, b3:3, b4:4 }[level] || 1; this.boss = this.bosses[this.stage - 1]; this.boss.reset(this.d);
     for (const q of this.ps) { q.reset(); q._snap = true; q._tx = undefined; } this.p2.pal = P2PAL; this.p3.pal = P3PAL; this.boss._tx = undefined; this.eb.clear(); this.pb.clear(); for (const v of this.vines) v.on = false;
     if (this.mode === 'run') this.initRun();
@@ -4515,6 +4772,7 @@ class Game {
     const jb = this.jbuf(), s = jb.pick(s0);
     const fresh = !!s && s !== N.lastSnap;
     if (fresh) { N.lastSnap = s; try { this.guestApply(s); } catch (e) { /* a bad snapshot is skipped */ } }
+    if (this.mode === 'run' && this.run && (this.state === 'fight' || this.state === 'ready')) { const me = this.ps[N.slot]; this.gStub && (this.gStub._fp = null); this.stepClouds(dt, this.predOn() && me ? [me] : []); }
     this.guestStep(dt, fresh);
   }
   // Snapshots reach a phone in bursts (mobile data is like that). Showing each one the moment it lands makes the boss
@@ -4650,7 +4908,7 @@ class Game {
       }
       return;
     }
-    const lv = ['run', 'run2', 'b1', 'b2', 'b3', 'b4'].includes(s.lv) ? s.lv : 'b1';
+    const lv = ['run', 'run2', 'run3', 'b1', 'b2', 'b3', 'b4'].includes(s.lv) ? s.lv : 'b1';
     if (num(s.id) !== this.gId || lv !== this.level || this.mode === 'map') { this.gId = num(s.id); this.guestSetup(lv, str(s.d)); }
     this.duo = !!s.du; const du = s.du | 0; this.setAct([true, du === 1 || !!(du & 2), !!(du & 4)]);
     const my = this.net.slot, pred = this.predOn();
@@ -4687,6 +4945,9 @@ class Game {
     this.pops.forEach((q, i) => { const a = Array.isArray(s.po) && s.po[i]; q.on = !!a; if (a) { q.s = str(a[0]); q.x = num(a[1]); q.y = num(a[2]); q.t = num(a[3]); } });
     if (this.mode === 'run' && Array.isArray(s.r) && this.run) {
       const r = this.run; r.camX = r._cx0 = num(s.r[0]); if (Array.isArray(s.r[1])) r.got = r.got.map((v, i) => !!s.r[1][i]); r.done = !!s.r[2];
+      if (r.cl && typeof s.r[4] === 'number' && Math.abs(r.ct - s.r[4]) > 0.4) r.ct = s.r[4];       // cloud clock (kept smooth unless way off)
+      if (r.cl && Array.isArray(s.r[5])) { const m = new Map(); for (const a of s.r[5]) if (Array.isArray(a)) m.set(num(a[0]), a);
+        for (const c of r.cl) { if (c.k !== 'c') continue; const a = m.get(c.i); if (a) { c.st = num(a[1]) | 0; c.tt = num(a[2]); } else if (c.st === 2) c.st = 0; } }
       for (const e of r.ents) e.act = false;
       if (Array.isArray(s.r[3])) for (const a of s.r[3]) { const e = Array.isArray(a) && r.ents[num(a[0])]; if (!e) continue;
         e.act = true; e.on = !!a[1]; e.x = e._x0 = num(a[2]); e.y = e._y0 = num(a[3]); e.st = num(a[4]); e.flash = a[5] ? 0.05 : 0; e.cd = num(a[6]); e.t = num(a[7]); }
@@ -4720,8 +4981,8 @@ class Game {
     this.button(650, 360, 300, 88, 'Mode: ' + (MODE_NAME[S.diff] || 'Normal'), () => { S.diff = nextMode(S.diff); this.saveSettings(); this.showBoss(); if (S.diff === 'hard') this.toast('Hard: faster, more shots, and every boss learns a new move!'); }, S.diff === 'hard', 32);
     this.button(490, 560, 300, 80, this.net.host() ? 'Co-op: ' + this.net.gs.map(k => PNAME[k]).join('+') + ' here' : SRV_OK ? 'Co-op (online)' : 'Co-op (2 phones)', () => { this.state = 'coop'; this.typed = ''; this.joining = false; }, this.net.host(), 30);
     this.button(24, 24, 206, 64, 'Setup', () => { this.setup = true; this.eraseArm = 0; }, false, 28);
-    const done = ['run', 'b1', 'b4', 'b2', 'run2', 'b3'].filter(k => SV.clear[k]).length;
-    txt('Coins: ' + SV.coins + '   ·   Levels cleared: ' + done + ' / 6', W / 2, 490, 32, C.gold, 'center', 7);
+    const done = ['run', 'b1', 'b4', 'b2', 'run2', 'b3', 'run3'].filter(k => SV.clear[k]).length;
+    txt('Coins: ' + SV.coins + '   ·   Levels cleared: ' + done + ' / 7', W / 2, 490, 32, C.gold, 'center', 7);
     this.button(1050, 24, 206, 64, this.eraseArm > this.t ? 'Tap again!' : 'New game', () => {
       if (this.eraseArm > this.t) this.newGame();
       else { this.eraseArm = this.t + 3; this.toast('Tap "New game" again to erase your progress.'); }
@@ -4775,7 +5036,7 @@ class Game {
     X.fillStyle = 'rgba(28,16,24,0.45)'; X.fillRect(0, 0, W, H);
     this.panel(190, 60, 900, 600);
     const run = this.mode === 'run';
-    txt(run ? (this.level === 'run2' ? 'FIELD CLEARED!' : 'LANE CLEARED!') : this.boss.koText, W / 2, 130, 72, C.gold, 'center', 12);
+    txt(run ? (this.level === 'run3' ? 'SKY CLEARED!' : this.level === 'run2' ? 'FIELD CLEARED!' : 'LANE CLEARED!') : this.boss.koText, W / 2, 130, 72, C.gold, 'center', 12);
     const P = this.player, mode = ['Mode', MODE_NAME[this.diffName] || 'Normal'];
     const rows = run ? [['Time', this.fmt(this.fightTime)], ['Coins found', this.run.got.filter(Boolean).length + ' / 5'], ['Damage taken', String(P.hits)], ['Parries', String(P.bounces)], mode]
                      : [['Time', this.fmt(this.fightTime)], ['Damage taken', String(P.hits)], ['Parries', String(P.bounces)], ['Specials used', String(P.specials)], mode];
@@ -4798,7 +5059,8 @@ class Game {
     circ(x0 + bw, y, 26); fs(C.pump3, 5); circ(x0 + bw, y - 26, 6); fs(C.moss2, 3);
     circ(x0 + bw * prog, y, 22); fs(C.plum2, 5); circ(x0 + bw * prog, y, 14); fs(C.cream, 3);
     txt(Math.round(prog * 100) + (run ? '% of the way down the lane!' : '% of the way to the harvest!'), W / 2, 380, 40, C.plum2);
-    const tips = run ? (this.level === 'run2' ? ['Moths and hedgehogs flash red before they come at you. Shoot them early.', 'Wide gaps: jump, then double jump at the top. Falling costs 1 HP.']
+    const tips = run ? (this.level === 'run3' ? ['No floor up here: a fall costs 1 HP. Grey clouds blow away soon after you land.', 'Pink clouds bounce you sky-high. Storm clouds flash red, then drop lightning. Step aside!']
+        : this.level === 'run2' ? ['Moths and hedgehogs flash red before they come at you. Shoot them early.', 'Wide gaps: jump, then double jump at the top. Falling costs 1 HP.']
         : ['Look for JUMP signs: a pit is coming. Double jump over long gaps.', 'Rolling logs can\'t be shot. Jump over them, and over the bramble bushes.'])
       : this.stage === 3 ? ['Millstones roll along the ground: jump over them.', 'In the gale, walk against the wind and keep shooting.']
       : this.stage === 4 ? ['Walking into Farmer Gloam hurts, but you can DASH right through him!', 'Red band low: jump the scythe. Red band high: stay on the ground.']
