@@ -533,9 +533,9 @@ const WARN = {
 const MAPW = 2000, MAPH = 1250;
 const MAPN = { house:[300,950], j1:[600,880], shop:[620,690], j2:[900,800], run:[930,1010], b1:[1150,640],
   mole:[800,520], hay:[480,430], bw:[1330,760], be:[1540,720], b2:[1720,470], frog:[1300,1060],
-  run2:[1640,1000], gt:[1715,880], b3:[1790,760], b4:[1215,885], run3:[1580,330], b5:[1792,1138] };
+  run2:[1640,1000], gt:[1715,880], b3:[1790,760], b4:[1215,885], run3:[1580,330], b5:[1792,1138], fair:[720,250] };
 const MAPE = [['house','j1'],['j1','shop'],['j1','j2'],['j2','run'],['j2','b1'],['shop','mole'],['mole','hay'],
-  ['b1','bw'],['bw','be','b1'],['be','b2'],['run','frog'],['be','run2'],['run2','gt'],['gt','b3','run2'],['bw','b4','b1'],['b2','run3','b3'],['run2','b5','b4']];
+  ['b1','bw'],['bw','be','b1'],['be','b2'],['run','frog'],['be','run2'],['run2','gt'],['gt','b3','run2'],['bw','b4','b1'],['b2','run3','b3'],['run2','b5','b4'],['mole','fair']];
   // a third item locks that road until the named level is cleared (bridge, mill gate)
 const RIVER = [[1350,-20],[1420,400],[1435,760],[1470,1100],[1500,1270]];
 const SPOTS = [
@@ -547,6 +547,7 @@ const SPOTS = [
   { id:'run', at:'run', kind:'level', level:'run', label:'GO', name:'Orchard Dash', sub:'Run & gun level. 5 coins are hidden along the lane.' },
   { id:'b1', at:'b1', kind:'level', level:'b1', label:'FIGHT', name:"Gourdon's Patch", sub:'Boss: Lord Gourdon, the grumpy giant pumpkin.' },
   { id:'b4', at:'b4', kind:'level', level:'b4', label:'FIGHT', name:'Hollow Acre', sub:'Boss: Farmer Gloam, a ghost farmer who never stands still.' },
+  { id:'fair', at:'fair', kind:'level', level:'mini', label:'PLAY', name:'Fruit Fair', sub:'Mini-game: catch falling fruit in your basket. Win, then DASH into the prize wheel!' },
   { id:'b5', at:'b5', kind:'level', level:'b5', label:'DIVE', name:'Sunken Bay', sub:'Boss: Mawrick the Deep, a giant whale under the sea. Jump into bubbles to breathe!' },
   { id:'b2', at:'b2', kind:'level', level:'b2', label:'FIGHT', name:'Strawbones Field', sub:'Boss: Baron Strawbones, the night scarecrow.' },
   { id:'run2', at:'run2', kind:'level', level:'run2', label:'GO', name:'Cornfield Chase', sub:'Night run & gun. Watch for moths that dive at you. 5 more coins!' },
@@ -558,7 +559,8 @@ const SPOTS = [
   { id:'mole', at:'mole', kind:'talk', label:'TALK', name:'Old Mole', lines:[
     "Hrrm? A wind-up kid! Coins are tucked along Orchard Dash. Look up high and jump twice.",
     "Bramble sells odd little guns from her wagon. Coins only, no haggling.",
-    "I buried something shiny by the haystack up north. Forgot what. Go have a look!"] },
+    "I buried something shiny by the haystack up north. Forgot what. Go have a look!",
+    "Hear that music up the hill? The Fruit Fair! Catch enough fruit and you get to spin the prize wheel."] },
   { id:'frog', at:'frog', kind:'talk', label:'TALK', name:'Fisher Frog', lines:[
     "Ribbit. The bridge snapped when that big pumpkin started sulking.",
     "Beat Lord Gourdon and the village folk will patch it right up."],
@@ -758,6 +760,10 @@ class Sound {
       case 'buzz': this.tone(660, 0.12, 'sawtooth', 0.025, 120); break;
       case 'superUp': this.tone(180, 0.95, 'sawtooth', 0.05, 900); this.tone(360, 0.95, 'sine', 0.05, 1300); this.noise(0.9, 0.06, 2400); break;
       case 'superGo': this.noise(0.7, 0.4, 700); this.tone(90, 0.7, 'sine', 0.3, -40); this.tone(1320, 0.5, 'square', 0.05, -700); this.tone(660, 0.6, 'triangle', 0.08, 300, t + 0.05); break;
+      case 'catch': this.tone(880, 0.06, 'triangle', 0.08); this.tone(1320, 0.1, 'triangle', 0.06, 0, t + 0.05); break;
+      case 'yuck': this.tone(220, 0.3, 'sawtooth', 0.06, -90); this.noise(0.15, 0.06, 500); break;
+      case 'buzz': this.tone(150, 0.5, 'sawtooth', 0.05, 25); this.tone(155, 0.5, 'square', 0.03, -20); break;
+      case 'tick': this.tone(2200, 0.025, 'square', 0.03); break;
       case 'whale': this.tone(110, 1.1, 'sawtooth', 0.05, -50); this.tone(220, 1.0, 'sine', 0.08, 90); this.tone(165, 0.9, 'triangle', 0.05, -40, t + 0.2); break;
       case 'sonar': for (let i = 0; i < 3; i++) this.tone(1700, 0.04, 'square', 0.05, -400, t + i * 0.07); this.tone(420, 0.3, 'sine', 0.06, 300); break;
       case 'bubble': this.tone(500, 0.12, 'sine', 0.12, 900); this.tone(900, 0.08, 'sine', 0.06, 700, t + 0.05); break;
@@ -929,7 +935,7 @@ class Input {
     circ(bx + j.dx * R * 0.6, by + j.dy * R * 0.6, R * 0.42); X.fillStyle = j.id !== null ? 'rgba(243,233,210,0.7)' : 'rgba(243,233,210,0.35)'; X.fill();
     X.lineWidth = 3; X.strokeStyle = 'rgba(28,16,24,0.6)'; X.stroke();
     const P = g.me();
-    for (const n of ['jump', 'shoot', 'dash', 'special', 'swap']) {
+    for (const n of (g.mode === 'mini' ? ['jump', 'dash'] : ['jump', 'shoot', 'dash', 'special', 'swap'])) {
       const b = L[n], held = this.btns[n].id !== null, on = held || (n === 'shoot' && this.auto);
       const ready = n !== 'special' || P.spark >= 100, r = b.r * (held ? 0.9 : 1);
       const sup = n === 'special' && P.spark >= 500;
@@ -1009,7 +1015,7 @@ class Player {
       if (B.inside && !this._in) { this._in = true; this.x = clamp(this.x - 560, 90, 320) - Math.max(0, g.ps.indexOf(this)) * 70; this.y = GY - 260; this.vy = 0; this.ground = false; }   // ...and out into his belly
       if (!B.inside) this._in = false;
     }
-    const run = g.mode === 'run', lo = run ? g.run.camX + 22 : 34, hi = run ? g.R.len - 30 : g.boss && g.boss.maxX ? g.boss.maxX : g.boss && g.boss.wide ? W - 34 : 815;
+    const run = g.mode === 'run', lo = run ? g.run.camX + 22 : 34, hi = run ? g.R.len - 30 : g.mode === 'mini' ? W - 34 : g.boss && g.boss.maxX ? g.boss.maxX : g.boss && g.boss.wide ? W - 34 : 815;
     this.x = clamp(this.x + (this.vx + (g.wind || 0)) * dt, lo, hi);
     const py = this.y; this.y += this.vy * dt;
     const fy = this.vy >= 0 ? g.floorAt(this.x, py, this.y) : null;     // ground or a platform under the feet
@@ -3225,6 +3231,47 @@ function buildSea(k) {       // Sunken Bay backgrounds, built only when that lev
   });
   return bg;
 }
+// ---- Fruit Fair (mini-game): prize wheel slices and the backdrop ----
+const WHEEL = [{ k:'c1', n:1, col:'#f7c95a' }, { k:'gun', col:'#9fd3f0' }, { k:'c2', n:2, col:'#f59ac0' },
+               { k:'c0', n:0, col:'#b9a9c9' }, { k:'c3', n:3, col:'#9fd36a' }, { k:'item', col:'#f0a04a' }];
+const FAIRL = [[70, 196], [210, 214], [350, 224], [490, 226], [630, 220], [770, 222], [910, 226], [1050, 220], [1190, 202]];   // lanterns on the string
+function buildFair(k) {     // drawn once: dusk sky, ferris-wheel legs, striped tents, lanterns, the wooden stage; and the fruit tree along the top
+  const bg = layer(W, H, k, () => {
+    const g = X.createLinearGradient(0, 0, 0, GY); g.addColorStop(0, '#3a2a5e'); g.addColorStop(0.5, '#b8577a'); g.addColorStop(1, '#f3a865');
+    X.fillStyle = g; X.fillRect(0, 0, W, GY + 10);
+    X.fillStyle = 'rgba(255,240,200,0.8)'; for (let i = 0; i < 18; i++) { circ((i * 211 + 40) % W, 150 + (i * 53) % 120, 1.8); X.fill(); }
+    X.beginPath(); X.moveTo(0, 470); X.quadraticCurveTo(260, 390, 560, 452); X.quadraticCurveTo(860, 520, 1280, 430); X.lineTo(W, GY); X.lineTo(0, GY); X.closePath(); X.fillStyle = '#7a4566'; X.fill();
+    for (const s of [-1, 1]) { X.beginPath(); X.moveTo(250, 300); X.lineTo(250 + s * 92, GY); X.lineWidth = 9; X.strokeStyle = '#4a2a52'; X.stroke(); }
+    const tent = (x, w, h, c1) => {
+      const y = GY - 4, top = y - h * 0.55;
+      X.beginPath(); X.rect(x - w / 2, top, w, h * 0.55); X.fillStyle = '#e9d9b8'; X.fill();
+      X.save(); X.beginPath(); X.rect(x - w / 2, top, w, h * 0.55); X.clip(); X.fillStyle = c1; for (let i = 0; i < 8; i += 2) X.fillRect(x - w / 2 + i * w / 8, top, w / 8, h); X.restore();
+      X.lineWidth = 4; X.strokeStyle = C.ink; X.strokeRect(x - w / 2, top, w, h * 0.55);
+      X.beginPath(); X.moveTo(x - w / 2 - 14, top); X.lineTo(x, y - h); X.lineTo(x + w / 2 + 14, top); X.closePath(); fs(c1, 4);
+      X.beginPath(); X.moveTo(x - 20, y); X.lineTo(x, y - h * 0.38); X.lineTo(x + 20, y); X.closePath(); fs('#3a2232', 3);
+      X.fillStyle = C.ink; X.fillRect(x - 2, y - h - 30, 4, 30);
+      X.beginPath(); X.moveTo(x + 2, y - h - 30); X.lineTo(x + 30, y - h - 22); X.lineTo(x + 2, y - h - 14); X.closePath(); fs(C.gold, 2.5);
+    };
+    tent(560, 150, 190, '#c0573a'); tent(1180, 170, 210, '#4a78a8');
+    X.fillStyle = 'rgba(70,30,80,0.28)'; X.fillRect(0, 280, W, GY - 270);          // a dusky haze over the back
+    X.beginPath(); X.moveTo(-10, 176); for (const [x, y] of FAIRL) X.lineTo(x, y); X.lineTo(W + 10, 184); X.lineWidth = 3; X.strokeStyle = C.ink; X.stroke();
+    FAIRL.forEach(([x, y], i) => { rr(x - 11, y, 22, 28, 8); fs(['#ffd66b', '#f59ac0', '#9fd3f0'][i % 3], 3); X.fillStyle = C.ink; X.fillRect(x - 7, y - 3, 14, 5); });
+    X.fillStyle = '#a0694e'; X.fillRect(0, GY, W, H - GY);                         // the wooden stage
+    X.strokeStyle = '#7a4a30'; X.lineWidth = 3;
+    for (const [y, o] of [[GY + 34, 0], [GY + 70, 60]]) { X.beginPath(); X.moveTo(0, y); X.lineTo(W, y); X.stroke(); for (let x = o; x < W; x += 150) { X.beginPath(); X.moveTo(x, y - 34); X.lineTo(x, y); X.stroke(); } }
+    X.fillStyle = '#c9905e'; X.fillRect(0, GY, W, 9); X.fillStyle = C.ink; X.fillRect(0, GY - 2, W, 4);
+  });
+  const top = layer(W, 150, k, () => {
+    let sd = 7; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    X.lineCap = 'round';
+    for (const [w, c] of [[24, C.ink], [15, '#6b3f2c']]) { X.beginPath(); X.moveTo(-20, 36); X.quadraticCurveTo(400, 96, 700, 44); X.quadraticCurveTo(1000, 0, 1300, 62); X.lineWidth = w; X.strokeStyle = c; X.stroke(); }
+    for (let i = 0; i < 46; i++) { const x = i * 29 + rnd() * 20 - 10, y = 14 + rnd() * 52 * (0.6 + 0.4 * Math.sin(i * 0.7));
+      blob(x, y, 32 + rnd() * 16, 22 + rnd() * 10, 0.08, i, 12); fs(i % 3 ? '#4e7a34' : '#5f8f3a', 4); }
+    for (let i = 0; i < 16; i++) { const x = 40 + i * 80 + rnd() * 30, y = 50 + rnd() * 50; X.strokeStyle = '#6b3f2c'; X.lineWidth = 2.5; X.beginPath(); X.moveTo(x, y - 14); X.lineTo(x, y - 6); X.stroke();
+      circ(x, y, 9); fs(i % 5 === 2 ? C.gold : C.red, 2.5); }
+  });
+  return { k, bg, top };
+}
 function buildMap(k) {      // static part of the world map, drawn once
   return layer(MAPW, MAPH, k, () => {
     let sd = 11; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
@@ -3425,6 +3472,7 @@ class Game {
 
   // ---- flow ----
   start(level) {
+    if ((level || this.level) === 'mini') { this.startMini(); return; }
     this.level = level || this.level || 'b1'; this.startId = (this.startId || 0) + 1;
     this.diffName = this.settings.diff; this.d = DIFF[this.diffName];
     this.mode = RUNS[this.level] ? 'run' : 'boss'; this.R = RUNS[this.level] || RUN;
@@ -3473,11 +3521,11 @@ class Game {
     this.stage = 1; this.boss = this.bosses[0];
     const B = this.boss; B.reset(DIFF[this.settings.diff]); B.st = 'show'; B.sink = 0; B.cy = GY - 128;
   }
-  toTitle() { this.sup = null; this.timers = []; for (const q of this.ps) q.wet = false; this.state = 'title'; this.mode = 'boss'; this.overlay = null; this.eb.clear(); this.pb.clear(); for (const v of this.vines) v.on = false; this.showBoss(); }
+  toTitle() { this.sup = null; this.timers = []; for (const q of this.ps) q.wet = false; if (this.player.I && this.player.I.mini) this.player.I = null; this.state = 'title'; this.mode = 'boss'; this.overlay = null; this.eb.clear(); this.pb.clear(); for (const v of this.vines) v.on = false; this.showBoss(); }
   ensureSea() { const k = this.bgK || 1; if (!this.sea || this.sea.k !== k) this.sea = buildSea(k); }
   ensureMap() { const k = clamp(Math.round(this.sc * this.dpr * 4) / 4, 0.5, 1); if (k !== this.mapK) { this.mapK = k; this.mapBase = buildMap(k); } }
   toMap() {
-    this.sup = null; this.timers = []; for (const q of this.ps) q.wet = false;
+    this.sup = null; this.timers = []; for (const q of this.ps) q.wet = false; if (this.player.I && this.player.I.mini) this.player.I = null;
     this.state = 'map'; this.mode = 'map'; this.overlay = null;
     this.eb.clear(); this.pb.clear(); parts.clear(); for (const v of this.vines) v.on = false; for (const p of this.pops) p.on = false;
     this.input.release(); this.ensureMap();
@@ -3493,6 +3541,7 @@ class Game {
     if (this.state === 'title') { if (this.setup) this.setup = false; else this.toMap(); }
     else if (this.state === 'pause') this.resume();
     else if (this.state === 'map') { if (this.overlay) this.overlayKey(); else this.mapAction(); }
+    else if (this.mode === 'mini' && this.mini && (this.mini.ph === 'done' || this.mini.ph === 'over')) this.toMap();
   }
   pause() { if (this.net.guest()) { if (this.state !== 'coop') this.gMenu = !this.gMenu; return; } if (this.state === 'fight' || this.state === 'ready' || this.state === 'map') { this.prev = this.state; this.state = 'pause'; this.input.release(); } }
   resume() { if (this.state === 'pause') { this.state = this.prev; this.input.release(); } }
@@ -3584,6 +3633,7 @@ class Game {
   }
   mapAction() {
     const sp = this.near; if (!sp || this.overlay || this.state !== 'map') return;
+    if (sp.level === 'mini' && this.net.role) { this.toast('The Fruit Fair is for one player. Leave co-op to play it!'); return; }
     if (this.net.guest() && sp.kind !== 'talk' && sp.kind !== 'shop') { this.toast('Only P1 can start a level. P1 will pick it!'); return; }
     this.sfx.play('click'); this.input.release();
     if (sp.kind === 'talk') this.overlay = { type:'talk', s:sp, i:0 };
@@ -3649,6 +3699,279 @@ class Game {
     o.msg = 'Pleasure doing business! ' + (it.gun ? 'Equip it from the map menu, or swap to it mid-fight.' : it.spec ? 'Your special card now does that move. Change it in Equip.'
       : it.item ? 'It goes in your bag and gets used up when it helps. Leave it home in Equip.' : 'I put it on you already. You can wear one charm at a time; change it in Equip.');
     this.sfx.play('coin');
+  }
+
+  // ---- Fruit Fair: catch falling fruit in a basket on your head; win, then dash into the prize wheel to stop it ----
+  startMini() {
+    const g = this, I = this.input, P = this.player;
+    this.level = 'mini'; this.mode = 'mini'; this.diffName = this.settings.diff; this.d = DIFF[this.diffName];
+    this.startId = (this.startId || 0) + 1; this.wind = 0; this.duo = false; this.setAct([true, false, false]);
+    const k = this.bgK || 1; if (!this.fair || this.fair.k !== k) this.fair = buildFair(k);
+    P.reset(); P.hp = P.maxHp = 3; P.weapon = 0; P.x = 640; P.face = 1;
+    P.I = { mini:true, ay:0, lock:false, shoot:false,              // no shooting here: just run, jump and dash
+      get mx() { return g.mini.stun > 0 ? 0 : I.mx; }, get jumpHeld() { return I.jumpHeld; },
+      take(n) { const v = I.take(n); return g.mini.stun > 0 || n === 'special' || n === 'swap' ? false : v; } };
+    this.pb.clear(); this.eb.clear(); parts.clear(); for (const v of this.vines) v.on = false; for (const p of this.pops) p.on = false;
+    this.sup = null; this.timers = []; this.hitStop = 0; this.shake = 0; this.auraT = 0;
+    const goal = this.diffName === 'easy' ? 15 : this.diffName === 'hard' ? 26 : 20;
+    this.mini = { dur:30, left:30, score:0, goal, fr:[], spT:0.5, stun:0, ph:'play', streak:0, got:0, endT:0, shakeT:0, lastX:0, wheel:null, prize:null, newBest:false };
+    this.input.release(); this.state = 'ready'; this.readyT = 0; this.fightTime = 0; this.endT = 0;
+    this.sfx.play('ready');
+    this.toast('Catch ' + goal + ' points in 30 s! Gold pear +3 · rotten apple -2 · beehive makes you dizzy');
+  }
+  updMini(dt) {
+    const M = this.mini, P = this.player;
+    this.shake = Math.max(0, this.shake - dt * 40);
+    for (const p of this.pops) if (p.on) { p.t -= dt; p.y -= 40 * dt; if (p.t <= 0) p.on = false; }
+    updParts(dt);
+    if (this.hitStop > 0) { this.hitStop -= dt; return; }
+    if (this.state === 'ready') {
+      this.readyT += dt;
+      if (this.readyT >= 1.25 && this.readyT - dt < 1.25) this.sfx.play('fight');
+      if (this.readyT >= 2.1) this.state = 'fight';
+    }
+    this.input.poll();
+    M.stun = Math.max(0, M.stun - dt); M.shakeT = Math.max(0, M.shakeT - dt);
+    P.update(dt, this);
+    if (this.state === 'fight') {
+      if (M.ph === 'play') {
+        this.fightTime += dt; M.left -= dt;
+        if ((M.spT -= dt) <= 0) this.miniDrop();
+        if (M.left <= 0) {
+          M.left = 0; M.endT = 1.7; const S = this.save;
+          if (M.score > (S.fairBest | 0)) { S.fairBest = M.score; M.newBest = true; this.saveGame(); }
+          if (M.score >= M.goal) { M.ph = 'cheer'; this.sfx.play('win'); for (let i = 0; i < 10; i++) puff(rand(100, W - 100), rand(160, 320), 8, ['#f7c95a', '#f59ac0', '#9fd3f0', '#9fd36a'][i % 4], 280, 8, 500); }
+          else { M.ph = 'fail'; this.sfx.play('lose'); }
+        }
+      } else if (M.ph === 'cheer' || M.ph === 'fail') {
+        if ((M.endT -= dt) <= 0) {
+          if (M.ph === 'fail') M.ph = 'over';
+          else {
+            M.ph = 'wheel'; M.wheel = { x:900, y:378, r:150, a:rand(0, TAU), v:8, t:0, seg:-1, dec:6, win:-1 };
+            for (const f of M.fr) puff(f.x, f.y, 5, '#fff3c8', 160, 6, 300); M.fr.length = 0;
+            this.sfx.play('ready'); this.toast('Prize wheel! DASH into it to stop it!');
+          }
+        }
+      } else if (M.ph === 'wheel' || M.ph === 'spin') this.updWheel(dt);
+      else if (M.ph === 'won') { M.wheel.t += dt; if ((M.endT -= dt) <= 0) M.ph = 'done'; }
+    }
+    const bx = P.x, by = P.y - 128;                // the basket's mouth, balanced on Tikko's head
+    for (let i = M.fr.length - 1; i >= 0; i--) {
+      const f = M.fr[i]; f.t += dt;
+      f.vy = Math.min(f.k === 'pear' ? 640 : 520, f.vy + 520 * dt); f.y += f.vy * dt;
+      f.x = clamp(f.x + Math.sin(f.t * 3 + f.s) * f.sw * dt, 40, W - 40); f.ang += f.spin * dt;
+      if (M.ph === 'play' && Math.abs(f.x - bx) < 54 && f.y > by - 30 && f.y < by + 24) { this.miniCatch(f); M.fr.splice(i, 1); continue; }
+      if (f.y > GY - 14) {
+        puff(f.x, GY - 6, 6, { apple:C.red, pear:C.gold, rotten:'#7a6a3a', hive:'#e0a83a' }[f.k], 170, 7, 800);
+        if (M.ph === 'play' && (f.k === 'apple' || f.k === 'pear')) M.streak = 0;
+        M.fr.splice(i, 1);
+      }
+    }
+  }
+  miniDrop() {               // the tree lets go of something
+    const M = this.mini, el = 1 - M.left / M.dur, hard = this.diffName === 'hard', easy = this.diffName === 'easy';
+    M.spT = (0.6 - 0.24 * el) * (hard ? 0.85 : easy ? 1.15 : 1) * rand(0.8, 1.2);
+    const r = Math.random(), bad = hard ? 0.24 : easy ? 0.13 : 0.18, hive = el > 0.15 ? (hard ? 0.1 : 0.07) : 0;
+    const k = r < 0.1 ? 'pear' : r < 0.1 + bad ? 'rotten' : r < 0.1 + bad + hive ? 'hive' : 'apple';
+    let x = rand(70, W - 70); if (Math.abs(x - M.lastX) < 90) x = clamp(x + (x < W / 2 ? 260 : -260), 70, W - 70); M.lastX = x;
+    M.fr.push({ k, x, y:62, vy:k === 'pear' ? 240 : rand(40, 130), t:0, s:rand(0, 6), sw:k === 'hive' ? 70 : 18, ang:rand(-0.4, 0.4), spin:k === 'hive' ? 0 : rand(-2, 2) });
+    M.shakeT = 0.25; puff(x, 70, 3, '#5f8f3a', 120, 6, 400);
+  }
+  miniCatch(f) {
+    const M = this.mini, x = f.x, y = f.y;
+    if (f.k === 'apple' || f.k === 'pear') {
+      const n = f.k === 'pear' ? 3 : 1; M.score += n; M.got++; M.streak++;
+      this.sfx.play('catch'); puff(x, y, 6, f.k === 'pear' ? C.gold : '#fff3c8', 160, 6, 300);
+      if (f.k === 'pear') ring(x, y, C.gold, 50);
+      let s = '+' + n; if (M.streak % 6 === 0) { M.score++; s += ' COMBO!'; this.sfx.play('coin'); ring(x, y, C.cream, 60); }
+      this.pop(s, x, y - 40);
+    } else if (f.k === 'rotten') {
+      M.score = Math.max(0, M.score - 2); M.streak = 0; this.sfx.play('yuck'); this.shake = 5;
+      puff(x, y, 9, '#7a6a3a', 200, 7, 500); this.pop('YUCK! -2', x, y - 40);
+    } else {
+      M.stun = 1.3; M.streak = 0; this.sfx.play('buzz'); this.shake = 9; this.vibrate(80);
+      puff(x, y, 10, '#ffd24a', 240, 6, 200); this.pop('BZZZ! DIZZY', x, y - 40);
+    }
+  }
+  updWheel(dt) {             // spins until you dash into it (a parry!), then slows down and lands on a prize
+    const M = this.mini, Wh = M.wheel, P = this.player, s = TAU / 6;
+    Wh.t += dt; Wh.a = (Wh.a + Wh.v * dt) % TAU;
+    const seg = Math.floor((((-Math.PI / 2 - Wh.a) % TAU) + TAU) % TAU / s);
+    if (seg !== Wh.seg) { Wh.seg = seg; if (M.ph === 'spin') this.sfx.play('tick'); }
+    if (M.ph === 'wheel') {
+      const hy = clamp(Wh.y, P.y - 110, P.y - 10);          // nearest point of Tikko's body to the hub
+      if (P.dashT > 0 && Wh.t > 0.5 && Math.hypot(P.x - Wh.x, hy - Wh.y) < Wh.r + 30) {
+        M.ph = 'spin'; Wh.dec = rand(5.5, 7.5); this.toastT = 0; this.sfx.play('parry'); this.hitStop = 0.12; this.shake = 10; this.vibrate(60);
+        const hx = P.x + P.face * 30, hy = P.y - 50;
+        ring(hx, hy, C.gold, 70); ring(hx, hy, '#ffffff', 40); puff(hx, hy, 12, C.gold, 300, 8); this.pop('PARRY!', P.x, P.y - 150);
+      }
+    } else {
+      Wh.v = Math.max(0, Wh.v - Wh.dec * dt);
+      if (Wh.v <= 0) { Wh.win = seg; M.ph = 'won'; M.endT = 1.5; this.miniPrize(seg); }
+    }
+  }
+  miniPrize(i) {
+    const S = this.save, w = WHEEL[i], M = this.mini; let pr;
+    S.items = S.items || {}; S.bring = S.bring || {}; S.own = S.own || {};
+    if (w.n !== undefined) {
+      S.coins += w.n;
+      pr = w.n ? { ic:w.k, title:'+' + w.n + (w.n > 1 ? ' coins!' : ' coin!'), sub:"Spend them at Bramble's wagon." } : { ic:'c0', title:'No coins...', sub:'Unlucky spin! Win the fair again for another try.' };
+    } else if (w.k === 'gun') {
+      const left = []; WEAPONS.forEach((q, j) => { if (j > 0 && !S.own[q.id]) left.push(j); });
+      if (left.length) { const j = left[(Math.random() * left.length) | 0]; S.own[WEAPONS[j].id] = true;
+        pr = { ic:'gun', gun:j, title:'New gun: ' + WEAPONS[j].name + '!', sub:WEAPONS[j].desc.split(': ')[1] + '. Equip it from the map menu.' }; }
+      else { S.coins += 3; pr = { ic:'c3', title:'+3 coins!', sub:'You already own every gun, so here are coins instead.' }; }
+    } else {
+      const left = ITEMS.filter(it => (S.items[it.id] | 0) < ITEM_MAX);
+      if (left.length) { const it = left[(Math.random() * left.length) | 0]; S.items[it.id] = (S.items[it.id] | 0) + 1; S.bring[it.id] = true;
+        pr = { ic:'item', item:it.id, title:it.name + '!', sub:it.desc + ' It is in your bag now.' }; }
+      else { S.coins += 2; pr = { ic:'c2', title:'+2 coins!', sub:'Your bag is full, so here are coins instead.' }; }
+    }
+    M.prize = pr; this.saveGame();
+    const Wh = M.wheel; this.sfx.play(w.n === 0 ? 'lose' : 'win');
+    if (w.n !== 0) for (let k = 0; k < 6; k++) puff(Wh.x + rand(-130, 130), Wh.y + rand(-130, 130), 8, [C.gold, '#f59ac0', '#9fd3f0'][k % 3], 300, 8, 400);
+  }
+  drawMini(t) {
+    const M = this.mini, P = this.player, k = this.bgK || 1;
+    if (!this.fair || this.fair.k !== k) this.fair = buildFair(k);
+    const F = this.fair;
+    X.drawImage(F.bg, 0, 0, W, H);
+    X.save(); X.translate(250, 300); X.lineWidth = 5; X.strokeStyle = '#4a2a52';             // the ferris wheel turns slowly
+    circ(0, 0, 150); X.stroke(); circ(0, 0, 52); X.stroke();
+    for (let i = 0; i < 8; i++) { const a = t * 0.25 + i * TAU / 8, cx = Math.cos(a) * 150, cy = Math.sin(a) * 150;
+      X.beginPath(); X.moveTo(0, 0); X.lineTo(cx, cy); X.stroke(); rr(cx - 13, cy + 2, 26, 20, 6); X.fillStyle = ['#c0573a', '#4a78a8', '#d9a03a', '#7aa64a'][i % 4]; X.fill(); X.stroke(); }
+    X.restore();
+    for (const [x, y] of FAIRL) { circ(x, y + 14, 24 + Math.sin(t * 3 + x) * 3); X.fillStyle = 'rgba(255,214,120,0.18)'; X.fill(); }
+    const jig = M.shakeT > 0 ? Math.sin(t * 70) * 3 * M.shakeT / 0.25 : 0;
+    X.drawImage(F.top, jig, 0, W, 150);
+    for (const f of M.fr) { const q = clamp(f.y / GY, 0, 1); X.fillStyle = 'rgba(40,20,30,' + (0.12 + 0.25 * q) + ')'; X.beginPath(); X.ellipse(f.x, GY + 5, 10 + 14 * q, 4 + 3 * q, 0, 0, TAU); X.fill(); }   // shadows show where they land
+    if (M.wheel) this.drawPrizeWheel(t);
+    for (const f of M.fr) this.drawFruit(f, t);
+    this.drawActors(t);
+    this.drawBasket(t);
+    if (M.stun > 0) for (let i = 0; i < 3; i++) {   // dizzy stars
+      const a = t * 6 + i * TAU / 3; X.save(); X.translate(P.x + Math.cos(a) * 34, P.y - 160 + Math.sin(a) * 8); X.rotate(t * 4);
+      X.beginPath(); for (let j = 0; j < 10; j++) { const r = j % 2 ? 4 : 10, b = j * Math.PI / 5; X.lineTo(Math.cos(b) * r, Math.sin(b) * r); } X.closePath(); fs(C.gold, 2.5); X.restore();
+    }
+  }
+  drawFruit(f, t) {
+    X.save(); X.translate(f.x, f.y); X.scale(1.25, 1.25); X.rotate(f.ang);
+    if (f.k === 'apple') {
+      circ(0, 2, 20); fs(C.red, 4);
+      X.beginPath(); X.moveTo(0, -16); X.quadraticCurveTo(2, -26, 6, -30); X.lineWidth = 4; X.strokeStyle = '#6b3f2c'; X.stroke();
+      X.beginPath(); X.ellipse(13, -24, 10, 5, -0.5, 0, TAU); fs('#7aa64a', 2.5);
+      X.beginPath(); X.ellipse(-8, -5, 5, 8, 0.5, 0, TAU); X.fillStyle = 'rgba(255,255,255,0.55)'; X.fill();
+    } else if (f.k === 'pear') {          // golden pear: worth 3
+      circ(0, 2, 34 + Math.sin(t * 8) * 3); X.fillStyle = 'rgba(255,214,90,0.35)'; X.fill();
+      X.beginPath(); X.moveTo(0, -24); X.bezierCurveTo(12, -24, 9, -6, 19, 8); X.bezierCurveTo(27, 28, -27, 28, -19, 8); X.bezierCurveTo(-9, -6, -12, -24, 0, -24); fs(C.gold, 4);
+      X.beginPath(); X.moveTo(0, -22); X.lineTo(3, -33); X.lineWidth = 4; X.strokeStyle = '#6b3f2c'; X.stroke();
+      X.beginPath(); X.ellipse(-8, 4, 4, 8, 0.4, 0, TAU); X.fillStyle = 'rgba(255,255,255,0.7)'; X.fill();
+      X.rotate(-f.ang + t * 3); X.strokeStyle = '#fff6c0'; X.lineWidth = 3; for (const a of [0, Math.PI]) { const sx = Math.cos(a) * 30, sy = Math.sin(a) * 30; X.beginPath(); X.moveTo(sx - 6, sy); X.lineTo(sx + 6, sy); X.moveTo(sx, sy - 6); X.lineTo(sx, sy + 6); X.stroke(); }
+    } else if (f.k === 'rotten') {        // rotten apple: -2
+      circ(0, 2, 30); X.fillStyle = 'rgba(140,200,80,0.25)'; X.fill();
+      circ(0, 2, 20); fs('#8a7a42', 4); X.fillStyle = '#4a3a24'; circ(-7, 7, 5); X.fill(); circ(8, -4, 4); X.fill(); circ(4, 13, 3); X.fill();
+      X.beginPath(); X.moveTo(0, -16); X.quadraticCurveTo(-6, -24, -12, -24); X.lineWidth = 4; X.strokeStyle = '#4a3a24'; X.stroke();
+      X.rotate(-f.ang); X.strokeStyle = 'rgba(150,210,90,0.9)'; X.lineWidth = 3;
+      for (const sx of [-10, 6]) { X.beginPath(); X.moveTo(sx, -28); X.quadraticCurveTo(sx + 6, -36, sx, -42); X.quadraticCurveTo(sx - 6, -48, sx, -54); X.stroke(); }
+      const fx = Math.cos(t * 9) * 26, fy = -14 + Math.sin(t * 13) * 10; circ(fx, fy, 3.5); X.fillStyle = C.ink; X.fill();
+      X.fillStyle = 'rgba(255,255,255,0.8)'; X.beginPath(); X.ellipse(fx - 3, fy - 4, 3, 2, -0.5, 0, TAU); X.ellipse(fx + 3, fy - 4, 3, 2, 0.5, 0, TAU); X.fill();
+    } else {                              // beehive: makes you dizzy
+      circ(0, 0, 36); X.lineWidth = 3; X.strokeStyle = 'rgba(255,70,50,' + (0.5 + 0.3 * Math.sin(t * 10)) + ')'; X.stroke();
+      X.fillStyle = C.ink; X.fillRect(-2, -34, 4, 10);
+      for (let i = 0; i < 4; i++) { X.beginPath(); X.ellipse(0, -18 + i * 11, 13 + i * 4 - (i === 3 ? 7 : 0), 7.5, 0, 0, TAU); fs('#e0a83a', 3.5); }
+      circ(0, 8, 5.5); X.fillStyle = '#3a2218'; X.fill();
+      for (let j = 0; j < 2; j++) { const a = t * 8 + j * Math.PI, bx = Math.cos(a) * 30, by = Math.sin(a * 1.3) * 14 - 4;
+        X.fillStyle = 'rgba(255,255,255,0.85)'; X.beginPath(); X.ellipse(bx, by - 5, 3.5, 2.5, 0, 0, TAU); X.fill();
+        X.beginPath(); X.ellipse(bx, by, 6, 4.5, 0, 0, TAU); fs('#ffd24a', 2); X.fillStyle = C.ink; X.fillRect(bx - 1, by - 4, 2.5, 8); }
+    }
+    X.restore();
+  }
+  drawBasket(t) {            // a wicker basket balanced on Tikko's head, with the catch heaped inside
+    const P = this.player, M = this.mini;
+    X.save(); X.translate(P.x, P.y - 96); X.rotate(clamp(P.vx / 340, -1, 1) * -0.08 + (M.stun > 0 ? Math.sin(t * 14) * 0.15 : 0));
+    X.beginPath(); X.ellipse(0, -30, 40, 9, 0, 0, TAU); fs('#5a3a28', 3.5);
+    const heap = [[-18, -32], [18, -32], [0, -36], [-9, -44], [10, -45], [0, -53]];
+    for (let i = 0; i < Math.min(6, M.got); i++) { circ(heap[i][0], heap[i][1], 10); fs(i % 4 === 3 ? C.gold : C.red, 2.5); }
+    X.beginPath(); X.moveTo(-40, -30); X.lineTo(-30, 2); X.quadraticCurveTo(0, 8, 30, 2); X.lineTo(40, -30); X.quadraticCurveTo(0, -20, -40, -30); X.closePath(); fs('#c8904a', 4);
+    X.strokeStyle = '#8a5a3a'; X.lineWidth = 2.5;
+    for (let i = -3; i <= 3; i++) { X.beginPath(); X.moveTo(i * 11, -25); X.lineTo(i * 8.5, 4); X.stroke(); }
+    X.beginPath(); X.moveTo(-36, -13); X.quadraticCurveTo(0, -5, 36, -13); X.stroke();
+    X.beginPath(); X.moveTo(-40, -30); X.quadraticCurveTo(0, -20, 40, -30); X.lineWidth = 6; X.strokeStyle = '#a0694e'; X.stroke();
+    X.restore();
+  }
+  drawPrizeWheel(t) {
+    const M = this.mini, Wh = M.wheel, s = TAU / 6, R = Wh.r, e = Math.min(1, Wh.t * 2.5), k = e < 1 ? e * (1 + 0.3 * Math.sin(e * Math.PI)) : 1;
+    X.lineCap = 'round';
+    for (const [w, c] of [[18, C.ink], [11, '#a0694e']]) { X.beginPath(); X.moveTo(Wh.x - 70, GY + 4); X.lineTo(Wh.x, Wh.y); X.lineTo(Wh.x + 70, GY + 4); X.lineWidth = w; X.strokeStyle = c; X.stroke(); }
+    X.save(); X.translate(Wh.x, Wh.y); X.scale(k, k);
+    circ(0, 0, R + 34); X.fillStyle = 'rgba(255,214,120,' + (0.2 + 0.1 * Math.sin(t * 6)) + ')'; X.fill();
+    circ(0, 0, R + 16); fs('#8a3a4a', 6);
+    for (let i = 0; i < 18; i++) { const a = i * TAU / 18; circ(Math.cos(a) * (R + 8), Math.sin(a) * (R + 8), 5); X.fillStyle = (i + Math.floor(t * 8)) % 2 ? '#fff6c0' : '#f7c95a'; X.fill(); }
+    X.save(); X.rotate(Wh.a);
+    for (let i = 0; i < 6; i++) {
+      X.beginPath(); X.moveTo(0, 0); X.arc(0, 0, R, i * s, (i + 1) * s); X.closePath(); X.fillStyle = WHEEL[i].col; X.fill(); X.lineWidth = 4; X.strokeStyle = C.ink; X.stroke();
+      if (Wh.win === i && Math.floor(t * 8) % 2) { X.fillStyle = 'rgba(255,255,255,0.5)'; X.fill(); }
+      const m = (i + 0.5) * s; X.save(); X.rotate(m); X.translate(R * 0.62, 0); X.rotate(-m - Wh.a); this.wheelIcon(WHEEL[i].k); X.restore();
+    }
+    X.restore();
+    circ(0, 0, 26); fs(C.gold, 5); circ(0, 0, 9); fs(C.cream, 3);
+    X.restore();
+    const py = Wh.y - (R + 12) * k;            // the pointer at the top
+    X.beginPath(); X.moveTo(Wh.x - 22, py - 30); X.lineTo(Wh.x + 22, py - 30); X.lineTo(Wh.x, py + 12); X.closePath(); fs(C.red, 5);
+    if (M.ph === 'wheel' && Wh.t > 0.5) {      // the hint: dash into it!
+      const b = Math.sin(t * 8) * 8, hx = Wh.x - R - 130 + b;
+      txt('DASH INTO IT!', hx - 40, Wh.y - 40, 34, C.cream, 'center', 7);
+      X.beginPath(); X.moveTo(hx + 20, Wh.y - 6); X.lineTo(hx + 56, Wh.y + 14); X.lineTo(hx + 20, Wh.y + 34); X.closePath(); fs(C.gold, 4);
+    }
+  }
+  wheelIcon(k) {             // the picture on each slice (drawn upright around 0,0)
+    if (k[0] === 'c') {
+      const n = +k[1];
+      if (n) { for (let i = n - 1; i >= 0; i--) this.coinIcon((i - (n - 1) / 2) * 14, -8 - i * 3, 18); }
+      else { circ(0, -8, 18); fs('#ddd3e2', 4); X.beginPath(); X.moveTo(-14, 6); X.lineTo(14, -22); X.lineWidth = 5; X.strokeStyle = C.red; X.stroke(); }
+      txt('×' + n, 0, 30, 26, C.cream, 'center', 5);
+    } else if (k === 'gun') {
+      orb(18, '#c9a8f0'); txt('?', 0, 1, 26, C.cream, 'center', 4); txt('GUN', 0, 34, 22, C.cream, 'center', 5);
+    } else {
+      rr(-18, -22, 36, 30, 5); fs('#e5707a', 4); X.fillStyle = C.gold; X.fillRect(-4, -22, 8, 30);
+      for (const s of [-1, 1]) { X.beginPath(); X.ellipse(s * 9, -27, 9, 5, s * 0.5, 0, TAU); fs(C.gold, 2.5); }
+      txt('ITEM', 0, 30, 22, C.cream, 'center', 5);
+    }
+  }
+  drawMiniUI(t) {
+    const M = this.mini; if (!M) return;
+    rr(24, 22, 320, 72, 16); fs(C.cream, 5);
+    circ(62, 58, 18); fs(C.red, 3.5); X.beginPath(); X.moveTo(62, 42); X.lineTo(66, 32); X.lineWidth = 3; X.strokeStyle = '#6b3f2c'; X.stroke();
+    txt(M.score + ' / ' + M.goal, 212, 46, 32, M.score >= M.goal ? '#3f8a2a' : C.ink);
+    rr(98, 68, 230, 14, 7); X.fillStyle = 'rgba(28,16,24,0.2)'; X.fill();
+    const q = clamp(M.score / M.goal, 0, 1); if (q > 0) { rr(98, 68, Math.max(14, 230 * q), 14, 7); X.fillStyle = q >= 1 ? '#7ac74a' : C.pump; X.fill(); }
+    if (M.streak >= 3 && M.ph === 'play') txt('Streak ' + M.streak, 184, 116, 24, C.gold, 'center', 5);
+    const low = M.left <= 5 && M.ph === 'play';
+    rr(W / 2 - 80, 18, 160, 74, 18); fs(low && Math.floor(t * 4) % 2 ? C.red : C.cream, 5);
+    txt(Math.ceil(M.left) + 's', W / 2, 57, 44, low ? C.ink : C.plum2);
+    if (M.ph === 'cheer') { const s = 1 + Math.max(0, 0.35 - (1.7 - M.endT)) * 1.5; X.save(); X.translate(W / 2, 290); X.scale(s, s); txt('YOU DID IT!', 0, 0, 100, C.gold, 'center', 14); X.restore(); txt('Now spin the prize wheel...', W / 2, 370, 34, C.cream, 'center', 6); }
+    if (M.ph === 'fail') txt("TIME'S UP!", W / 2, 290, 100, C.red, 'center', 14);
+    if (M.ph === 'over' || M.ph === 'done') this.drawMiniCard(t);
+  }
+  drawMiniCard(t) {
+    const M = this.mini, S = this.save, win = M.ph === 'done', pr = M.prize;
+    X.fillStyle = 'rgba(28,16,24,0.45)'; X.fillRect(0, 0, W, H);
+    this.panel(240, 70, 800, 560);
+    txt(win ? 'PRIZE!' : 'SO CLOSE!', W / 2, 140, 72, win ? C.gold : C.red, 'center', 12);
+    if (win && pr) {
+      X.save(); X.translate(W / 2, 266); X.scale(1.9, 1.9);
+      if (pr.gun !== undefined) this.drawGunIcon(pr.gun, t); else if (pr.item) this.drawItem(pr.item, t); else this.wheelIcon(pr.ic);
+      X.restore();
+      txt(pr.title, W / 2, 378, 40, C.plum2);
+      this.wrap(pr.sub, 700, 26).slice(0, 2).forEach((l, i) => txt(l, W / 2, 420 + i * 32, 26, C.ink));
+    } else {
+      txt('You got ' + M.score + ' points. You needed ' + M.goal + '.', W / 2, 250, 36, C.ink);
+      txt('Tip: watch the shadows on the stage to see', W / 2, 310, 28, C.plum2);
+      txt('where the fruit will land, and DASH to reach it!', W / 2, 346, 28, C.plum2);
+    }
+    txt('Best catch: ' + (S.fairBest | 0) + ' points' + (M.newBest ? '  (new best!)' : ''), W / 2, 492, 28, C.pump);
+    this.button(290, 524, 330, 80, 'Back to map', () => this.toMap(), true);
+    this.button(660, 524, 330, 80, 'Play again', () => this.startMini());
   }
 
   // ---- run & gun level ----
@@ -3918,6 +4241,7 @@ class Game {
     updLeaves(dt, this.t);
     if (this.state === 'pause' || this.state === 'title' || this.state === 'coop') return;
     if (this.state === 'map') { this.updateMap(dt); return; }
+    if (this.mode === 'mini') { if (this.state === 'ready' || this.state === 'fight') this.updMini(dt); return; }
     if (this.hitStop > 0) { this.hitStop -= dt; return; }
     if (this.sup && this.updSuper(dt)) return;          // the SUPER wind-up holds the whole world still
     this.shake = Math.max(0, this.shake - dt * 40);
@@ -4691,6 +5015,7 @@ class Game {
     }
     if (mapView) this.drawMap(t);
     else if (runView) this.drawRunWorld(t);
+    else if (this.mode === 'mini' && this.mini && this.state !== 'title' && this.state !== 'coop') this.drawMini(t);
     else this.drawBossWorld(t);
     if (mapView || runView || this.mode !== 'boss' || this.stage !== 5) drawLeaves();       // no falling leaves under the sea
     if (!mapView && !runView && this.mode === 'boss') this.drawWarn(t);
@@ -5133,7 +5458,7 @@ class Game {
     X.save(); X.translate(-cx, -cy);
     X.strokeStyle = 'rgba(230,245,250,0.55)'; X.lineWidth = 3;             // river shimmer
     for (let i = 0; i < 14; i++) { const y = ((i * 97 + t * 40) % 1300) - 20, x = 1350 + (y / 1270) * 150 + Math.sin(i) * 20; X.beginPath(); X.moveTo(x - 12, y); X.lineTo(x + 12, y); X.stroke(); }
-    this.drawHollow(t); this.drawSkyport(t); this.drawDock(t); this.drawBridge(t);
+    this.drawHollow(t); this.drawSkyport(t); this.drawDock(t); this.drawFair(t); this.drawBridge(t);
     const label = (s, x, y) => txt(s, x, y, 22, C.cream, 'center', 5);
     // cottage with a clock on the gable
     X.save(); X.translate(250, 880);
@@ -5286,6 +5611,28 @@ class Game {
       X.globalAlpha = open ? 0.9 : 0.55; blob(x, y, 26 - i * 3, 15, 0.08, 40 + i, 12); fs('#f6f3ea', 3); X.globalAlpha = 1; }
     txt('Cloudhop Heights', b[0], b[1] + 52, 22, C.cream, 'center', 5);
   }
+  drawFair(t) {         // Fruit Fair: a striped tent, a little prize wheel and a string of lanterns
+    const x = MAPN.fair[0], y = MAPN.fair[1] - 52;
+    X.save(); X.translate(x, y);
+    X.strokeStyle = C.ink; X.lineWidth = 2.5; X.beginPath(); X.moveTo(-120, -40); X.quadraticCurveTo(0, -4, 120, -40); X.stroke();
+    for (let i = 0; i < 6; i++) { const k = (i + 0.5) / 6, lx = -120 + 240 * k, ly = -40 * ((1 - k) * (1 - k) + k * k) - 4 * k * (1 - k);
+      circ(lx, ly + 8, 12); X.fillStyle = 'rgba(255,214,120,' + (0.25 + 0.15 * Math.sin(t * 4 + i)) + ')'; X.fill(); rr(lx - 6, ly, 12, 15, 5); fs(i % 2 ? '#ffd66b' : '#f59ac0', 2.5); }
+    X.beginPath(); X.rect(-56, -30, 112, 56); fs(C.cream, 4.5);
+    X.save(); X.beginPath(); X.rect(-56, -30, 112, 56); X.clip(); X.fillStyle = C.red; for (let i = 0; i < 7; i += 2) X.fillRect(-56 + i * 16, -30, 16, 56); X.restore();
+    X.lineWidth = 4.5; X.strokeStyle = C.ink; X.strokeRect(-56, -30, 112, 56);
+    X.beginPath(); X.moveTo(-16, 26); X.lineTo(0, -8); X.lineTo(16, 26); X.closePath(); fs('#3a2232', 3);
+    X.beginPath(); X.moveTo(-70, -28); X.lineTo(0, -96); X.lineTo(70, -28); X.closePath(); fs(C.red, 4.5);
+    X.strokeStyle = C.cream; X.lineWidth = 6; for (const s of [-36, 0, 36]) { X.beginPath(); X.moveTo(0, -92); X.lineTo(s, -31); X.stroke(); }
+    X.fillStyle = C.ink; X.fillRect(-2, -124, 4, 30);
+    X.beginPath(); X.moveTo(2, -124); X.lineTo(30, -116 + Math.sin(t * 5) * 3); X.lineTo(2, -106); X.closePath(); fs(C.gold, 2.5);
+    X.save(); X.translate(84, -14); X.rotate(t * 1.5);                  // the prize wheel, spinning
+    for (let i = 0; i < 6; i++) { X.beginPath(); X.moveTo(0, 0); X.arc(0, 0, 24, i * TAU / 6, (i + 1) * TAU / 6); X.closePath(); X.fillStyle = WHEEL[i].col; X.fill(); }
+    circ(0, 0, 24); X.lineWidth = 4; X.strokeStyle = C.ink; X.stroke(); X.restore();
+    X.fillStyle = C.ink; X.fillRect(82, 8, 4, 32); circ(84, -14, 5); fs(C.gold, 2);
+    X.beginPath(); X.moveTo(78, -44); X.lineTo(90, -44); X.lineTo(84, -34); X.closePath(); fs(C.red, 2);
+    X.restore();
+    txt('Fruit Fair', x, y + 80, 22, C.cream, 'center', 5);
+  }
   drawDock(t) {         // Sunken Bay: a pier off Cornfield Chase, and a little brass submarine once Farmer Gloam is laid to rest
     const a = MAPN.run2, b = MAPN.b5, open = !!this.save.clear.b4, ang = Math.atan2(b[1] - a[1], b[0] - a[0]), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (open) {
@@ -5380,12 +5727,13 @@ class Game {
     if (st === 'coop') { this.drawTitle(t); this.ui.length = 0; this.drawCoop(t); return; }
     const mapView = st === 'map' || (st === 'pause' && this.prev === 'map');
     if (mapView) { if (this.net.guest() && st === 'map' && !this.gMenu) this.guestOK = true; this.drawMapUI(t); this.guestOK = false; }
+    else if ((st === 'fight' || st === 'ready' || st === 'pause') && this.mode === 'mini') this.drawMiniUI(t);
     else if (st === 'fight' || st === 'ready' || st === 'pause') {
       this.drawHUD(t); this.drawWeaponCard();
       if (this.mode === 'run') { rr(552, 22, 140, 60, 14); fs(C.cream, 5); this.coinIcon(586, 52, 17); txt(this.run.got.filter(Boolean).length + '/5', 640, 54, 30, C.ink); }
     }
     if (st === 'ready') {
-      const r = this.readyT, word = r < 1.25 ? 'READY?' : this.mode === 'run' ? 'GO!' : 'FIGHT!', k = r < 1.25 ? r : r - 1.25;
+      const r = this.readyT, word = r < 1.25 ? 'READY?' : this.mode !== 'boss' ? 'GO!' : 'FIGHT!', k = r < 1.25 ? r : r - 1.25;
       const s = 1 + Math.max(0, 0.4 - k) * 1.2;
       X.save(); X.translate(W / 2, 300); X.scale(s, s); txt(word, 0, 0, 120, r < 1.25 ? C.cream : C.gold, 'center', 14); X.restore();
     }
@@ -5428,9 +5776,10 @@ class Game {
       txt(sp.name, W / 2, 180, 56, C.pump, 'center', 9);
       this.wrap(sp.sub, 660, 30).forEach((l, i) => txt(l, W / 2, 250 + i * 38, 30, C.ink));
       const g = S.clear[lv];
-      txt(g ? 'Best grade: ' + g : 'Not cleared yet', W / 2, 340, 34, C.plum2);
+      if (lv === 'mini') { txt('Best catch: ' + (S.fairBest | 0) + ' points', W / 2, 340, 34, C.plum2); txt('Prizes: coins, a new gun or an item!', W / 2, 386, 30, C.ink); }
+      else { txt(g ? 'Best grade: ' + g : 'Not cleared yet', W / 2, 340, 34, C.plum2);
       if (RUNS[lv]) { const n = (S[COINKEY[lv]] || []).filter(Boolean).length; txt('Coins found: ' + n + ' / 5', W / 2, 386, 30, C.ink); }
-      else txt(S.paid[lv] ? 'Reward already collected' : 'First win reward: 3 coins', W / 2, 386, 30, C.ink);
+      else txt(S.paid[lv] ? 'Reward already collected' : 'First win reward: 3 coins', W / 2, 386, 30, C.ink); }
       this.button(330, 460, 300, 88, "Let's go!", () => this.enterLevel(lv), true);
       this.button(650, 460, 300, 88, 'Not now', () => { this.overlay = null; });
     } else if (o.type === 'shop') this.drawShop(t);
