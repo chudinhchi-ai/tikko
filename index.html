@@ -118,7 +118,7 @@ const SRV_DEFAULT = 'wss://tikko-coop.onrender.com';
 const SRV_OK = typeof WebSocket === 'function' && !window.claude;
 // keys sent over the network for each player (the host runs the game, the guest draws it)
 const MOVEK = new Set(['x','y','face','vx','vy','ground','dashT','spinT','spinDur','shooting','aimX','aimY','walk','sx','sy','shY']);
-const PK = ['x','y','face','vx','vy','ground','inv','dashT','spinT','spinDur','specT','shooting','aimX','aimY','dead','hp','weapon','spark','walk','sx','sy','shY','revT','hits','bounces','specials','shield','block','pepT', 'ghost', 'comet', 'o2', 'wet'];
+const PK = ['x','y','face','vx','vy','ground','inv','dashT','spinT','spinDur','specT','shooting','aimX','aimY','dead','hp','weapon','spark','walk','sx','sy','shY','revT','hits','bounces','specials','shield','block','pepT', 'ghost', 'comet', 'o2', 'wet', 'feather', 'supT'];
 const BKEYS = new Map();
 function bossKeys(B) {      // the boss fields shared with the guest, in a fixed order
   if (!BKEYS.has(B.constructor)) { const o = new B.constructor(); o.reset(DIFF.normal); BKEYS.set(B.constructor, Object.keys(o).filter(k => typeof o[k] !== 'object')); }
@@ -135,6 +135,7 @@ class NetInput {
     this.mx = n(a[0], -1, 1); this.ay = n(a[1], -1, 1); this.lock = !!a[2]; this.jumpHeld = !!a[3]; this.shoot = !!a[4];
     ['jump', 'dash', 'special', 'swap'].forEach((k, i) => { if (this.last) { const n = clamp(Math.round((+a[5 + i] || 0) - (+this.last[5 + i] || 0)), 0, 3); if (n) this.q[k] = Math.min(3, (this.q[k] | 0) + n); } });
     this.mv = a.length > 14 && Array.isArray(a[14]) ? a[14] : null;     // where the guest's own phone says its hero is
+    this.rep = a.length > 15 && Array.isArray(a[15]) && a[15].length >= 6 ? a[15] : null;   // what hit it, as its own phone saw it
     this.last = a;
     if (a.length > 9) this.spec = SPECIALS[n(a[9], 0, SPECIALS.length - 1)].id;
     this.bag = a.length > 10 ? n(a[10], 0, (1 << ITEMS.length) - 1) : 0;
@@ -1041,6 +1042,7 @@ class Player {
     if (this.shooting && this.fire <= 0) g.fireWeapon(this);
   }
   hurt(g) {
+    if (this._remote && !g._netHurt) return;        // co-op: a guest's own phone judges its hero's hits (see guestJudge)
     if (this.inv > 0 || this.dead || this.shield > 0) return;
     if (this.supT > 0 || (this.ghost && (this.dashT > 0 || this.ghostT > 0))) return;    // mid-super, or a mist dash
     if (this.block > 0) {                 // Tin Lid item soaks up this hit
@@ -2088,14 +2090,11 @@ class Boss4 extends Boss {
   }
   blade(g, x, dir, high) {            // only the scythe hurts during a rush: the ghostly body passes through
     const y = high ? GY - 128 : GY - 36;
-    for (const Q of g.players()) {
-      if (Q.dead || Q.inv > 0) continue;
-      if (g.hitsPlayer(x + dir * BLX, y, 36, Q) || g.hitsPlayer(x + dir * (BLX - 55), y, 30, Q)) Q.hurt(g);
-    }
+    g.zoneC(x + dir * BLX, y, 36); g.zoneC(x + dir * (BLX - 55), y, 30);
   }
   stomp(g) {                          // landing: shake, hurt anyone under him, two ground waves run out both ways
     g.shake = 14; g.sfx.play('slam'); g.vibrate(30); puff(this.cx, GY, 12, '#5a4a5e', 320, 9, 900); ring(this.cx, GY - 20, '#9dffcf', 70);
-    for (const Q of g.players()) if (!Q.dead && Q.inv <= 0 && Math.abs(Q.x - this.cx) < 105 && Q.y > GY - 90) Q.hurt(g);
+    g.zone(this.cx - 105, this.cx + 105, GY - 90, 9999, 0);
     for (const s of [-1, 1]) {
       const p = g.eb.get(); if (!p) continue;
       p.kind = 'gwave'; p.x = this.cx + s * 70; p.y = GY - 22; p.vx = s * 470 * g.d.spd; p.vy = 0; p.r = 22; p.t = 0; p.tel = 0; p.ang = 0; p.st = ''; p.golden = false;
@@ -2103,10 +2102,7 @@ class Boss4 extends Boss {
   }
   touch(g) {                          // walking into him hurts, unless you DASH through (he is a ghost, after all)
     if (this.dead || this.alpha < 0.6 || this.hy > 60 || !TOUCH4.has(this.st)) return;
-    for (const Q of g.players()) {
-      if (Q.dead || Q.inv > 0 || Q.dashT > 0) continue;
-      if (Math.abs(Q.x - this.cx) < 50 && Q.y - 58 < this.cy + 190 && Q.y > this.cy - 150) Q.hurt(g);
-    }
+    g.zone(this.cx - 50, this.cx + 50, this.cy - 150, this.cy + 248, 1);      // (a dash slips through)
   }
   startRush(g, high, n, trail) {
     const P = g.target(); this.dir = P.x < this.cx ? -1 : 1;
@@ -2473,7 +2469,7 @@ class Boss5 extends Boss {
   slam(g) {              // the tail lands: anyone under it is hit, and two swells roll out along the seabed
     g.shake = 16; g.sfx.play('slam'); g.vibrate(50);
     puff(this.tailX, GY - 6, 14, '#cbb486', 340, 10, 900); ring(this.tailX, GY - 30, 'rgba(190,250,255,0.9)', 110);
-    for (const Q of g.players()) if (!Q.dead && Q.inv <= 0 && Math.abs(Q.x - this.tailX) < 145 && Q.y > GY - 170) Q.hurt(g);
+    g.zone(this.tailX - 145, this.tailX + 145, GY - 170, 9999, 0);
     for (const s of [-1, 1]) { const p = this.fx(g, 'swell'); if (!p) continue; p.x = this.tailX + s * 150; p.y = GY - 24; p.vx = s * 470 * g.d.spd; p.r = 24; }
   }
   spots(g, n, gap, lo, hi) {   // n places on the floor: one under a hero, the rest spread out
@@ -2632,7 +2628,7 @@ class Boss5 extends Boss {
     if (!this.inside) {
       this.jaw += (jt - this.jaw) * Math.min(1, dt * 8); this.lift += (lt - this.lift) * Math.min(1, dt * 6);
       this.maxX = Math.min(760, Math.round(this.cx - 290));
-      if (st === 'ram' || st === 'ramHold') for (const Q of g.players()) if (!Q.dead && Q.inv <= 0 && Q.x > this.cx - 305) Q.hurt(g);
+      if (st === 'ram' || st === 'ramHold') g.zone(this.cx - 305, 99999, -99999, 99999, 0);
     } else this.maxX = 800;
     if (st !== 'beatUp') this.beat = Math.max(0, this.beat - dt * 3);
     this.orbX = this.inside ? this.cx : this.cx - 260; this.orbY = this.inside ? this.cy : GY - 200;
@@ -4048,7 +4044,7 @@ class Game {
     for (const Q of PS) {
       if (Q.ground) { const sy = this.safeAt(Q.x, Q.y); if (sy !== null) { Q.lastSafe = Q.x; Q.lastSafeY = sy; } }
       if (!Q.dead && Q.y > H + 60) {                   // fell in a pit: lose 1 HP, pop back up
-        Q.inv = 0; Q.hurt(this);
+        Q.inv = 0; this._netHurt = true; Q.hurt(this); this._netHurt = false;
         if (!Q.dead) { const sp = this.safeSpot(Q); Q.x = sp[0]; Q.y = sp[1] - (this.R.sky ? 220 : 260); Q.vy = 0; Q.onCl = null; Q.tp = (Q.tp | 0) + 1; }
       }
     }
@@ -4092,13 +4088,13 @@ class Game {
         } else if (e.st === 1) { e.cd -= dt; if (e.cd <= 0) { e.st = 2; e.cd = 0.35; this.sfx.play('zap'); this.shake = Math.max(this.shake, 6); } }
         else {
           e.cd -= dt;
-          for (const Q of PS) if (!Q.dead && Q.inv <= 0 && Math.abs(Q.x - e.x) < 34 && Q.y > e.y + 20) Q.hurt(this);
+          for (const Q of PS) if (!Q.dead && !Q._remote && Q.inv <= 0 && Math.abs(Q.x - e.x) < 34 && Q.y > e.y + 20) Q.hurt(this);
           if (e.cd <= 0) { e.st = 0; e.cd = 1.7 / d.spd; }
         }
       } else if (e.type === 'sprout') {                 // turret plant that lobs seeds
         if (Math.abs(L.x - e.x) < 950 && !L.dead) { e.cd -= dt; if (e.cd <= 0) { e.cd = 2.3 / d.spd; this.runSeed(e); } }
       } else if (e.type === 'puff') {
-        for (const Q of PS) if (!Q.dead && (Q.dashT > 0 || Q.bounceT > 0) && this.hitsPlayer(e.x, e.y, e.r + (Q.feather ? 42 : 26), Q)) { Q.bounce(this, e); e.cd = 3; break; }
+        for (const Q of PS) if (!Q.dead && !Q._remote && (Q.dashT > 0 || Q.bounceT > 0) && this.hitsPlayer(e.x, e.y, e.r + (Q.feather ? 42 : 26), Q)) { Q.bounce(this, e); e.cd = 3; break; }
         continue;
       } else if (e.type === 'coin') {
         if (PS.some(Q => !Q.dead && this.hitsPlayer(e.x, e.y, e.r, Q))) {
@@ -4108,7 +4104,7 @@ class Game {
         continue;
       }
       if (e.x < r.camX - 220) { e.on = false; continue; }
-      for (const Q of PS) if (!Q.dead && Q.inv <= 0 && this.hitsPlayer(e.x, this.entY(e), e.r * 0.85, Q)) { Q.hurt(this); break; }
+      for (const Q of PS) if (!Q.dead && !Q._remote && Q.inv <= 0 && this.hitsPlayer(e.x, this.entY(e), e.r * 0.85, Q)) { Q.hurt(this); break; }
     }
     if (!r.done && !L.dead && L.x >= this.R.gate) { r.done = true; r.doneT = 1.3; for (const Q of PS) Q.inv = 99; this.sfx.play('win'); this.pop('MADE IT!', L.x, L.y - 120); }
     if (r.done) { r.doneT -= dt; if (r.doneT <= 0 && this.state === 'fight') this.onWin(); }
@@ -4452,7 +4448,7 @@ class Game {
     this.flashT = now;
     ring(x, y, C.gold, 80); ring(x, y, '#fff6c0', 46);
     puff(x, y, 16, C.gold, 520, 7, 900); puff(x, y, 8, '#fffbe8', 300, 5, 300);
-    const N = this.net; if (N.role === 'host') { N.pf = N.pf || []; N.pfId = (N.pfId | 0) + 1; N.pf.push([N.pfId, Math.round(x), Math.round(y)]); if (N.pf.length > 6) N.pf.shift(); }
+    const N = this.net; if (N.role === 'host' && !this._netHurt) { N.pf = N.pf || []; N.pfId = (N.pfId | 0) + 1; N.pf.push([N.pfId, Math.round(x), Math.round(y)]); if (N.pf.length > 6) N.pf.shift(); }
   }
   drawParryFx(runView) {
     const now = performance.now(), ox = runView && this.run ? this.run.camX : 0;
@@ -4474,6 +4470,20 @@ class Game {
       X.restore();
     }
     X.globalAlpha = 1;
+  }
+  // A spot that hurts right now (a swing, a stomp, a slam). Heroes on this phone are checked at once; in co-op the spot
+  // also goes out with the next snapshot, and each guest's phone checks its own hero against it, in step with its screen.
+  zone(x0, x1, ya, yb, nd) { this.hazard([0, x0, x1, ya, yb, nd ? 1 : 0]); }
+  zoneC(x, y, r) { this.hazard([1, x, y, r]); }
+  hazard(z) {
+    for (const Q of this.players()) if (!Q._remote && this.inZone(z, Q)) Q.hurt(this);
+    const N = this.net; if (this.duo && N.host()) { const L = N.hz || (N.hz = []); if (L.length < 10) L.push(z.map(v => Math.round(v))); }
+  }
+  inZone(z, Q) {
+    if (!Array.isArray(z) || Q.dead || Q.inv > 0) return false;
+    const n = i => +z[i] || 0;
+    if (z[0] === 1) return this.hitsPlayer(n(1), n(2), n(3), Q);
+    return Q.x > n(1) && Q.x < n(2) && Q.y > n(3) && Q.y < n(4) && !(z[5] && Q.dashT > 0);
   }
   hitsPlayer(x, y, r, P) {
     P = P || this.player; const bx = clamp(x, P.x - 15, P.x + 15), by = clamp(y, P.y - 58, P.y - 4);
@@ -4546,7 +4556,7 @@ class Game {
           const h = p.t < up ? p.t / up : p.t < T ? 1 : Math.max(0, 1 - (p.t - T) / dn);
           p.y = GY - (eel ? 270 : 360) * h;
           if (p.t > T + dn) { p.on = false; continue; }
-          if (h > 0.3) for (const Q of this.players()) if (!Q.dead && Q.inv <= 0 && Math.abs(Q.x - p.x) < (eel ? 34 : 40) && Q.y > p.y + 12) { Q.hurt(this); break; }
+          if (h > 0.3) for (const Q of this.players()) if (!Q.dead && !Q._remote && Q.inv <= 0 && Math.abs(Q.x - p.x) < (eel ? 34 : 40) && Q.y > p.y + 12) { Q.hurt(this); break; }
           continue;
         }
         case 'crow':
@@ -4603,7 +4613,7 @@ class Game {
       }
       if (!p.on || p.tel > 0) continue;
       for (const Q of this.players()) {
-        if (Q.dead) continue;
+        if (Q.dead || Q._remote) continue;
         if (p.golden && (Q.dashT > 0 || Q.bounceT > 0) && this.hitsPlayer(p.x, p.y, p.r + (Q.feather ? 42 : 26), Q)) { Q.bounce(this, p); break; }
         if (Q.inv <= 0 && this.hitsPlayer(p.x, p.y, p.r * 0.8, Q)) { Q.hurt(this); if (!PIERCE.has(p.kind)) p.on = false; break; }
       }
@@ -6110,6 +6120,7 @@ class Game {
       s.sv = { c:this.save.clear, mc:this.save.mapCoin ? 1 : 0, co:this.save.coins };
     } else {
       s.p = this.ps.slice(0, this.duo && this.act[2] ? 3 : 2).map(q => PK.map(k => rnd2(q[k])));
+      if (N.hz && N.hz.length) { s.hz = N.hz; N.hz = []; }
       const B = this.boss; s.b = bossKeys(B).map(k => rnd2(B[k]));
       s.v = this.vines.filter(v => v.on).map(v => [Math.round(v.x), v.st, rnd2(v.t), Math.round(v.h), Math.round(v.H), rnd2(v.warn)]);
       s.e = []; this.eb.a.forEach((p, i) => { if (p.on) s.e.push([p.kind, Math.round(p.x), Math.round(p.y), p.r, rnd2(p.ang), p.golden ? 1 : 0, rnd2(p.tel), rnd2(p.tel0), p.st || '', Math.round(p.vx), Math.round(p.vy), p.crow ? 1 : 0, rnd2(p.t), i]); });
@@ -6131,7 +6142,10 @@ class Game {
   // Anything that knocks it about (a hit, a bounce, a pit, going down) bumps Q.tp, and P1's phone moves it on its own
   // until the guest's phone has taken that knock in (its reports carry the tp it has seen).
   followGuest(Q, I, dt) {
+    const ku = Q.keyUp, own = Q._remote = !!(I.rep && I.mv) && !Q.dead && (this.state === 'fight' || this.state === 'ready');
+    const took = own && this.takeReport(Q, I);
     const sig = Q.hp + '|' + Q.bounces + '|' + Q.dead + '|' + Q.block + '|' + Q.keyUp;
+    if (took && !Q.dead && Q.keyUp === ku) Q._sig = sig;     // the guest's phone already showed this knock itself: no need to move it back
     if (Q._sig !== undefined && sig !== Q._sig) Q.tp = (Q.tp | 0) + 1;
     Q._sig = sig;
     const mv = I.mv, num = v => (typeof v === 'number' && isFinite(v)) ? v : 0;
@@ -6141,6 +6155,29 @@ class Game {
     Q.x = clamp(num(mv[0]) + num(mv[2]) * a, lo, hi); Q.vx = num(mv[2]); Q.face = num(mv[4]) < 0 ? -1 : 1; Q.ground = !!mv[5];
     Q.y = clamp(Q.ground ? num(mv[1]) : num(mv[1]) + num(mv[3]) * a, -600, H + 400); Q.vy = num(mv[3]);
     Q.dashT = num(mv[6]); Q.spinT = num(mv[7]); Q.spinDur = num(mv[8]) || 0.42; if (Q.ground) { Q.airJumps = Q.maxAir; Q.airDash = true; }
+  }
+  // What a guest's phone says happened to its own hero (it checks against the world exactly as its screen shows it):
+  // [hits, parries, last hit shot, last parried shot (or -2 - run foe), their kinds]. P1's phone carries them out.
+  takeReport(Q, I) {
+    const r = I.rep, c = v => Math.max(0, +v | 0), h = c(r[0]), b = c(r[1]), seen = I.repSeen;
+    I.repSeen = [h, b];
+    if (!seen || h < seen[0] || b < seen[1]) return false;         // first word from this phone (or a new one): start counting here
+    const dh = Math.min(2, h - seen[0]), db = Math.min(2, b - seen[1]), str = v => String(v || '').slice(0, 12);
+    if (!dh && !db) return false;
+    this._netHurt = true;
+    for (let i = 0; i < db; i++) {
+      const id = +r[3] | 0; let p = null;
+      if (id >= 0) { const q = this.eb.a[id]; if (q && q.on && q.golden && q.kind === str(r[5])) p = q; }
+      else if (id <= -2 && this.mode === 'run' && this.run) { const e = this.run.ents[-2 - id]; if (e && e.on && e.type === 'puff') { p = e; e.cd = 3; } }
+      Q.bounce(this, p || { x: Q.x, y: Q.y - 40, on: false });
+    }
+    for (let i = 0; i < dh; i++) {
+      const id = +r[2] | 0, p = id >= 0 ? this.eb.a[id] : null;
+      Q.inv = 0; Q.hurt(this);
+      if (p && p.on && p.kind === str(r[4]) && !PIERCE.has(p.kind)) p.on = false;
+    }
+    this._netHurt = false;
+    return true;
   }
   guestSetup(level, diff) {     // build the same level locally so the snapshot has something to fill in
     this.level = level; this.diffName = DIFF[diff] ? diff : 'normal'; this.d = DIFF[this.diffName];
@@ -6167,8 +6204,9 @@ class Game {
     const gun = own(this.settings.weapon | 0) ? this.settings.weapon | 0 : 0, ch = M.charm && M.own && M.own[M.charm] ? CHARMS.findIndex(c => c.id === M.charm) + 1 : 0;
     const inp = [I.mx, I.ay, I.lock ? 1 : 0, I.jumpHeld ? 1 : 0, I.shoot ? 1 : 0].concat(N.cnt, [Math.max(0, SPECIALS.findIndex(q => q.id === this.mySpec())), this.myBag(), gun, ch, guns]);
     const me = this.ps[N.slot];
-    if (me && this.predOn() && !me.dead) inp.push([Math.round(me.x), Math.round(me.y), Math.round(me.vx), Math.round(me.vy), me.face, me.ground ? 1 : 0, rnd2(me.dashT), rnd2(Math.min(me.spinT, 9)), rnd2(me.spinDur), 0, this.myTp | 0]);
-    const key = inp.join(), cKey = N.cnt.join(), now2 = performance.now();
+    const Rp = N.rep || (N.rep = [0, 0, -1, -1, '', '']);
+    if (me && this.predOn() && !me.dead) inp.push([Math.round(me.x), Math.round(me.y), Math.round(me.vx), Math.round(me.vy), me.face, me.ground ? 1 : 0, rnd2(me.dashT), rnd2(Math.min(me.spinT, 9)), rnd2(me.spinDur), 0, this.myTp | 0], Rp.slice());
+    const key = JSON.stringify(inp), cKey = N.cnt.join() + '|' + Rp[0] + ',' + Rp[1], now2 = performance.now();
     if (key !== N.sentIn && N.r && (cKey !== N.sentCnt || now2 - (N.inT || 0) > 30)) { N.sentIn = key; N.sentCnt = cKey; N.inT = now2; N.r.presence({ i: inp }).catch(() => {}); }
     this.sfx.music(this.settings.sound && N.ok && (this.state === 'fight' || this.state === 'ready' || this.state === 'map'));
     const pd = N.peerData(), s0 = pd && pd.s;
@@ -6182,6 +6220,50 @@ class Game {
     }
     if (this.mode === 'run' && this.run && (this.state === 'fight' || this.state === 'ready')) { const me = this.ps[N.slot]; this.gStub && (this.gStub._fp = null); this.stepClouds(dt, this.predOn() && me ? [me] : []); }
     this.guestStep(dt, fresh);
+    this.guestJudge(dt);
+  }
+  // The guest's own hero is judged here, on the guest's phone, against the boss, shots and foes exactly where this
+  // screen shows them - so a shot you saw yourself dodge can't hit you from where you stood a moment ago.
+  // What happens is sent to P1's phone (N.rep), which takes the HP, items and the shot away.
+  guestJudge(dt) {
+    const N = this.net, q = this.ps[N.slot], jb = N.jb, zs = jb && jb.hz;
+    this.gInv = Math.max(0, (this.gInv || 0) - dt);
+    if (!q || q.dead || !this.predOn() || (this.sup && this.sup.ph === 'charge')) { if (zs) zs.length = 0; return; }
+    q.inv = Math.max(q.inv, this.gInv);
+    const safe = () => q.inv > 0 || q.shield > 0 || q.supT > 0 || (q.ghost && (q.dashT > 0 || q.ghostT > 0));
+    if (zs) { for (const z of zs) if (!safe() && this.inZone(z, q)) this.gHurt(q, -1, '', null); zs.length = 0; }
+    for (const p of this.eb.a) {
+      if (!p.on || p.tel > 0 || p.kind === 'bubble') continue;
+      if (p.kind === 'eel' || p.kind === 'geyser') {
+        const eel = p.kind === 'eel', T = eel ? 1.3 : 0.75, up = eel ? 0.2 : 0.12, dn = eel ? 0.25 : 0.3;
+        const h = p.t < up ? p.t / up : p.t < T ? 1 : Math.max(0, 1 - (p.t - T) / dn);
+        if (h > 0.3 && !safe() && Math.abs(q.x - p.x) < (eel ? 34 : 40) && q.y > p.y + 12) this.gHurt(q, -1, '', null);
+        continue;
+      }
+      if (p.golden && (q.dashT > 0 || q.bounceT > 0) && this.hitsPlayer(p.x, p.y, p.r + (q.feather ? 42 : 26), q)) { this.gParry(q, p, p.id, p.kind); continue; }
+      if (!safe() && this.hitsPlayer(p.x, p.y, p.r * 0.8, q)) this.gHurt(q, PIERCE.has(p.kind) ? -1 : p.id, p.kind, p);
+    }
+    if (this.mode === 'run' && this.run) this.run.ents.forEach((e, i) => {
+      if (!e.on || !e.act || e.type === 'coin') return;
+      if (e.type === 'puff') { if ((q.dashT > 0 || q.bounceT > 0) && this.hitsPlayer(e.x, e.y, e.r + (q.feather ? 42 : 26), q)) this.gParry(q, e, -2 - i, 'puff'); return; }
+      if (safe()) return;
+      if (e.type === 'storm' && e.st === 2 && Math.abs(q.x - e.x) < 34 && q.y > e.y + 20) { this.gHurt(q, -1, '', null); return; }
+      if (this.hitsPlayer(e.x, this.entY(e), e.r * 0.85, q)) this.gHurt(q, -1, '', null);
+    });
+  }
+  gHurt(q, id, kind, p) {
+    const R = this.net.rep; R[0]++; R[2] = id; R[4] = kind;
+    this.gInv = 1; q.inv = Math.max(q.inv, 1);
+    if (p && id >= 0) { p.on = false; (this.gGone || (this.gGone = new Map())).set(id, [kind, performance.now()]); }
+    if (q.block > 0) { this.sfx.play('bounce'); return; }            // Tin Lid: P1's phone uses it up
+    q.vy = -420; q.ground = false; q.dashT = 0;
+    this.shake = 10; this.sfx.play('hit'); this.vibrate(90); puff(q.x, q.y - 30, 10, C.ink, 260, 8);
+  }
+  gParry(q, p, id, kind) {
+    const R = this.net.rep; R[1]++; R[3] = id; R[5] = kind;
+    q.vy = -820; q.noCut = true; q.ground = false; q.airDash = true; q.bounceT = 0; q.spinT = 0; q.airJumps = q.maxAir; q.dashT = 0; q.dashCd = 0;
+    p.on = false; if (id >= 0) (this.gGone || (this.gGone = new Map())).set(id, [kind, performance.now()]);
+    this.sfx.play('parry'); this.vibrate(40); this.parryFx(p.x, p.y);
   }
   // Snapshots reach a phone in bursts (mobile data is like that). Showing each one the moment it lands makes the boss
   // and the shots stutter, so the guest keeps a small queue and shows them at the pace P1's phone made them,
@@ -6189,10 +6271,11 @@ class Game {
   jbuf() {
     const N = this.net;
     if (N.jb && N.jb.r === N.r) return N.jb;
-    const jb = N.jb = { r: N.r, q: [], offs: [], seen: new WeakSet(), D: 60,
+    const jb = N.jb = { r: N.r, q: [], offs: [], seen: new WeakSet(), D: 60, hz: [],
+      take(s) { if (s && Array.isArray(s.hz)) for (const z of s.hz) if (jb.hz.length < 30) jb.hz.push(z); return s; },
       add(s) {
         if (!s || typeof s !== 'object' || jb.seen.has(s)) return; jb.seen.add(s);
-        if (typeof s.ht !== 'number') { jb.q.length = 0; jb.q.push(s); return; }
+        if (typeof s.ht !== 'number') { jb.q.forEach(jb.take); jb.q.length = 0; jb.q.push(s); return; }
         const now = performance.now(); jb.offs.push([now, now - s.ht]);
         while (jb.offs.length > 2 && now - jb.offs[0][0] > 4000) jb.offs.shift();
         let mn = Infinity; for (const o of jb.offs) mn = Math.min(mn, o[1]); jb.min = mn;
@@ -6204,10 +6287,10 @@ class Game {
       pick(latest) {
         jb.add(latest);
         if (!jb.q.length) return null;
-        if (typeof jb.q[0].ht !== 'number') return jb.q.shift();
+        if (typeof jb.q[0].ht !== 'number') return jb.take(jb.q.shift());
         const t = jb.now(); let out = null;
-        while (jb.q.length && jb.q[0].ht <= t) out = jb.q.shift();
-        if (!out && jb.q.length > 12) out = jb.q.shift();      // way behind: catch up
+        while (jb.q.length && jb.q[0].ht <= t) out = jb.take(jb.q.shift());
+        if (!out && jb.q.length > 12) out = jb.take(jb.q.shift());      // way behind: catch up
         if (out) jb.cur = out;
         return out;
       },
@@ -6349,7 +6432,9 @@ class Game {
     this.vines.forEach((v, i) => { const a = Array.isArray(s.v) && s.v[i]; v.on = !!a; if (a) { v.x = num(a[0]); v.st = str(a[1]); v.t = num(a[2]); v.h = num(a[3]); v.H = num(a[4]); v.warn = num(a[5]); } });
     this.eb.clear(); if (Array.isArray(s.e)) for (const a of s.e) { const p = this.eb.get(); if (!p || !Array.isArray(a)) break;
       Object.assign(p, { kind:str(a[0]), x:num(a[1]), y:num(a[2]), r:num(a[3]), ang:num(a[4]), golden:!!a[5], tel:num(a[6]), tel0:num(a[7]) || 1, st:str(a[8]), vx:num(a[9]), vy:num(a[10]), crow:!!a[11], t:num(a[12]), id:a.length > 13 ? num(a[13]) : -1 });
-      p.x0 = p.x; p.y0 = p.y; p.tel_a = p.tel; p.t0 = p.t; p.ang0 = p.ang; }
+      p.x0 = p.x; p.y0 = p.y; p.tel_a = p.tel; p.t0 = p.t; p.ang0 = p.ang;
+      const gg = this.gGone && this.gGone.get(p.id); if (gg) { if (gg[0] === p.kind && performance.now() - gg[1] < 1500) { p.on = false; gg[2] = 1; } } }
+    if (this.gGone) for (const [id, gg] of this.gGone) { if (!gg[2]) this.gGone.delete(id); else gg[2] = 0; }
     this.pb.clear(); if (Array.isArray(s.q)) for (const a of s.q) { const b = this.pb.get(); if (!b || !Array.isArray(a)) break;
       Object.assign(b, { kind:str(a[0]), x:num(a[1]), y:num(a[2]), vx:num(a[3]), vy:num(a[4]), t:num(a[5]), r:num(a[6]) || 9, id:a.length > 7 ? num(a[7]) : -1 });
       b.x0 = b.x; b.y0 = b.y; b.t0 = b.t; }

@@ -27,6 +27,9 @@ The game world is 1280x720 and is scaled to fit the screen. It is made for phone
    - the enemy-shot snapshot `[kind,x,y,r,ang,golden,tel,tel0,st,vx,vy,…]`
 
    New visual-only state should live in fields that start with `_` or are set outside `reset()`. That way it is not synced.
+   Hits on a guest hero are judged on the **guest's** phone (`guestJudge`), against the world as that screen shows it, and reported to P1 in the guest's input (`N.rep` → `takeReport`).
+   P1's phone never hurts a guest hero itself (`Player.hurt` returns early for `_remote` heroes; pits are the one exception).
+   So a new boss attack that touches heroes directly must go through `g.zone(...)` / `g.zoneC(...)`, not `Q.hurt(g)`; shots in `eb` and run foes are already covered.
    Both phones must run the same version: bump the cache in `sw.js` on every release.
 5. **Phones first.** Draw anything static once into an off-screen canvas with `layer(w, h, k, fn)` (see `buildBG`, `buildSea`, `buildFair`, `buildMap`) and blit it each frame.
    Avoid allocating objects per frame. Auto graphics quality lowers the canvas resolution when the game runs under ~50 FPS (`perfTick`).
