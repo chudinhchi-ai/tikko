@@ -820,14 +820,15 @@ class Input {
     addEventListener('pointercancel', e => this.pu(e));
   }
   layout() {     // button positions in screen (CSS) pixels, respecting the notch
-    const g = this.g, s = CTRL_SIZE[g.settings.ctrl] || 1, sa = g.sa, R = g.vw - sa.r, B = g.vh - sa.b;
+    // tucked into the bottom corners, close to the screen edge, so they cover as little of the fight as possible
+    const g = this.g, s = CTRL_SIZE[g.settings.ctrl] || 1, sa = g.sa, R = g.vw - Math.min(sa.r, 24), B = g.vh - sa.b;
     this.L = {
-      jump:    { x: R - 80 * s,  y: B - 76 * s,  r: 54 * s, label: 'JUMP',  col: C.moss },
-      shoot:   { x: R - 200 * s, y: B - 62 * s,  r: 42 * s, label: 'SHOOT', col: C.pump },
-      dash:    { x: R - 72 * s,  y: B - 200 * s, r: 40 * s, label: 'DASH',  col: C.plum2 },
-      special: { x: R - 182 * s, y: B - 172 * s, r: 38 * s, label: 'SPECIAL', col: C.gold },
-      swap:    { x: R - 292 * s, y: B - 150 * s, r: 38 * s, label: 'SWAP', col: C.cream },
-      joyX: sa.l + 115 * s, joyY: B - 112 * s, joyR: 64 * s,
+      jump:    { x: R - 68 * s,  y: B - 68 * s,  r: 52 * s, label: 'JUMP',  col: C.moss },
+      shoot:   { x: R - 182 * s, y: B - 58 * s,  r: 40 * s, label: 'SHOOT', col: C.pump },
+      dash:    { x: R - 60 * s,  y: B - 186 * s, r: 38 * s, label: 'DASH',  col: C.plum2 },
+      special: { x: R - 168 * s, y: B - 160 * s, r: 36 * s, label: 'SPECIAL', col: C.gold },
+      swap:    { x: R - 272 * s, y: B - 52 * s,  r: 34 * s, label: 'SWAP', col: C.cream },
+      joyX: Math.min(sa.l, 24) + 100 * s, joyY: B - 100 * s, joyR: 64 * s,
       pause: { x: R - 38, y: sa.t + 38, r: 24 }
     };
   }
@@ -944,11 +945,11 @@ class Input {
       const sup = n === 'special' && P.spark >= 500;
       if (sup) { for (let j = 0; j < 2; j++) { circ(b.x, b.y, b.r + 8 + j * 10 + Math.sin(t * 10 + j) * 4); X.lineWidth = 5 - j * 2; X.strokeStyle = j ? 'rgba(255,255,255,0.7)' : 'rgba(255,214,106,0.95)'; X.stroke(); } }
       else if (n === 'special' && ready) { circ(b.x, b.y, b.r + 6 + Math.sin(t * 8) * 3); X.lineWidth = 4; X.strokeStyle = 'rgba(242,193,75,0.85)'; X.stroke(); }
-      circ(b.x, b.y, r); X.globalAlpha = on ? 0.85 : ready ? 0.42 : 0.2; X.fillStyle = b.col; X.fill(); X.globalAlpha = 1;
+      circ(b.x, b.y, r); X.globalAlpha = on ? 0.85 : ready ? 0.3 : 0.16; X.fillStyle = b.col; X.fill(); X.globalAlpha = 1;
       X.lineWidth = 3; X.strokeStyle = on ? C.cream : 'rgba(243,233,210,0.6)'; X.stroke();
       txt(sup ? 'SUPER!' : b.label, b.x, b.y + 1, Math.round(b.r * (n === 'special' ? 0.3 : 0.36)), sup ? C.gold : ready ? C.cream : 'rgba(243,233,210,0.55)', 'center', 3);
-      if (n === 'swap') txt(WEAPONS[P.weapon].short, b.x, b.y + b.r + 14, 13, C.gold, 'center', 3);
-      if (n === 'shoot') txt(this.auto ? 'AUTO ON' : 'tap = auto', b.x, b.y + b.r + 14, 12, C.cream, 'center', 3);
+      if (n === 'swap') txt(WEAPONS[P.weapon].short, b.x, b.y - b.r - 11, 13, C.gold, 'center', 3);     // above: these buttons sit on the bottom edge
+      if (n === 'shoot') txt(this.auto ? 'AUTO ON' : 'tap = auto', b.x, b.y - b.r - 10, 12, C.cream, 'center', 3);
     }
   }
 }
@@ -5083,8 +5084,8 @@ class Game {
     if (A.b >= 1) E.drawImage(cv, A.x0, A.y1 - A.b, gw, A.b, 0, gh + A.t, gw, A.b);
     this._eg = true;
   }
-  edgePaint() {           // the bars show the scenery mirrored at the edge, fading darker outward (no bosses or shots in them)
-    const A = this.edgeAxes(), gh = A.y1 - A.y0, src = this._eg ? this.edgeCv : cv, sy = this._eg ? 0 : A.y0, ink = 'rgba(18,10,18,';
+  edgePaint() {           // the bars show the scenery mirrored at the edge (no bosses or shots in them)
+    const A = this.edgeAxes(), gh = A.y1 - A.y0, src = this._eg ? this.edgeCv : cv, sy = this._eg ? 0 : A.y0;
     if (A.l >= 1) { X.setTransform(-1, 0, 0, 1, 2 * A.x0, 0); X.drawImage(src, this._eg ? 0 : A.x0, sy, A.l, gh, A.x0, A.y0, A.l, gh); }
     if (A.r >= 1) { X.setTransform(-1, 0, 0, 1, 2 * A.x1, 0); X.drawImage(src, this._eg ? A.l : A.x1 - A.r, sy, A.r, gh, A.x1 - A.r, A.y0, A.r, gh); }
     const gw = A.x1 - A.x0, eg = this._eg;
@@ -5095,11 +5096,6 @@ class Game {
       if (A.r >= 1) { X.setTransform(-1, 0, 0, 1, 2 * A.x1, 0); X.drawImage(cv, A.x1 - A.r, y, A.r, h, A.x1 - A.r, y, A.r, h); }
     }
     X.setTransform(1, 0, 0, 1, 0, 0);
-    const band = (x0, y0, x1, y1, w, h) => { const g = X.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, ink + '0.12)'); g.addColorStop(1, ink + '0.55)'); X.fillStyle = g; X.fillRect(Math.min(x0, x1), Math.min(y0, y1), w, h); };
-    if (A.l >= 1) band(A.x0, 0, 0, 0, A.x0, A.h);
-    if (A.r >= 1) band(A.x1, 0, A.w, 0, A.w - A.x1, A.h);
-    if (A.t >= 1) band(0, A.y0, 0, 0, A.w, A.y0);
-    if (A.b >= 1) band(0, A.y1, 0, A.h, A.w, A.h - A.y1);
   }
   drawSuper(t, runView) {    // the SUPER: dark screen, speed lines rushing in, the hero powering up, then a white blast
     const S = this.sup;
