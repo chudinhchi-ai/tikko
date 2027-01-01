@@ -534,6 +534,9 @@ const WARN = {
        tailUp:B => ({ bx:B.tailX }), eelUp:B => ({ bx:B.cx - 330 }), ramUp:() => ({ zone:RAMX - 290, bx:640 }),
        beatUp:B => ({ bx:B.cx }), junkUp:B => ({ bx:B.cx }), acidUp:B => ({ bx:B.cx }) }
 };   // things that drop from the sky with a shadow warning
+// Bosses whose moves are told by their own animation and sound. For them the "!" sign, the red screen frame and the red
+// lanes only show with Extra warnings on (Pause menu). The sound each wind-up makes:
+const TELLS = { 1: { puff: B => B.fan ? 'inhaleBig' : 'inhale', slamUp: 'rumble', stormUp: 'rattle' } };
 // ---- World map "Hollowmere Farm\": nodes, walkable roads, places to visit ----
 const MAPW = 2000, MAPH = 1250;
 const MAPN = { house:[300,950], j1:[600,880], shop:[620,690], j2:[900,800], run:[930,1010], b1:[1150,640],
@@ -763,6 +766,13 @@ class Sound {
       case 'swish': this.noise(0.22, 0.2, 4200); this.tone(260, 0.2, 'sawtooth', 0.04, -180); break;
       case 'warn': this.tone(988, 0.09, 'square', 0.05); if (this.ac) this.tone(988, 0.09, 'square', 0.05, 0, this.ac.currentTime + 0.14); break;
       case 'vine': this.noise(0.25, 0.16, 700); break;
+      case 'inhale': this.noise(0.42, 0.07, 1500); this.tone(210, 0.42, 'sine', 0.05, 240); break;          // Gourdon sucks in air: seeds coming
+      case 'inhaleBig': this.noise(0.6, 0.09, 1100); this.tone(170, 0.6, 'sine', 0.06, 420); this.tone(340, 0.5, 'triangle', 0.02, 300, t + 0.1); break;
+      case 'rattle': for (let i = 0; i < 6; i++) this.tone(1400 + Math.random() * 500, 0.03, 'square', 0.025, 0, t + i * 0.09); this.tone(150, 0.7, 'sawtooth', 0.03, 80); break;
+      case 'rumble': this.tone(58, 0.7, 'sine', 0.22, -8); this.noise(0.55, 0.12, 240); break;
+      case 'crack': this.noise(0.3, 0.09, 520); this.tone(120, 0.2, 'triangle', 0.05, -40); break;
+      case 'rustle': this.noise(0.18, 0.06, 3200); break;
+      case 'whine': this.tone(900, 0.32, 'sawtooth', 0.02, 520); break;
       case 'buzz': this.tone(660, 0.12, 'sawtooth', 0.025, 120); break;
       case 'superUp': this.tone(180, 0.95, 'sawtooth', 0.05, 900); this.tone(360, 0.95, 'sine', 0.05, 1300); this.noise(0.9, 0.06, 2400); break;
       case 'superGo': this.noise(0.7, 0.4, 700); this.tone(90, 0.7, 'sine', 0.3, -40); this.tone(1320, 0.5, 'square', 0.05, -700); this.tone(660, 0.6, 'triangle', 0.08, 300, t + 0.05); break;
@@ -1244,7 +1254,7 @@ class Boss {
   reset(d) {
     Object.assign(this, { max:d.hp, hp:d.hp, phase:1, st:'hidden', t:0, cx:1010, sink:330, cy:GY + 202, flash:0, flashCd:0, rumble:0,
       mood:'angry', sq:1, cheek:0, seeds:0, acornN:0, flyN:0, cycle:0, shots:0, shots0:0, fan:false, vineAfter:false,
-      crack:0, lid:0, dead:false, deadT:0, boomT:0, done:false, eyeX:-8, eyeY:0, tt:0, to:2, orbX:1010, orbY:GY - 178,
+      crack:0, lid:0, dead:false, deadT:0, boomT:0, done:false, eyeX:-8, eyeY:0, tt:0, to:2, orbX:1010, orbY:GY - 178, t0:1, vglow:0,
       name:'Lord Gourdon', koText:'HARVEST OVER!' });
   }
   vulnerable() { return !this.dead && this.st !== 'rise' && this.st !== 'trans' && this.st !== 'hidden'; }
@@ -1284,7 +1294,7 @@ class Boss {
   acorn(g, x) {
     const p = g.eb.get(); if (!p) return;
     p.kind = 'acorn'; p.x = clamp(x, 50, 810); p.y = -40; p.vy = 0; p.vx = 0; p.r = 16; p.t = 0; p.ang = rand(0, 6);
-    p.tel = p.tel0 = 0.75 * g.d.tel; p.golden = (++this.acornN % 5 === 0);
+    p.tel = p.tel0 = 0.75 * g.d.tel; p.golden = (++this.acornN % 5 === 0); g.sfx.play('rustle');
   }
   next(g) {     // choose the next attack pattern for the current phase
     const d = g.d, P = g.target(), ex = d.extra || 0;
@@ -1312,11 +1322,15 @@ class Boss {
   update(dt, g) {
     const P = g.target(), d = g.d;
     this.t -= dt; this.flash -= dt; this.flashCd -= dt; this.rumble -= dt;
+    if (this.st !== this._pst) { this._pst = this.st; this.t0 = Math.max(0.05, this.t); }     // how long this wind-up lasts: its animation runs 0..1
+    this.vglow += ((g.vines.some(v => v.on && v.st === 'warn' && v.t >= 0) ? 1 : 0) - this.vglow) * Math.min(1, dt * 8);   // eyes glow green while vines grow
+    if (this.st === 'stormUp') this.rumble = 0.05;
     this.sq += (1 - this.sq) * Math.min(1, dt * 7);
-    this.cheek = this.st === 'puff' || this.st === 'stormUp' ? Math.min(1, this.cheek + dt * 3) : Math.max(0, this.cheek - dt * 4);
+    this.cheek = this.st === 'puff' || this.st === 'stormUp' ? Math.min(this.st === 'stormUp' ? 1.35 : 1, this.cheek + dt * 3) : Math.max(0, this.cheek - dt * 4);
     this.cy = GY - 128 + this.sink; this.orbX = this.cx; this.orbY = this.cy - 50;
-    this.eyeX += (clamp((P.x - this.cx) / 40, -9, 9) - this.eyeX) * Math.min(1, dt * 6);
-    this.eyeY += (clamp((P.y - 90 - this.cy) / 30, -7, 9) - this.eyeY) * Math.min(1, dt * 6);
+    const up = this.st === 'puff' && this.fan;
+    this.eyeX += ((up ? -3 : clamp((P.x - this.cx) / 40, -9, 9)) - this.eyeX) * Math.min(1, dt * 6);
+    this.eyeY += ((up ? -12 : clamp((P.y - 90 - this.cy) / 30, -7, 9)) - this.eyeY) * Math.min(1, dt * 6);
     if (this.phase === 3 && !this.dead && this.st !== 'trans' && this.hp < this.max * 0.12) this.mood = 'panic';
     switch (this.st) {
       case 'rise':
@@ -1360,7 +1374,7 @@ class Boss {
       case 'flyGo':
         if (this.t <= 0) {
           const f = g.findFly('orbit');
-          if (f) { f.st = 'tel'; f.tel = 0.55 * d.tel; this.t = 0.62 / d.spd; }
+          if (f) { f.st = 'tel'; f.tel = 0.55 * d.tel; this.t = 0.62 / d.spd; g.sfx.play('whine'); }
           else if (!g.findFly('tel')) { this.st = 'idle'; this.t = 1.0 * d.idle; this.cycle++; }
         }
         break;
@@ -1404,8 +1418,13 @@ class Boss {
     const col = c => fl ? '#fff3df' : c;
     X.fillStyle = 'rgba(28,16,24,0.35)'; X.beginPath(); X.ellipse(cx, GY + 6, 205, 22, 0, 0, TAU); X.fill();
     X.save(); X.beginPath(); X.rect(-EXL, -EYT, W + EXL + EXR, GY + 8 + EYT); X.clip();
-    const sy = this.sq, sx = 1 + (1 - this.sq) * 0.8 + this.cheek * 0.05;
-    X.translate(cx, cy + 150); X.scale(sx, sy); X.translate(0, -150);
+    const sy = this.sq, sx = 1 + (1 - this.sq) * 0.8 + this.cheek * 0.05, k = clamp(1 - this.t / (this.t0 || 1), 0, 1);
+    // wind-ups: each move has its own body language instead of a "!" sign
+    let lift = 0, lean = 0;
+    if (this.st === 'slamUp') lift = k < 0.35 ? 12 * k / 0.35 : 12 - 62 * (k - 0.35) / 0.65;    // crouch, then heave himself up
+    else if (this.st === 'puff') lean = (this.fan ? 0.11 : 0.06) * Math.min(1, k * 2);          // rear back to breathe in (further for a fan)
+    else if (this.st === 'stormUp') lean = 0.08 * Math.min(1, k * 2) + Math.sin(t * 40) * 0.012;
+    X.translate(cx, cy + 150 + lift); X.rotate(lean); X.scale(sx, sy); X.translate(0, -150);
     // pumpkin lobes, back to front
     blob(-108, 4, 66, 128, 0.02, 5, 18); fs(col(C.pump2), 6);
     blob(108, 4, 66, 128, 0.02, 9, 18); fs(col(C.pump2), 6);
@@ -1432,13 +1451,37 @@ class Boss {
     X.beginPath(); X.moveTo(12, -50); X.lineTo(4, -34); X.lineTo(13, -22); X.lineTo(6, -2); X.lineWidth = 3; X.strokeStyle = C.ink; X.stroke();
     X.restore();
     this.face(t, col);
+    if (this.st === 'stormUp' || (this.st === 'puff' && k > 0.2)) {       // air whistling in / steam puffing out of the nose
+      const n = this.st === 'stormUp' ? 5 : 3;
+      for (let i = 0; i < n; i++) {
+        const q = (t * (this.st === 'stormUp' ? 2.6 : 1.8) + i / n) % 1;
+        if (this.st === 'stormUp') { for (const sd of [-1, 1]) { circ(sd * (150 + q * 50), -40 - q * 90, 7 + q * 12); fs('rgba(255,246,228,' + (0.9 * (1 - q)) + ')', 3 * (1 - q)); } }   // steam out of both sides
+        else { X.beginPath(); const a = -2.2 + i * 0.5, r0 = 150 - q * 110; X.moveTo(Math.cos(a) * r0, 30 + Math.sin(a) * r0 * 0.7); X.lineTo(Math.cos(a) * (r0 - 26), 30 + Math.sin(a) * (r0 - 26) * 0.7);
+          X.lineWidth = 4; X.strokeStyle = 'rgba(255,246,228,' + (0.8 * q) + ')'; X.stroke(); }
+      }
+    }
+    if (this.st === 'stormUp') {                  // the crown heats up red-hot before the seed storm
+      X.save(); X.translate(-22, -146); X.rotate(-0.25 - this.lid); X.globalCompositeOperation = 'lighter'; X.globalAlpha = (0.25 + 0.25 * Math.sin(t * 24)) * Math.min(1, k * 2);
+      X.beginPath(); X.moveTo(-40, 0); X.lineTo(-46, -46); X.lineTo(-22, -22); X.lineTo(0, -58); X.lineTo(22, -22); X.lineTo(46, -46); X.lineTo(40, 0); X.closePath(); X.fillStyle = '#ff3a10'; X.fill();
+      X.restore();
+    }
     X.restore();
+    if (this.st === 'slamUp') {                   // the ground cracks along the floor the shockwave will run down
+      const x0 = cx - 190, L = (x0 + EXL) * Math.min(1, k * 1.25), path = () => { X.beginPath(); X.moveTo(x0, GY + 4); for (let x = 0; x < L; x += 26) X.lineTo(x0 - x, GY + 4 + ((x / 26) % 2 ? 6 : -2)); };
+      path(); X.lineWidth = 11; X.strokeStyle = 'rgba(255,214,150,0.55)'; X.stroke();        // a pale gash in the dirt...
+      path(); X.lineWidth = 5; X.strokeStyle = C.ink; X.stroke();                           // ...with a dark crack down the middle
+      for (let x = 30; x < L; x += 64) {          // pebbles and dust hopping on the shaking ground
+        const h = Math.abs(Math.sin(t * 17 + x)) * 18 * k;
+        circ(x0 - x, GY - 6 - h, 5 + (x % 3)); fs('#c99870', 2.5);
+        if ((x / 64 | 0) % 2) { circ(x0 - x + 20, GY - 4, 6 + 6 * k); X.fillStyle = 'rgba(230,200,160,0.45)'; X.fill(); }
+      }
+    }
     blob(cx, GY + 16, 218, 30, 0.04, 61, 18); fs(C.soil, 5);    // dirt mound in front
     X.fillStyle = C.soil2; circ(cx - 120, GY + 8, 7); X.fill(); circ(cx + 70, GY + 12, 9); X.fill(); circ(cx + 160, GY + 6, 5); X.fill();
   }
   face(t, col) {
     const m = this.mood, ex = this.eyeX, ey = this.eyeY, hot = this.crack > 0.5, Y = -48;
-    const DARK = '#2a0f14', IRIS = hot ? '#ff5a2a' : '#ffcf4a';
+    const DARK = '#2a0f14', IRIS = this.vglow > 0.3 ? '#8cff7a' : hot ? '#ff5a2a' : '#ffcf4a';
     if (m === 'ko') {
       X.strokeStyle = C.ink; X.lineWidth = 9;
       for (const s of [-1, 1]) { X.beginPath(); X.moveTo(s * 42 - 16, Y - 16); X.lineTo(s * 42 + 16, Y + 16); X.moveTo(s * 42 + 16, Y - 16); X.lineTo(s * 42 - 16, Y + 16); X.stroke(); }
@@ -1459,7 +1502,7 @@ class Boss {
       fs(DARK, 6);
       X.save(); X.clip();
       const ix = s * 44 + ex * 1.2, iy = -48 + ey * 0.8, ir = m === 'hurt' ? 7 : wide ? 9 : 13;
-      circ(ix, iy, ir + 9); X.fillStyle = hot ? 'rgba(255,90,42,0.4)' : 'rgba(255,207,74,0.3)'; X.fill();
+      circ(ix, iy, ir + 9 + this.vglow * 8); X.fillStyle = this.vglow > 0.3 ? 'rgba(140,255,122,0.5)' : hot ? 'rgba(255,90,42,0.4)' : 'rgba(255,207,74,0.3)'; X.fill();
       circ(ix, iy, ir); X.fillStyle = IRIS; X.fill();
       X.beginPath(); X.ellipse(ix, iy, ir * 0.22, ir * 0.85, 0, 0, TAU); X.fillStyle = DARK; X.fill();
       circ(ix - ir * 0.4, iy - ir * 0.45, 2.5); X.fillStyle = '#fff'; X.fill();
@@ -1486,6 +1529,8 @@ class Boss {
     if (this.cheek > 0.3) {               // puffed cheeks = seed attack coming
       for (const s of [-1, 1]) { circ(s * 84, 22, 26 * this.cheek); fs(col('#f06a3a'), 4); }
       blob(0, 34, 24, 15, 0.05, 93, 12); fs(DARK, 5);
+      for (let i = -1; i <= 1; i++) { X.save(); X.translate(i * 11 + Math.sin(t * 50 + i) * 2, 38 + Math.cos(t * 43 + i * 2) * 2); X.rotate(i * 0.6);   // seeds rattling in his mouth
+        X.beginPath(); X.ellipse(0, 0, 6, 3.5, 0, 0, TAU); fs(C.seed, 2); X.restore(); }
       tooth(-11, 21, 12, 5, false); tooth(11, 21, 12, 5, false);
     } else if (m === 'hurt' || m === 'panic') {
       rr(-72, 10, 144, 50, 18); fs(DARK, 6);
@@ -3410,7 +3455,7 @@ function makeGrain() {
 // ---------------------------------------------------------------------
 class Game {
   constructor(data) {
-    this.settings = Object.assign({ sound:true, vib:true, ctrl:'medium', diff:'normal', weapon:0, stage:1, spec:'blast', hp:3, gold0:0, gfx:'auto' }, store.get('tikko-settings', {}), (data && data.settings) || {});
+    this.settings = Object.assign({ sound:true, vib:true, warn:false, ctrl:'medium', diff:'normal', weapon:0, stage:1, spec:'blast', hp:3, gold0:0, gfx:'auto' }, store.get('tikko-settings', {}), (data && data.settings) || {});
     this.best = store.get('tikko-best', {});
     this.save = Object.assign({ coins:0, own:{}, clear:{}, paid:{}, runCoins:[0, 0, 0, 0, 0], runCoins2:[0, 0, 0, 0, 0], runCoins3:[0, 0, 0, 0, 0], mapCoin:false, mx:300, my:950 }, store.get('tikko-save', {}));
     if (!this.save.items) this.save.items = {}; if (!this.save.bring) this.save.bring = {};
@@ -4241,7 +4286,7 @@ class Game {
   }
   addVine(x, delay) {
     const v = this.vines.find(v => !v.on); if (!v) return;
-    v.on = true; v.x = clamp(x, 50, 800); v.st = 'warn'; v.t = -delay; v.warn = 0.85 * this.d.tel; v.H = rand(230, 285); v.h = 0;
+    v.on = true; v.snd = false; v.x = clamp(x, 50, 800); v.st = 'warn'; v.t = -delay; v.warn = 0.85 * this.d.tel; v.H = rand(230, 285); v.h = 0;
   }
   swarm(n) {
     for (let i = 0; i < n; i++) {
@@ -4330,7 +4375,10 @@ class Game {
     }
     if (this.mode === 'run') this.updRun(dt); else {
       B.update(dt, this);
-      if (B.st !== this.lastBossSt) { this.lastBossSt = B.st; const w = WARN[this.stage] && WARN[this.stage][B.st]; if (w && !B.dead) this.sfx.play('warn'); }
+      if (B.st !== this.lastBossSt) { this.lastBossSt = B.st;
+        const w = WARN[this.stage] && WARN[this.stage][B.st], tl = TELLS[this.stage] && TELLS[this.stage][B.st];
+        if (tl && !B.dead) this.sfx.play(typeof tl === 'function' ? tl(B) : tl);
+        if (w && !B.dead && (!TELLS[this.stage] || this.settings.warn)) this.sfx.play('warn'); }
     }
     this.cometHits();
     for (let i = this.timers.length - 1; i >= 0; i--) { const q = this.timers[i]; if ((q.t -= dt) <= 0) { this.timers.splice(i, 1); q.fn(); } }
@@ -4698,6 +4746,7 @@ class Game {
       if (!v.on) continue;
       v.t += dt;
       if (v.st === 'warn') {
+        if (v.t >= 0 && !v.snd) { v.snd = true; this.sfx.play('crack'); }
         if (v.t >= 0 && Math.random() < 0.35) puff(v.x + rand(-20, 20), GY, 1, C.soil, 120, 5, 600);
         if (v.t >= v.warn) { v.st = 'up'; v.t = 0; this.sfx.play('vine'); this.shake = Math.max(this.shake, 4); puff(v.x, GY, 8, C.soil, 260, 8, 900); }
       } else if (v.st === 'up') {
@@ -4722,6 +4771,17 @@ class Game {
       X.beginPath(); X.moveTo(v.x - 28, GY + 2); X.lineTo(v.x - 10, GY - 4); X.lineTo(v.x + 3, GY + 5); X.lineTo(v.x + 26, GY - 2);
       X.lineWidth = 3; X.strokeStyle = C.ink; X.stroke();
       if (k > 0.35) { blob(v.x + s, GY - 8 * k, 8 * k, 11 * k, 0.1, v.x, 8); fs(C.moss, 3); }
+      if (!this.settings.warn) {
+        X.strokeStyle = C.ink; X.lineWidth = 3;                              // cracks spreading out from the spot
+        for (const a of [-2.6, -1.9, -1.2, -0.5]) { const r = 16 + 34 * k; X.beginPath(); X.moveTo(v.x, GY + 2); X.lineTo(v.x + Math.cos(a) * r * 1.4, GY + 2 + Math.sin(a) * r * 0.25); X.stroke(); }
+        for (let i = 0; i < 4; i++) {                                         // dirt flicked up
+          const q = (t * 2.2 + i * 0.25 + v.x * 0.01) % 1;
+          circ(v.x + (i - 1.5) * 14 * (1 + q), GY - q * (40 + 50 * k) + q * q * 60, 3 + (i % 2) * 1.5); fs(C.soil2, 2); }
+        X.save(); X.translate(v.x + s, GY - 4); X.rotate(Math.sin(t * 25) * 0.15 * k);   // the tip of the vine wriggling out
+        const tip = 10 + 30 * k; X.beginPath(); X.moveTo(-6, 4); X.quadraticCurveTo(-8, -tip * 0.6, 0, -tip); X.quadraticCurveTo(8, -tip * 0.6, 6, 4); X.closePath(); fs(C.moss, 3);
+        X.beginPath(); X.moveTo(3, -tip * 0.55); X.lineTo(15, -tip * 0.7); X.lineTo(4, -tip * 0.35); X.closePath(); fs(C.moss2, 2.5); X.restore();
+        return;
+      }
       X.fillStyle = 'rgba(255,60,40,' + (0.1 + 0.18 * k * (0.6 + 0.4 * Math.sin(t * 24))) + ')'; X.fillRect(v.x - 30, GY - v.H, 60, v.H);
       circ(v.x, GY - 70 - k * 10, 24); fs('#ff4a36', 4); txt('!', v.x, GY - 68 - k * 10, 40, C.cream, 'center', 0);
       return;
@@ -4740,20 +4800,20 @@ class Game {
   }
   drawWarn(t) {          // boss is about to attack: "!" over the boss, red screen edge, and the lane to avoid
     const B = this.boss, f = WARN[this.stage] && WARN[this.stage][B.st];
-    if (!f || B.dead || this.state !== 'fight') return;
+    if (!f || B.dead || this.state !== 'fight' || (TELLS[this.stage] && !this.settings.warn)) return;
     const w = f(B), pl = 0.5 + 0.5 * Math.sin(t * 20);
     this._warnA = 0.3 + 0.3 * pl;                                          // red frame around the screen (drawn later, at the real screen edge)
     const bx = w.bx !== undefined ? clamp(w.bx, 70, W - 70) : B.wide ? clamp(B.cx, 70, W - 70) : clamp(B.cx - 60, 680, 1120), by = 112, s = 1 + pl * 0.12;  // "!" badge over the boss
     X.save(); X.translate(bx, by); X.scale(s, s);
     circ(0, 0, 46); fs('#ff4a36', 6); txt('!', 0, 4, 70, C.cream, 'center', 0); X.restore();
     const band = (lane, dir, x0) => {      // the lane to avoid, from the attacker to the edge it is heading for
-      const y0 = lane === 'low' ? GY - 74 : GY - 170, y1 = lane === 'low' ? GY : GY - 84, a = dir > 0 ? Math.max(0, x0 + 120) : 0, b = dir > 0 ? W : Math.min(W, x0 - 120);
+      const y0 = lane === 'low' ? GY - 74 : GY - 170, y1 = lane === 'low' ? GY : GY - 84, a = dir > 0 ? Math.max(-EXL, x0 + 120) : -EXL, b = dir > 0 ? W + EXR : Math.min(W + EXR, x0 - 120);
       if (b - a < 20) return;
       X.fillStyle = 'rgba(255,60,40,' + (0.16 + 0.16 * pl) + ')'; X.fillRect(a, y0, b - a, y1 - y0);
       X.strokeStyle = 'rgba(255,90,70,0.9)'; X.lineWidth = 4; X.strokeRect(dir > 0 ? a : a - 4, y0, b - a + 4, y1 - y0);
       X.fillStyle = 'rgba(255,240,225,0.85)';                               // chevrons running the way the attack will go
       const m = (y0 + y1) / 2, sh = (t * 260) % 90, chev = (x, k) => { X.beginPath(); X.moveTo(x, m); X.lineTo(x + 22 * k, m - 16); X.lineTo(x + 22 * k, m - 6); X.lineTo(x + 12 * k, m); X.lineTo(x + 22 * k, m + 6); X.lineTo(x + 22 * k, m + 16); X.closePath(); X.fill(); };
-      if (dir > 0) for (let x = a + 40 + sh; x < W - 20; x += 90) chev(x, -1); else for (let x = b - 40 - sh; x > 20; x -= 90) chev(x, 1);
+      if (dir > 0) for (let x = a + 40 + sh; x < b - 20; x += 90) chev(x, -1); else for (let x = b - 40 - sh; x > a + 20; x -= 90) chev(x, 1);
     };
     if (w.zone !== undefined) {          // the whole stretch something huge will crash through
       const a = w.zone; X.fillStyle = 'rgba(255,60,40,' + (0.12 + 0.12 * pl) + ')'; X.fillRect(a, 150, W - a, GY - 150);
@@ -4771,7 +4831,18 @@ class Game {
   drawEnemy(p, t) {
     if (SEAK.has(p.kind)) { this.drawSeaThing(p, t); return; }
     if (FALL.has(p.kind) && p.tel > 0) {     // falling warning shadow
-      const k = 1 - p.tel / p.tel0, pl = 0.5 + 0.5 * Math.sin(t * 22); X.fillStyle = 'rgba(28,16,24,' + (0.3 + 0.4 * k) + ')';
+      const k = 1 - p.tel / p.tel0, pl = 0.5 + 0.5 * Math.sin(t * 22);
+      if (p.kind === 'acorn' && !this.settings.warn) {
+        X.fillStyle = 'rgba(20,10,18,' + (0.35 + 0.5 * k) + ')'; X.beginPath(); X.ellipse(p.x, GY + 4, 14 + k * 26, 5 + k * 6, 0, 0, TAU); X.fill();
+        X.lineWidth = 2; X.strokeStyle = 'rgba(255,236,200,' + 0.35 * k + ')'; X.stroke();                 // the shadow of the acorn growing as it comes down
+        X.save(); X.translate(p.x, -EYT + 4 + k * 26); X.rotate(Math.sin(t * 34) * (0.1 + 0.35 * k));     // the acorn shaking loose at the top of the screen
+        X.beginPath(); X.moveTo(0, -30); X.lineTo(0, -12); X.lineWidth = 4; X.strokeStyle = '#5e3b1f'; X.stroke();
+        X.beginPath(); X.ellipse(0, 4, 11, 13, 0, 0, TAU); fs(p.golden ? C.gold : '#9a6332', 3);
+        X.beginPath(); X.ellipse(0, -4, 14, 8, 0, Math.PI, TAU); X.closePath(); fs(p.golden ? '#c99a2e' : '#5e3b1f', 3); X.restore();
+        for (let i = 0; i < 2; i++) { const q = (t * 1.3 + i * 0.5 + p.x * 0.003) % 1;    // a leaf knocked off the branch
+          X.save(); X.translate(p.x + Math.sin(q * 9 + i) * 24, -EYT + q * 160); X.rotate(q * 8); X.beginPath(); X.ellipse(0, 0, 7, 3.5, 0, 0, TAU); fs(i ? C.pump2 : C.moss2, 2); X.restore(); }
+        return;
+      } X.fillStyle = 'rgba(28,16,24,' + (0.3 + 0.4 * k) + ')';
       X.beginPath(); X.ellipse(p.x, GY + 4, 18 + k * 24, 6 + k * 6, 0, 0, TAU); X.fill();
       X.beginPath(); X.ellipse(p.x, GY + 4, 30 + (1 - k) * 30, 10 + (1 - k) * 8, 0, 0, TAU); X.lineWidth = 4; X.strokeStyle = 'rgba(255,70,50,' + (0.5 + 0.5 * pl) + ')'; X.stroke();
       X.save(); X.translate(p.x, 34 + pl * 6);                     // arrow at the top of the screen
@@ -4834,13 +4905,17 @@ class Game {
       X.fillStyle = C.gold; X.fillRect(-24, -6, 48, 9);
     } else if (p.kind === 'fly') {
       if (p.st === 'dive') X.rotate(Math.atan2(p.vy, p.vx) + Math.PI);
-      const tel = p.st === 'tel', pulse = Math.sin(t * 30);
-      circ(-8, 3, tel ? 20 + pulse * 6 : 14 + pulse * 2); X.fillStyle = tel ? 'rgba(255,120,70,0.45)' : 'rgba(255,226,122,0.28)'; X.fill();
-      const fl = 0.3 + 0.7 * Math.abs(Math.sin(t * 40 + p.t));
+      const tel = p.st === 'tel', pulse = Math.sin(t * 30), lean = tel && !this.settings.warn;
+      if (lean) {                                 // take aim: face the hero, pull back, speed lines
+        const T = this.target(); X.rotate(Math.atan2(T.y - 30 - p.y, T.x - p.x) + Math.PI); X.translate(6 + Math.sin(t * 60) * 2, 0);
+        X.strokeStyle = 'rgba(255,246,228,0.8)'; X.lineWidth = 3; for (const y of [-6, 4]) { X.beginPath(); X.moveTo(16, y); X.lineTo(30 + Math.sin(t * 40 + y) * 4, y); X.stroke(); }
+      }
+      circ(-8, 3, tel && !lean ? 20 + pulse * 6 : 14 + pulse * 2); X.fillStyle = tel && !lean ? 'rgba(255,120,70,0.45)' : 'rgba(255,226,122,0.28)'; X.fill();
+      const fl = lean ? 0.2 + 0.8 * Math.abs(Math.sin(t * 90)) : 0.3 + 0.7 * Math.abs(Math.sin(t * 40 + p.t));
       X.fillStyle = 'rgba(243,233,210,0.75)'; X.beginPath(); X.ellipse(2, -10, 7, 11 * fl, 0.4, 0, TAU); X.ellipse(-4, -10, 6, 10 * fl, -0.4, 0, TAU); X.fill();
       circ(-8, 3, 8); fs(p.golden ? C.gold : '#ffe27a', 3);
       X.beginPath(); X.ellipse(4, 0, 9, 7, 0, 0, TAU); fs(C.plum2, 3);
-      circ(9, -2, 2.2); X.fillStyle = '#fff'; X.fill();
+      circ(lean ? -1 : 9, -2, lean ? 2.8 : 2.2); X.fillStyle = lean ? '#ff5a3a' : '#fff'; X.fill();
     } else if (p.kind === 'wisp') {           // little ghost flame with two eyes, tail trailing behind
       const go = p.st !== 'hang', tail = go ? Math.atan2(-p.vy, -p.vx) : -Math.PI / 2, f = 1 + Math.sin(t * 20 + p.ang * 5) * 0.15, r = p.r;
       X.rotate(tail + Math.PI / 2);
@@ -6568,7 +6643,7 @@ class Game {
     X.fillStyle = 'rgba(28,16,24,0.55)'; fillAll();
     this.panel(170, 60, 940, 600);
     txt('PAUSED', W / 2, 125, 64, C.pump, 'center', 10);
-    const S = this.settings, L = 210, R = 650, bw = 420, bh = 84, y0 = 190, gap = 100;
+    const S = this.settings, L = 210, R = 650, bw = 420, bh = 76, y0 = 172, gap = 88;
     const onMap = this.prev === 'map';
     this.button(L, y0, bw, bh, 'Resume', () => this.resume(), true);
     if (onMap) {
@@ -6584,8 +6659,10 @@ class Game {
     this.button(R, y0 + gap * 3, bw, bh, 'Mode: ' + (MODE_NAME[S.diff] || 'Normal'), () => { S.diff = nextMode(S.diff); this.saveSettings(); });
     const GN = { auto:'Auto', high:'High', medium:'Medium', low:'Low' }, gs = S.gfx || 'auto';
     this.button(L, y0 + gap * 3, bw, bh, 'Graphics: ' + GN[gs], () => { S.gfx = { auto:'high', high:'medium', medium:'low', low:'auto' }[gs]; this.saveSettings(); this.pSum = this.pN = this.pBad = 0; this.resize(); });
+    this.button(W / 2 - bw / 2, y0 + gap * 4, bw, bh, 'Extra warnings: ' + (S.warn ? 'On' : 'Off'), () => { S.warn = !S.warn; this.saveSettings();
+      this.toast(S.warn ? 'Red "!" signs and danger lanes show too.' : 'Watch the boss: every move has its own wind-up.'); });
     const now = ['Low', 'Medium', 'High'][this.gq] + (gs === 'auto' ? ' now' : '') + (this.fps ? ' · ' + this.fps + ' FPS' : '');
-    txt((onMap ? 'Equip changes your gun and charm' : S.diff !== this.diffName ? 'New mode starts on restart' : 'Tap Resume to keep going') + '   ·   Picture: ' + now, W / 2, y0 + gap * 4 + 30, 24, C.ink);
+    txt((onMap ? 'Equip changes your gun and charm' : S.diff !== this.diffName ? 'New mode starts on restart' : 'Tap Resume to keep going') + '   ·   Picture: ' + now, W / 2, y0 + gap * 5 + 14, 22, C.ink);
   }
   drawWin() {
     X.fillStyle = 'rgba(28,16,24,0.45)'; fillAll();
