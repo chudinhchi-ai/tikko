@@ -536,7 +536,8 @@ const WARN = {
 };   // things that drop from the sky with a shadow warning
 // Bosses whose moves are told by their own animation and sound. For them the "!" sign, the red screen frame and the red
 // lanes only show with Extra warnings on (Pause menu). The sound each wind-up makes:
-const TELLS = { 1: { puff: B => B.fan ? 'inhaleBig' : 'inhale', slamUp: 'rumble', stormUp: 'rattle' } };
+const TELLS = { 1: { puff: B => B.fan ? 'inhaleBig' : 'inhale', slamUp: 'rumble', stormUp: 'rattle' },
+  2: { caw: 'flutter', flockUp: 'flock', windup: 'creak', hatUp: B => B.hatLow ? 'whooshLo' : 'whooshHi' } };
 // ---- World map "Hollowmere Farm\": nodes, walkable roads, places to visit ----
 const MAPW = 2000, MAPH = 1250;
 const MAPN = { house:[300,950], j1:[600,880], shop:[620,690], j2:[900,800], run:[930,1010], b1:[1150,640],
@@ -626,6 +627,15 @@ function txt(s, x, y, size, col, align, stroke) {
   X.font = size + 'px ' + FONT; X.textAlign = align || 'center'; X.textBaseline = 'middle';
   if (stroke) { X.lineJoin = 'round'; X.lineWidth = stroke; X.strokeStyle = C.ink; X.strokeText(s, x, y); }
   X.fillStyle = col; X.fillText(s, x, y);
+}
+function crowSil(x, y, s, flap, col) {       // a small crow facing left, for crows perched on Baron Strawbones or circling him
+  X.save(); X.translate(x, y); X.scale(s, s); const body = col || '#2b2233';
+  X.beginPath(); X.moveTo(14, -2); X.lineTo(30, -9); X.lineTo(27, 7); X.closePath(); fs(body, 3);
+  X.beginPath(); X.ellipse(0, 0, 17, 11, 0, 0, TAU); fs(body, 3.5); circ(-15, -6, 9); fs(body, 3.5);
+  X.beginPath(); X.moveTo(-22, -9); X.lineTo(-34, -4); X.lineTo(-22, -1); X.closePath(); fs(C.gold, 2.5);
+  circ(-17, -8, 2.6); X.fillStyle = '#ff6a4a'; X.fill();
+  X.beginPath(); X.ellipse(3, -8 - flap * 8, 13, 6 + flap * 3, -0.3, 0, TAU); fs('#3d3147', 3);
+  X.restore();
 }
 function hose(x1, y1, cx, cy, x2, y2, w) {   // rubber-hose limb
   X.beginPath(); X.moveTo(x1, y1); X.quadraticCurveTo(cx, cy, x2, y2);
@@ -733,9 +743,9 @@ class Sound {
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + d);
     o.connect(g); g.connect(this.out); o.start(t); o.stop(t + d + 0.02);
   }
-  noise(d, v, freq) {
+  noise(d, v, freq, when) {
     if (!this.ok()) return;
-    const t = this.ac.currentTime, s = this.ac.createBufferSource(), f = this.ac.createBiquadFilter(), g = this.ac.createGain();
+    const t = Math.max(this.ac.currentTime, when || 0), s = this.ac.createBufferSource(), f = this.ac.createBiquadFilter(), g = this.ac.createGain();
     s.buffer = this.nb; f.type = 'lowpass'; f.frequency.value = freq || 1200;
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + d);
     s.connect(f); f.connect(g); g.connect(this.out); s.start(t); s.stop(t + d);
@@ -773,6 +783,11 @@ class Sound {
       case 'crack': this.noise(0.3, 0.09, 520); this.tone(120, 0.2, 'triangle', 0.05, -40); break;
       case 'rustle': this.noise(0.18, 0.06, 3200); break;
       case 'whine': this.tone(900, 0.32, 'sawtooth', 0.02, 520); break;
+      case 'flutter': for (let i = 0; i < 4; i++) this.noise(0.05, 0.08, 1800, t + i * 0.11); break;                      // wings landing on his arm
+      case 'flock': for (let i = 0; i < 8; i++) this.noise(0.05, 0.07, 1500 + i * 120, t + i * 0.08); this.tone(520, 0.3, 'sawtooth', 0.03, -200, t + 0.3); break;
+      case 'creak': this.tone(180, 0.45, 'sawtooth', 0.04, -70); this.noise(0.4, 0.05, 900); break;                     // straw creaking as he hauls the bale up
+      case 'whooshLo': this.noise(0.45, 0.1, 500); this.tone(140, 0.4, 'triangle', 0.05, -40); break;                   // the hat goes low: a deep whoosh
+      case 'whooshHi': this.noise(0.45, 0.1, 2600); this.tone(620, 0.35, 'triangle', 0.03, 240); break;                 // the hat goes high: a thin whistle
       case 'buzz': this.tone(660, 0.12, 'sawtooth', 0.025, 120); break;
       case 'superUp': this.tone(180, 0.95, 'sawtooth', 0.05, 900); this.tone(360, 0.95, 'sine', 0.05, 1300); this.noise(0.9, 0.06, 2400); break;
       case 'superGo': this.noise(0.7, 0.4, 700); this.tone(90, 0.7, 'sine', 0.3, -40); this.tone(1320, 0.5, 'square', 0.05, -700); this.tone(660, 0.6, 'triangle', 0.08, 300, t + 0.05); break;
@@ -1777,7 +1792,7 @@ class Boss2 extends Boss {
     const hp = Math.round(d.hp * 1.15);
     Object.assign(this, { max:hp, hp, phase:1, st:'hidden', t:0, cx:1030, sink:460, cy:GY + 230, flash:0, flashCd:0, rumble:0,
       mood:'angry', arm:0, cycle:0, shots:0, shots0:0, crowN:0, flyN:0, needleN:0, hatOff:false, hatLow:true, lowNext:true,
-      dead:false, deadT:0, boomT:0, done:false, eyeX:-6, eyeY:0, tt:0, to:2, ember:0, ripped:0, orbX:1030, orbY:GY - 350,
+      dead:false, deadT:0, boomT:0, done:false, eyeX:-6, eyeY:0, tt:0, to:2, ember:0, ripped:0, orbX:1030, orbY:GY - 350, t0:1,
       name:'Baron Strawbones', koText:'STRAW SCATTERED!' });
   }
   hitTest(x, y, r) {
@@ -1805,11 +1820,13 @@ class Boss2 extends Boss {
   update(dt, g) {
     const P = g.target(), d = g.d;
     this.t -= dt; this.flash -= dt; this.flashCd -= dt; this.rumble -= dt;
+    if (this.st !== this._pst) { this._pst = this.st; this.t0 = Math.max(0.05, this.t); }     // how long this wind-up lasts: its animation runs 0..1
     const lift = (this.st === 'caw' || this.st === 'windup' || this.st === 'hatUp' || this.st === 'flockUp') ? 1 : 0;
     this.arm += (lift - this.arm) * Math.min(1, dt * 8);
     this.cy = GY - 230 + this.sink; this.orbX = this.cx; this.orbY = GY - 350 + this.sink;
     this.eyeX += (clamp((P.x - this.cx) / 50, -6, 6) - this.eyeX) * Math.min(1, dt * 6);
-    this.eyeY += (clamp((P.y - 60 - (GY - 372)) / 40, -4, 6) - this.eyeY) * Math.min(1, dt * 6);
+    const ly = this.st === 'hatUp' ? (this.hatLow ? 7 : 1) : this.st === 'flockUp' ? -6 : clamp((P.y - 60 - (GY - 372)) / 40, -4, 6);
+    this.eyeY += (ly - this.eyeY) * Math.min(1, dt * 6);
     if (this.phase === 3 && !this.dead && this.st !== 'trans' && this.hp < this.max * 0.12) this.mood = 'panic';
     switch (this.st) {
       case 'rise':
@@ -1898,7 +1915,8 @@ class Boss2 extends Boss {
     const COAT = '#4b2d63', STRAW = '#e0b85a', HAT = '#2b1a33';
     X.fillStyle = 'rgba(10,8,30,0.4)'; X.beginPath(); X.ellipse(cx, GY + 6, 140, 18, 0, 0, TAU); X.fill();
     X.save(); X.beginPath(); X.rect(-EXL, -EYT, W + EXL + EXR, GY + 8 + EYT); X.clip();
-    X.translate(cx, GY + this.sink); X.rotate(Math.sin(t * 1.3) * 0.03);
+    const k = clamp(1 - this.t / (this.t0 || 1), 0, 1), e = Math.min(1, k * 2.5), st = this.st;
+    X.translate(cx, GY + this.sink); X.rotate(Math.sin(t * 1.3) * 0.03 + (st === 'windup' ? 0.06 * e : st === 'hatUp' ? (this.hatLow ? -0.05 : 0.03) * e : 0));
     rr(-10, -300, 20, 312, 4); fs(col('#7a4a30'), 5);                                   // pole
     // coat with ragged hem
     X.beginPath(); X.moveTo(-70, -300); X.lineTo(70, -300); X.lineTo(96, -130);
@@ -1917,14 +1935,31 @@ class Boss2 extends Boss {
       for (let i = 0; i < 6; i++) { const a = -2.6 + i * 0.25 + Math.sin(t * 5 + i) * 0.05; X.beginPath(); X.moveTo(-24, -240); X.lineTo(-24 + Math.cos(a) * 34 * this.ripped, -240 + Math.sin(a) * 34 * this.ripped); X.stroke(); }
     }
     // arms on the crossbar; the arm toward the player lifts before attacks
+    // each wind-up has its own pose: crows land on his arm (crows), both arms up (flock), a bale hauled over his head (bale),
+    // the hat in his hand with the arm pointing at the height it will fly (hat)
     for (const s of [-1, 1]) {
-      X.save(); X.translate(s * 56, -290); X.rotate(s < 0 ? this.arm * 0.9 : -0.05);
+      let a = s < 0 ? this.arm * 0.9 : -0.05;
+      if (s > 0 && st === 'flockUp') a = -this.arm * 0.9;
+      if (s < 0 && st === 'windup') a = this.arm * 1.05;
+      if (s < 0 && st === 'hatUp') a = this.hatLow ? -0.7 * e : 0.12 * e;
+      X.save(); X.translate(s * 56, -290); X.rotate(a);
       rr(s < 0 ? -104 : 0, -17, 104, 34, 13); fs(col(COAT), 5);
       X.strokeStyle = STRAW; X.lineWidth = 5;
-      for (let k = -2; k <= 2; k++) { X.beginPath(); X.moveTo(s * 100, k * 5); X.lineTo(s * (124 + Math.abs(k) * -3), k * 11 + Math.sin(t * 6 + k) * 2); X.stroke(); }
+      for (let j = -2; j <= 2; j++) { X.beginPath(); X.moveTo(s * 100, j * 5); X.lineTo(s * (124 + Math.abs(j) * -3), j * 11 + Math.sin(t * 6 + j) * 2); X.stroke(); }
+      if (s < 0 && st === 'caw') {                 // crows landing on his arm, one by one
+        const n = Math.min(3, Math.floor(k * 3.6));
+        for (let i = 0; i < n; i++) crowSil(-26 - i * 32, -30 + Math.abs(Math.sin(t * 9 + i)) * -3, 1, Math.abs(Math.sin(t * 20 + i * 2)));
+      }
+      if (s < 0 && st === 'hatUp' && k > 0.1) {    // the hat, spinning on his straw fingers
+        X.save(); X.translate(-128, -6); X.rotate(-a); X.scale(0.75, 0.75); X.rotate(Math.sin(t * 16) * 0.25);
+        X.beginPath(); X.ellipse(0, 10, 40, 8, 0, 0, TAU); fs(col(HAT), 4); rr(-24, -34, 48, 44, 5); fs(col(HAT), 4);
+        X.fillStyle = C.gold; X.fillRect(-24, -6, 48, 9); X.restore();
+      }
       X.restore();
     }
     rr(-38, -312, 76, 14, 7); fs('#8a5a3a', 4);                                          // neck rope
+    const tilt = st === 'caw' ? 0.14 * e : st === 'flockUp' ? 0.22 * e : 0;
+    X.save(); X.translate(0, -320); X.rotate(tilt); X.translate(0, 320);
     // burlap sack head
     blob(0, -364, 60, 64, 0.03, 3, 18); fs(col('#c9a36b'), 6);
     X.strokeStyle = 'rgba(28,16,24,0.18)'; X.lineWidth = 2;
@@ -1932,7 +1967,7 @@ class Boss2 extends Boss {
     this.face(t, col);
     X.strokeStyle = STRAW; X.lineWidth = 4;
     for (let k = 0; k < 7; k++) { const x = -52 + k * 17; X.beginPath(); X.moveTo(x, -412); X.lineTo(x - 6 + Math.sin(t * 4 + k) * 3, -392); X.stroke(); }
-    if (!this.hatOff) {                                                                  // top hat
+    if (!this.hatOff && !(st === 'hatUp' && k > 0.1)) {                                  // top hat
       X.save(); X.translate(4, -420); X.rotate(-0.12);
       X.beginPath(); X.ellipse(0, 0, 68, 12, 0, 0, TAU); fs(col(HAT), 5);
       rr(-40, -82, 80, 82, 6); fs(col(HAT), 5);
@@ -1940,7 +1975,29 @@ class Boss2 extends Boss {
       X.beginPath(); X.moveTo(30, -20); X.quadraticCurveTo(62, -70, 46, -96); X.quadraticCurveTo(44, -56, 22, -22); X.closePath(); fs(C.pump, 3);
       X.restore();
     }
+    X.restore();                                   // (head tilt)
+    if (st === 'windup') {                         // a hay bale hauled up in his fist, over his shoulder
+      const bx = -140, by = -430 - 26 * e;
+      X.save(); X.translate(bx, by); X.rotate(-0.15 + Math.sin(t * 30) * 0.05 * k); const b = 0.45 + 0.55 * e; X.scale(b, b);
+      rr(-30, -24, 60, 48, 10); fs(col('#e0b85a'), 4);
+      X.strokeStyle = '#a77d2e'; X.lineWidth = 2; for (let j = -2; j <= 2; j++) { X.beginPath(); X.moveTo(-24, j * 8); X.lineTo(24, j * 8 + 2); X.stroke(); }
+      X.fillStyle = '#7a4a30'; X.fillRect(-14, -24, 5, 48); X.fillRect(9, -24, 5, 48); X.restore();
+      X.strokeStyle = STRAW; X.lineWidth = 3;      // straw shaken loose
+      for (let j = 0; j < 3; j++) { const q = (t * 2.5 + j / 3) % 1; X.beginPath(); X.moveTo(bx - 14 + j * 14, by + 20 + q * 90); X.lineTo(bx - 8 + j * 14, by + 32 + q * 90); X.stroke(); }
+    }
+    if (st === 'flockUp') {                        // the flock gathering, circling over his head
+      X.globalAlpha = Math.min(1, k * 2);
+      for (let i = 0; i < 8; i++) { const an = t * 2.6 + i * TAU / 8, r = 170 - 60 * k; crowSil(Math.cos(an) * r, -500 + Math.sin(an) * r * 0.3, 0.75, Math.abs(Math.sin(t * 18 + i))); }
+      X.globalAlpha = 1;
+    }
     X.restore();
+    if (st === 'hatUp') {                          // the wind picks up at the height the hat will fly: a straw whirl, straw blown down the lane
+      const y = this.hatLow ? GY - 36 : GY - 125; X.strokeStyle = STRAW; X.lineWidth = 4;
+      X.globalAlpha = 0.35 * e; X.beginPath(); X.ellipse(cx - 175, y, 58, 22, 0, 0, TAU); X.fillStyle = 'rgba(255,236,190,0.6)'; X.fill();   // a dusty gust
+      for (let i = 0; i < 10; i++) { const an = t * 9 + i * TAU / 10, x = cx - 175 + Math.cos(an) * 52, yy = y + Math.sin(an) * 19; X.globalAlpha = e; X.beginPath(); X.moveTo(x, yy); X.lineTo(x + Math.cos(an + 1.6) * 18, yy + Math.sin(an + 1.6) * 8); X.stroke(); }
+      for (let i = 0; i < 6; i++) { const q = (t * 1.6 + i / 6) % 1, x = cx - 240 - q * (cx - 240 + EXL), yy = y + Math.sin(q * 20 + i) * 6; X.globalAlpha = e * (1 - q * 0.7); X.beginPath(); X.moveTo(x, yy); X.lineTo(x - 28, yy + 3); X.stroke(); }
+      X.globalAlpha = 1;
+    }
     blob(cx, GY + 14, 150, 24, 0.04, 61, 16); fs(C.soil, 5);
   }
   face(t, col) {
@@ -1972,7 +2029,10 @@ class Boss2 extends Boss {
     else { X.beginPath(); X.moveTo(-48, Y - 34); X.lineTo(-6, Y - 18); X.moveTo(50, Y - 36); X.lineTo(8, Y - 18); X.stroke(); }
     // stitched grin
     const my = -334;
-    if (m === 'hurt' || m === 'panic') { blob(0, my + 4, 22, 14, 0.06, 9, 12); fs(DARK, 4); }
+    if ((this.st === 'caw' || this.st === 'flockUp') && m !== 'hurt') {       // mouth torn wide open to call his crows
+      blob(0, my + 2, 30, 16 + 4 * Math.abs(Math.sin(t * 14)), 0.06, 9, 12); fs(DARK, 5);
+      X.strokeStyle = C.ink; X.lineWidth = 3; X.beginPath(); for (let i = -2; i <= 2; i++) { X.moveTo(i * 12 - 4, my - 18); X.lineTo(i * 12 + 4, my - 10); } X.stroke();
+    } else if (m === 'hurt' || m === 'panic') { blob(0, my + 4, 22, 14, 0.06, 9, 12); fs(DARK, 4); }
     else {
       X.beginPath(); X.moveTo(-42, my - 10);
       for (let i = 1; i < 8; i++) X.lineTo(-42 + i * 12, my + (i % 2 ? 6 : -2) + Math.abs(i - 4) * -2);
@@ -4313,7 +4373,7 @@ class Game {
   needle(x) {
     const p = this.eb.get(); if (!p) return;
     p.kind = 'needle'; p.x = clamp(x, 50, 810); p.y = -40; p.vx = 0; p.vy = 0; p.r = 13; p.t = 0; p.ang = rand(-0.2, 0.2);
-    p.tel = p.tel0 = 0.7 * this.d.tel; p.golden = (++this.boss.needleN % 5 === 0);
+    p.tel = p.tel0 = 0.7 * this.d.tel; p.golden = (++this.boss.needleN % 5 === 0); this.sfx.play('tick');
   }
   hat(x, y) {         // boomerang top hat: flies out and comes back
     const p = this.eb.get(); if (!p) return;
@@ -4832,9 +4892,17 @@ class Game {
     if (SEAK.has(p.kind)) { this.drawSeaThing(p, t); return; }
     if (FALL.has(p.kind) && p.tel > 0) {     // falling warning shadow
       const k = 1 - p.tel / p.tel0, pl = 0.5 + 0.5 * Math.sin(t * 22);
-      if (p.kind === 'acorn' && !this.settings.warn) {
+      if ((p.kind === 'acorn' || p.kind === 'needle') && !this.settings.warn) {
         X.fillStyle = 'rgba(20,10,18,' + (0.35 + 0.5 * k) + ')'; X.beginPath(); X.ellipse(p.x, GY + 4, 14 + k * 26, 5 + k * 6, 0, 0, TAU); X.fill();
         X.lineWidth = 2; X.strokeStyle = 'rgba(255,236,200,' + 0.35 * k + ')'; X.stroke();                 // the shadow of the acorn growing as it comes down
+        if (p.kind === 'needle') {                 // a needle on its thread, lowered from above and glinting
+          X.save(); X.translate(p.x, -EYT + 30 + k * 40); X.rotate(Math.sin(t * 7 + p.x) * 0.12);
+          X.beginPath(); X.moveTo(0, -120); X.lineTo(0, -20); X.lineWidth = 2; X.strokeStyle = '#e8dcc2'; X.stroke();
+          X.beginPath(); X.moveTo(-5, -24); X.lineTo(5, -24); X.lineTo(3, 12); X.lineTo(0, 24); X.lineTo(-3, 12); X.closePath(); fs(p.golden ? C.gold : '#e0b85a', 3);
+          X.beginPath(); X.ellipse(0, -17, 2, 4, 0, 0, TAU); X.fillStyle = C.ink; X.fill();
+          const gl = Math.max(0, Math.sin(t * 9 + p.x)); if (gl > 0.3) { X.fillStyle = 'rgba(255,255,240,' + gl + ')'; X.beginPath(); for (let j = 0; j < 4; j++) { const an = j * Math.PI / 2; X.lineTo(Math.cos(an) * 12 * gl, 20 + Math.sin(an) * 12 * gl); X.lineTo(Math.cos(an + 0.78) * 3, 20 + Math.sin(an + 0.78) * 3); } X.closePath(); X.fill(); }
+          X.restore(); return;
+        }
         X.save(); X.translate(p.x, -EYT + 4 + k * 26); X.rotate(Math.sin(t * 34) * (0.1 + 0.35 * k));     // the acorn shaking loose at the top of the screen
         X.beginPath(); X.moveTo(0, -30); X.lineTo(0, -12); X.lineWidth = 4; X.strokeStyle = '#5e3b1f'; X.stroke();
         X.beginPath(); X.ellipse(0, 4, 11, 13, 0, 0, TAU); fs(p.golden ? C.gold : '#9a6332', 3);
@@ -4869,8 +4937,12 @@ class Game {
       hose(0, -14, 2, -18, 5, -20, 3);
     } else if (p.kind === 'crow' || (p.kind === 'fly' && p.crow)) {
       if (p.kind === 'fly' && p.st === 'dive') X.rotate(Math.atan2(p.vy, p.vx) + Math.PI);
-      if (p.kind === 'fly' && p.st === 'tel') { circ(0, 0, 24 + Math.sin(t * 30) * 6); X.fillStyle = 'rgba(255,90,60,0.45)'; X.fill(); }
-      const fl = Math.sin(t * 22 + p.t * 3), body = p.golden ? C.gold : '#2b2233';
+      const aim = p.kind === 'fly' && p.st === 'tel' && TELLS[this.stage] && !this.settings.warn;
+      if (aim) {                                   // about to dive: face the hero, pull back, wings up, speed lines
+        const T = this.target(); X.rotate(Math.atan2(T.y - 30 - p.y, T.x - p.x) + Math.PI); X.translate(7 + Math.sin(t * 60) * 2, 0);
+        X.strokeStyle = 'rgba(255,246,228,0.8)'; X.lineWidth = 3; for (const y of [-8, 6]) { X.beginPath(); X.moveTo(34, y); X.lineTo(50 + Math.sin(t * 40 + y) * 4, y); X.stroke(); }
+      } else if (p.kind === 'fly' && p.st === 'tel') { circ(0, 0, 24 + Math.sin(t * 30) * 6); X.fillStyle = 'rgba(255,90,60,0.45)'; X.fill(); }
+      const fl = aim ? -0.6 + 0.4 * Math.sin(t * 50) : Math.sin(t * 22 + p.t * 3), body = p.golden ? C.gold : '#2b2233';
       X.beginPath(); X.moveTo(14, -2); X.lineTo(30, -9); X.lineTo(27, 7); X.closePath(); fs(body, 3);
       X.beginPath(); X.ellipse(0, 0, 17, 11, 0, 0, TAU); fs(body, 3.5);
       circ(-15, -6, 9); fs(body, 3.5);
