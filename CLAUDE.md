@@ -38,7 +38,7 @@ The game world is 1280x720 and is scaled to fit the screen. It is made for phone
    - Heroes may walk into the bars: `g.ax` (from `ownArena()`, inside the notch area). In co-op P1 takes the narrowest of all phones and sends it to guests as `s.ax`.
    - Full-screen tints use `fillAll()`, not `fillRect(0, 0, W, H)`. Clips use the wide rect. Shots are dropped only `XM` past the 16:9 area.
 
-7. **Bosses show their moves through animation, not signs.** A boss stage listed in `TELLS` (Lord Gourdon and Baron Strawbones so far) draws each wind-up in its own body and scenery, and plays its own sound. Its "!" sign, red screen frame and red lanes (`drawWarn`) show only when the player turns Extra warnings on (`settings.warn`, in the Pause menu).
+7. **Bosses show their moves through animation, not signs.** A boss stage listed in `TELLS` (Lord Gourdon, Baron Strawbones and Old Whirlwick so far) draws each wind-up in its own body and scenery, and plays its own sound. Its "!" sign, red screen frame and red lanes (`drawWarn`) show only when the player turns Extra warnings on (`settings.warn`, in the Pause menu).
    - The wind-up's progress 0..1 is `1 - B.t / B.t0`. `t0` is in the boss's `reset()`, so guests get it too.
    - Keep each wind-up as long as before: change how a move is told, not its timing.
    - To move another boss over, add its stage to `TELLS` and draw its wind-ups.
