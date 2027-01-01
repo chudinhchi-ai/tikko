@@ -538,7 +538,8 @@ const WARN = {
 // lanes only show with Extra warnings on (Pause menu). The sound each wind-up makes:
 const TELLS = { 1: { puff: B => B.fan ? 'inhaleBig' : 'inhale', slamUp: 'rumble', stormUp: 'rattle' },
   2: { caw: 'flutter', flockUp: 'flock', windup: 'creak', hatUp: B => B.hatLow ? 'whooshLo' : 'whooshHi' },
-  3: { spinUp: 'whirr', doorOpen: 'grind', galeUp: 'gust', bladeUp: B => B.bladeLow ? 'whooshLo' : 'whooshHi' } };
+  3: { spinUp: 'whirr', doorOpen: 'grind', galeUp: 'gust', bladeUp: B => B.bladeLow ? 'whooshLo' : 'whooshHi' },
+  4: { rushUp: B => B.rushHigh ? 'shingHi' : 'shingLo', reapUp: B => B.reapLow ? 'shingLo' : 'shingHi', hopUp: 'rumble', ringUp: 'hum', fadeHide: 'whisper', twinUp: 'shing2' } };
 // ---- World map "Hollowmere Farm\": nodes, walkable roads, places to visit ----
 const MAPW = 2000, MAPH = 1250;
 const MAPN = { house:[300,950], j1:[600,880], shop:[620,690], j2:[900,800], run:[930,1010], b1:[1150,640],
@@ -790,6 +791,11 @@ class Sound {
       case 'whirr': this.tone(110, 0.6, 'sawtooth', 0.035, 260); this.noise(0.55, 0.05, 1800); break;                    // sails winding up
       case 'grind': this.noise(0.6, 0.14, 280); this.tone(70, 0.55, 'square', 0.03, 20); this.tone(300, 0.2, 'sawtooth', 0.02, -120, t + 0.15); break;   // the millstone grinding by the door
       case 'gust': this.noise(0.9, 0.12, 900); this.noise(0.6, 0.06, 2400, t + 0.3); break;                              // wind rising
+      case 'shingLo': this.noise(0.35, 0.07, 1200); this.tone(420, 0.4, 'sawtooth', 0.025, -200); this.tone(90, 0.4, 'triangle', 0.05, -20); break;   // scythe scraping low: jump
+      case 'shingHi': this.noise(0.3, 0.06, 5200); this.tone(1500, 0.35, 'triangle', 0.03, 600); break;                  // scythe ringing high: stay down
+      case 'shing2': this.noise(0.3, 0.07, 1200); this.tone(420, 0.35, 'sawtooth', 0.025, -200); this.noise(0.3, 0.06, 5200, t + 0.3); this.tone(1500, 0.3, 'triangle', 0.03, 600, t + 0.3); break;
+      case 'hum': this.tone(220, 0.8, 'sine', 0.06, 220); this.tone(223, 0.8, 'sine', 0.05, 230); this.tone(660, 0.6, 'triangle', 0.015, 300, t + 0.2); break;   // lantern charging
+      case 'whisper': for (let i = 0; i < 3; i++) this.noise(0.22, 0.05, 3400 + i * 500, t + i * 0.18); break;           // he gathers again in the mist
       case 'whooshLo': this.noise(0.45, 0.1, 500); this.tone(140, 0.4, 'triangle', 0.05, -40); break;                   // the hat goes low: a deep whoosh
       case 'whooshHi': this.noise(0.45, 0.1, 2600); this.tone(620, 0.35, 'triangle', 0.03, 240); break;                 // the hat goes high: a thin whistle
       case 'buzz': this.tone(660, 0.12, 'sawtooth', 0.025, 120); break;
@@ -2248,7 +2254,7 @@ class Boss4 extends Boss {
     Object.assign(this, { max:hp, hp, phase:1, st:'hidden', t:0, cx:990, cy:GY - 190, sink:1, alpha:0, hy:0, face:-1, dir:-1, tx:990, vx:0,
       flash:0, flashCd:0, rumble:0, mood:'angry', cycle:0, shots:0, wispN:0, turnN:0, dropT:0, rushHigh:false, back:0, trail:false,
       reapLow:true, mkX:-999, hx0:0, hx1:0, hT:1, twX:-999, twOn:false, twDir:1, twGo:false, twT:0, wide:true,
-      dead:false, deadT:0, boomT:0, done:false, eyeX:0, eyeY:0, tt:0, to:2, orbX:990, orbY:GY - 300, name:'Farmer Gloam', koText:'LAID TO REST!' });
+      dead:false, deadT:0, boomT:0, done:false, eyeX:0, eyeY:0, tt:0, to:2, orbX:990, orbY:GY - 300, t0:1, name:'Farmer Gloam', koText:'LAID TO REST!' });
   }
   vulnerable() { return super.vulnerable() && this.alpha > 0.35; }
   hitTest(x, y, r) {
@@ -2333,6 +2339,7 @@ class Boss4 extends Boss {
   update(dt, g) {
     const P = g.target(), d = g.d, st = this.st;
     this.t -= dt; this.flash -= dt; this.flashCd -= dt; this.rumble -= dt;
+    if (st !== this._pst) { this._pst = st; this.t0 = Math.max(0.05, this.t); }       // how long this wind-up lasts: its animation runs 0..1
     if (this.phase === 3 && !this.dead && st !== 'trans' && this.hp < this.max * 0.12) this.mood = 'panic';
     const ta = st === 'rise' ? 0.92 * (1 - this.sink) : st === 'fadeOut' || st === 'fadeHide' ? 0 : st === 'rush' || (st === 'twin' && this.back) ? 0.55
       : this.dead ? (this.deadT < 1.6 ? 0.92 : Math.max(0, 0.92 - (this.deadT - 1.6) * 0.6)) : 0.92;
@@ -2498,6 +2505,36 @@ class Boss4 extends Boss {
     gcyc(G.idle, t * 0.55, o, true);
     return k > 0 ? gmix(o, gcyc(G.walk, this._ph || 0, w, false), k, o) : o;
   }
+  tells(st, t, wk, we) {        // wind-up cues drawn in the field (the old red lanes only come back with Extra warnings)
+    const lane = (x0, y, dir, a) => {        // ghost light running down the lane his scythe is about to sweep
+      const L = Math.abs((dir < 0 ? -EXL : W + EXR) - x0); X.save(); X.lineCap = 'round'; X.strokeStyle = '#b8ffe0'; X.lineWidth = 5;
+      for (let i = 0; i < 8; i++) { const q = (t * 1.2 + i / 8) % 1, x = x0 + dir * q * L, yy = y + Math.sin(q * 16 + i * 2) * 7;
+        X.globalAlpha = a * (1 - q * 0.5); X.beginPath(); X.moveTo(x, yy); X.lineTo(x - dir * (30 + 40 * a), yy + 2); X.stroke(); }
+      X.globalAlpha = 0.22 * a; X.fillStyle = '#8dffc8'; X.beginPath(); X.ellipse(x0 + dir * 50, y, 80, 20, 0, 0, TAU); X.fill(); X.restore();
+    };
+    const dust = (x, s, spread, a) => { for (let i = 0; i < 6; i++) { const q = (t * 2.4 + i / 6) % 1, sd = s || (i % 2 ? 1 : -1);
+      circ(x + sd * (40 + q * spread), GY - 4 - Math.sin(q * Math.PI) * 26, (4 + 5 * q) * a); X.fillStyle = 'rgba(90,74,94,' + 0.6 * (1 - q) + ')'; X.fill(); } };
+    if (st === 'rushUp') {                      // boots scraping like a bull, ghost light down the lane he will charge through
+      lane(this.cx + this.dir * 120, this.rushHigh ? GY - 128 : GY - 36, this.dir, we); dust(this.cx, -this.dir, 90, we);
+    } else if (st === 'reapUp') {               // a crescent of ghost fire gathers on the blade's path, at the height it will fly
+      const y = this.reapLow ? GY - 40 : GY - 128, x = this.cx + this.dir * 110;
+      lane(x + this.dir * 40, y, this.dir, we);
+      X.save(); X.translate(x, y); X.scale(this.dir < 0 ? -1 : 1, 1); const s = 0.35 + 0.65 * wk; X.scale(s, s);
+      X.globalAlpha = clamp(0.2 + 0.45 * wk + Math.sin(t * 30) * 0.1, 0, 1); X.globalCompositeOperation = 'lighter';
+      X.beginPath(); X.moveTo(-8, -40); X.quadraticCurveTo(46, 0, -8, 40); X.quadraticCurveTo(18, 0, -8, -40); X.closePath(); X.fillStyle = '#7dffc8'; X.fill(); X.restore();
+    } else if (st === 'hopUp') dust(this.cx, 0, 60, we);    // boots digging in before the leap
+    else if (st === 'ringUp') {                 // the lantern swells with light while little sparks are sucked into it
+      const lx = this.cx + this.face * 65, ly = this.cy - 110;
+      X.save(); X.globalCompositeOperation = 'lighter';
+      circ(lx, ly, 30 + 50 * wk + Math.sin(t * 20) * 4); X.fillStyle = 'rgba(120,255,190,' + 0.25 * we + ')'; X.fill();
+      circ(lx, ly, 16 + 18 * wk); X.fillStyle = 'rgba(200,255,230,' + 0.35 * we + ')'; X.fill(); X.restore();
+      for (let i = 0; i < 10; i++) { const q = (t * 0.9 + i / 10) % 1, r = 160 * (1 - q) + 12, an = i * TAU / 10 + q * 3;
+        circ(lx + Math.cos(an) * r, ly + Math.sin(an) * r, 3 + 4 * q); X.fillStyle = 'rgba(160,255,210,' + we * q + ')'; X.fill(); }
+    } else if (st === 'twinUp') {               // Hard: he charges low, his twin sweeps high the other way
+      lane(this.cx + this.dir * 120, GY - 36, this.dir, we); dust(this.cx, -this.dir, 90, we);
+      if (this.twOn) lane(this.twX + this.twDir * 120, GY - 128, this.twDir, we);
+    }
+  }
   paint(g, p, o, sx, which) {  // draw him into his own canvas, so he can be see-through as one piece
     const k = Math.min(g.bgK || 1, 1.25), key = which ? '_cv2' : '_cv';
     let c = this[key];
@@ -2510,6 +2547,7 @@ class Boss4 extends Boss {
   draw(g, t) {
     if (this.st === 'hidden') return;
     const st = this.st, dt = clamp(t - (this._lt === undefined ? t : this._lt), 0, 0.05); this._lt = t;
+    const wk = clamp(1 - this.t / (this.t0 || 1), 0, 1), we = Math.min(1, wk * 2.5), warn = g.settings && g.settings.warn;   // wind-up progress 0..1
     const lx = this._lx === undefined ? this.cx : this._lx, mv = this.cx - lx; this._lx = this.cx;
     const v = Math.abs(mv) > 200 || dt <= 0 ? 0 : mv / dt;                      // speed from the drawn position (same on host and guest)
     this._v = (this._v || 0) + (v - (this._v || 0)) * Math.min(1, dt * 10);
@@ -2523,7 +2561,8 @@ class Boss4 extends Boss {
     this._lw += ((clamp(-fwd / 900, -0.7, 0.7) - this._la) * 70 - this._lw * 6) * dt; this._la += this._lw * dt;
     const o = this._o || (this._o = {}), hot = this.phase >= 3;
     o.t = t; o.eyeX = this.eyeX; o.eyeY = this.eyeY; o.mood = this.mood; o.lant = this._la + Math.sin(t * 2.2) * 0.05; o.trail = clamp(-Math.abs(fwd) / 22, -44, 0);
-    o.eye = hot ? '#ffb35a' : GH.eye; o.glow = hot ? 'rgba(255,170,90,0.3)' : 'rgba(141,255,200,0.26)'; o.aura = hot ? 'rgba(255,190,120,0.3)' : 'rgba(140,255,200,0.3)';
+    const wind = st === 'rushUp' || st === 'reapUp' || st === 'hopUp' || st === 'twinUp' || st === 'ringUp';      // eyes flare as he winds up
+    o.eye = hot ? '#ffb35a' : GH.eye; o.glow = hot ? 'rgba(255,170,90,' + (wind ? 0.3 + 0.3 * we : 0.3) + ')' : 'rgba(141,255,200,' + (wind ? 0.26 + 0.34 * we : 0.26) + ')'; o.aura = hot ? 'rgba(255,190,120,0.3)' : 'rgba(140,255,200,0.3)';
     o.mouth = st === 'trans' ? 1.3 : st === 'reap' || st === 'rush' || st === 'land' || st === 'ring' || st === 'twin' ? 1 : st === 'dead' ? 0.6 : st === 'reapUp' || st === 'rushUp' ? 0.4 : 0;
     const feet = this.cy + 190, a = clamp(this.alpha, 0, 1); o.flash = this.flash > 0;
     // ground shadow (smaller while he floats or hops)
@@ -2531,14 +2570,27 @@ class Boss4 extends Boss {
     X.fillStyle = 'rgba(8,16,18,' + 0.4 * sh + ')'; X.beginPath(); X.ellipse(this.cx, GY + 5, 95 * (0.45 + sh * 0.55), 17, 0, 0, TAU); X.fill();
     if (st === 'hop') {                        // where he will land
       const k = clamp(1 - this.t / this.hT, 0, 1), pl = 0.5 + 0.5 * Math.sin(t * 22);
-      X.fillStyle = 'rgba(28,16,24,' + (0.25 + 0.35 * k) + ')'; X.beginPath(); X.ellipse(this.hx1, GY + 5, 60 + k * 50, 12 + k * 6, 0, 0, TAU); X.fill();
-      X.lineWidth = 5; X.strokeStyle = 'rgba(255,70,50,' + (0.5 + 0.5 * pl) + ')'; X.beginPath(); X.ellipse(this.hx1, GY + 5, 110, 20, 0, 0, TAU); X.stroke();
+      X.fillStyle = 'rgba(28,16,24,' + (0.3 + 0.4 * k) + ')'; X.beginPath(); X.ellipse(this.hx1, GY + 5, 60 + k * 50, 12 + k * 6, 0, 0, TAU); X.fill();
+      if (!warn) {                             // ghost light pools where he will land, motes rising from it
+        X.fillStyle = 'rgba(141,255,200,' + (0.12 + 0.2 * k) + ')'; X.beginPath(); X.ellipse(this.hx1, GY + 2, 100, 18, 0, 0, TAU); X.fill();
+        for (let i = 0; i < 6; i++) { const q = (t * 1.5 + i / 6) % 1; circ(this.hx1 - 80 + i * 32, GY - q * 70, 4 * (1 - q) + 1); X.fillStyle = 'rgba(190,255,225,' + 0.7 * (1 - q) + ')'; X.fill(); }
+      }
+      if (warn) { X.lineWidth = 5; X.strokeStyle = 'rgba(255,70,50,' + (0.5 + 0.5 * pl) + ')'; X.beginPath(); X.ellipse(this.hx1, GY + 5, 110, 20, 0, 0, TAU); X.stroke(); }
     }
     if (this.mkX > -900) {                      // where he will come back: swirling mist
       const pl = 0.5 + 0.5 * Math.sin(t * 16);
       X.fillStyle = 'rgba(141,255,200,' + (0.2 + 0.15 * pl) + ')'; X.beginPath(); X.ellipse(this.mkX, GY + 4, 85, 17, 0, 0, TAU); X.fill();
-      X.lineWidth = 4; X.strokeStyle = 'rgba(255,90,70,' + (0.5 + 0.4 * pl) + ')'; X.stroke();
+      if (warn) { X.lineWidth = 4; X.strokeStyle = 'rgba(255,90,70,' + (0.5 + 0.4 * pl) + ')'; X.stroke(); }
       for (let i = 0; i < 6; i++) { const an = t * 3 + i * 1.047, r = 46 + 10 * Math.sin(t * 5 + i); circ(this.mkX + Math.cos(an) * r, GY - 150 + Math.sin(an) * r * 2, 9); X.fillStyle = 'rgba(210,255,235,0.45)'; X.fill(); }
+      if (st === 'fadeHide') {                  // his hat and eyes slowly forming in the mist, where he will step out
+        const x = this.mkX, hy = GY - 345 + Math.sin(t * 3) * 4; X.save(); X.translate(x, hy); X.rotate(-0.12); X.globalAlpha = 0.15 + 0.7 * wk;
+        X.beginPath(); X.ellipse(0, 0, 66, 13, 0, 0, TAU); fs('#c9a85a', 3);
+        X.beginPath(); X.moveTo(-32, -2); X.quadraticCurveTo(-28, -44, 0, -47); X.quadraticCurveTo(28, -44, 32, -2); X.closePath(); fs('#c9a85a', 3);
+        X.fillStyle = '#4a3a5a'; X.fillRect(-31, -14, 62, 10);
+        X.strokeStyle = '#a07e34'; X.lineWidth = 2; for (let i = -2; i <= 2; i++) { X.beginPath(); X.moveTo(i * 22, 6); X.lineTo(i * 26, 14); X.stroke(); }
+        X.restore(); X.globalAlpha = 1;
+        for (const s of [-1, 1]) { circ(x + s * 15, hy + 42, 9 + 6 * wk); X.fillStyle = 'rgba(141,255,200,' + 0.3 * wk + ')'; X.fill(); circ(x + s * 15, hy + 42, 3 + 3 * wk); X.fillStyle = 'rgba(216,255,240,' + (0.2 + 0.8 * wk) + ')'; X.fill(); }
+      }
     }
     X.save(); if (this.sink > 0) { X.beginPath(); X.rect(-EXL, -EYT, W + EXL + EXR, GY + 6 + EYT); X.clip(); }
     const tr = this._tr || (this._tr = []);                                    // see-through afterimages while he dashes
@@ -2552,6 +2604,7 @@ class Boss4 extends Boss {
       X.globalAlpha = a; X.drawImage(cvs, bx - GW / 2, feet - GOY, GW, GHH);
     }
     X.globalAlpha = 1; X.restore();
+    this.tells(st, t, wk, we);
     if (this.twOn) {                           // Hard: the phantom twin, predicted between updates so it glides on a guest too
       if (this._twx === undefined || Math.abs(this.twX - this._twx) > 220) this._twx = this.twX;
       else { if (this.twGo) this._twx += this.twDir * 1050 * (g.d ? g.d.spd : 1) * dt; this._twx += (this.twX - this._twx) * Math.min(1, dt * 8); }
