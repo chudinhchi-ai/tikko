@@ -49,6 +49,7 @@ Search for these names rather than trusting line numbers.
 | Backgrounds | `buildBG` (bosses 1–4 and run levels), `buildSea` (boss 5), `buildFair` (mini-game), `buildMap` (static map), plus live parts in `drawBossWorld`, `drawRunWorld`, `drawSkyWorld`, `drawSea`, `drawMini`, `drawMap` (and `drawHollow`, `drawSkyport`, `drawDock`, `drawFair`, `drawBridge`) |
 | Shots and enemies | `drawBullet` (hero shots), `drawEnemy` / `drawSeaThing` (boss shots), `drawEnt` (run-level foes) |
 | UI | `drawHUD`, `drawWeaponCard`, `drawUI`, `drawMapUI`, `drawShop`, `drawEquip`, `drawTitle`, `drawSetup`, `drawPause`, `drawWin`, `drawLose`, `drawCoop`, `panel`, `button`, `Input.draw` (touch buttons) |
+| Music | `Sound.music` (the small synth swing loop used everywhere) and `TRACKS` / `class Track` / `playMusic` (recorded themes in `music/`, one per level key; Lord Gourdon uses `music/ballroom-brawl.mp3`, written by the game's author) |
 | Effects | `drawSuper`/`drawSuperBanner` (5-card SUPER cinematic), `drawParryFx`, `drawWarn`, `drawFilm` (grain), `drawLeaves` |
 | Flow | `Game.start(level)`, `toMap`, `onWin`, `update`, `render` |
 | Mini-game | `startMini`, `updMini`, `drawMini`, `updWheel`, `miniPrize` (Fruit Fair + prize wheel) |
@@ -88,7 +89,8 @@ The Fruit Fair mini-game (`level 'mini'`) is always open.
 2. Commit and push. Pushing to `main` updates GitHub Pages within about a minute.
    Check the build: `gh api repos/chudinhchi-ai/tikko/actions/runs --jq '.workflow_runs[0] | {status, conclusion}'`.
 3. Republish the claude.ai artifact from `index.html` if you have access to it (shared publicly, so pass its read mode and title).
-4. Zip for offline sharing: `index.html manifest.json icon-192.png icon-512.png sw.js render.yaml server/server.js server/package.json server/package-lock.json`.
+4. Zip for offline sharing: `index.html manifest.json icon-192.png icon-512.png sw.js music/ render.yaml server/server.js server/package.json server/package-lock.json`.
+   When republishing the artifact, send the `music/` files too.
 
 ## Redesign branch
 

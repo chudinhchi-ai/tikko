@@ -716,6 +716,7 @@ class Sound {
         this.nb = b;
       }
       if (this.ac.state === 'suspended') this.ac.resume();
+      if (this.onInit) this.onInit();
     } catch (e) {}
   }
   ok() { return this.on && this.ac && this.ac.state === 'running'; }
@@ -800,6 +801,57 @@ class Sound {
     if (s === 4) this.tone(mf(root + 7), 0.22, 'triangle', 0.08, 0, t);
     if (s === 2 || s === 6) chord.forEach(m => this.tone(mf(m), 0.08, 'square', 0.011, 0, t + sw));
     if (mel[i]) this.tone(mf(mel[i]), 0.16, 'triangle', 0.035, 0, t + sw);
+  }
+}
+
+// A recorded boss theme (music/*.mp3). It is fetched once after the first tap and played through the game's own sound
+// output, so the Sound setting and fades work everywhere (phones ignore a media element's own volume).
+// Times are in seconds of the file: 'start' lines the band's big entrance up with FIGHT!, the loop jumps from one
+// stop-time break to the same break 80 bars earlier, so it goes round without a bump.
+const TRACKS = {
+  b1: { url: 'music/ballroom-brawl.mp3', start: 0.76, hit: 2.86, loopStart: 33.94, loopEnd: 161.96, vol: 0.85, rates: [1, 1, 1.03, 1.06] },
+};
+class Track {
+  constructor(o) { Object.assign(this, o); this.el = null; this.gn = null; this.ready = false; this.key = null; this.tgt = 0; this.tEnd = 0; }
+  load(sfx) {             // after the first tap: fetch the whole file (works offline once cached), wire it into the game's output
+    if (this.busy || !sfx.ac || !window.fetch) return; this.busy = true;
+    fetch(this.url).then(r => r.ok ? r.blob() : Promise.reject(new Error('no music'))).then(b => {
+      const a = new Audio(); a.preload = 'auto'; a.onerror = () => { this.failed = true; }; a.src = URL.createObjectURL(b); a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = true;
+      const gn = sfx.ac.createGain(); gn.gain.value = 0; sfx.ac.createMediaElementSource(a).connect(gn); gn.connect(sfx.out);
+      this.el = a; this.gn = gn; this.ready = true; this.unlock();
+    }).catch(() => { this.failed = true; });
+  }
+  unlock() {              // phones only let a tap start a media element: play it silently once, in a tap
+    const a = this.el; if (!a || this.unlocked || this.playing) return;
+    const p = a.play(); if (p && p.then) p.then(() => { this.unlocked = true; if (!this.playing) a.pause(); }).catch(() => {}); else this.unlocked = true;
+  }
+  fade(ac, v, d) {
+    if (this.tgt === v) return; this.tgt = v; const G = this.gn.gain, now = ac.currentTime;
+    G.cancelScheduledValues(now); G.setValueAtTime(G.value, now); G.linearRampToValueAtTime(v, now + d); this.tEnd = now + d;
+  }
+  play() { const a = this.el; this.playing = true; if (a.paused) { const p = a.play(); if (p && p.catch) p.catch(() => { this.playing = false; this.unlocked = false; }); } }   // refused: back to the swing loop until the next tap
+  // on = the fight is on screen and sound is on. key changes on every new start of the fight (restart = from the top).
+  tick(g, on, key, dt) {
+    const a = this.el, ac = g.sfx.ac; if (!a || !ac) return;
+    if (on) {
+      if (this.key !== key) {
+        this.key = key; a.playbackRate = 1; a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = true; this.down = false;
+        let t = g.state === 'ready' ? this.start + (g.readyT || 0) : this.hit + (g.fightTime || 0);
+        while (t >= this.loopEnd) t -= this.loopEnd - this.loopStart;
+        a.currentTime = t; this.tgt = -1; this.gn.gain.setValueAtTime(0, ac.currentTime);
+      }
+      this.play(); this.fade(ac, this.vol, 0.3);
+      if (a.currentTime >= this.loopEnd) a.currentTime = this.loopStart + (a.currentTime - this.loopEnd);
+      const B = g.boss, r = this.rates[Math.min(3, B && B.phase | 0) || 1] || 1;   // the band speeds up a little each phase
+      if (Math.abs(a.playbackRate - r) > 0.002) a.playbackRate = r;
+      return;
+    }
+    if (g.state === 'map' || g.state === 'title' || g.state === 'coop' || g.level !== this.lv) this.key = null;   // next visit starts fresh
+    if (!this.playing) return;
+    if (g.state === 'lose' && !this.down) { this.down = true; a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = false; }   // the band winds down like a clock
+    if (this.down) a.playbackRate = Math.max(0.5, a.playbackRate - dt * 0.55);
+    this.fade(ac, 0, g.state === 'pause' ? 0.12 : this.down ? 1.6 : 1.2);
+    if (ac.currentTime >= this.tEnd) { a.pause(); this.playing = false; }
   }
 }
 
@@ -3364,6 +3416,8 @@ class Game {
     this.mp = { x:this.save.mx, y:this.save.my, face:1, walk:0, moving:false }; this.overlay = null; this.near = null;
     this.mode = 'boss'; this.level = 'b1'; this.mapK = 0; this.tg = { x:0, y:0 }; this.R = RUN; this.coinKey = 'runCoins'; this.wind = 0;
     this.sfx = new Sound(); this.sfx.on = this.settings.sound;
+    this.tracks = {}; for (const k in TRACKS) this.tracks[k] = new Track(Object.assign({ lv: k }, TRACKS[k]));
+    this.sfx.onInit = () => { if (!this.settings.sound) return; for (const k in this.tracks) { const T = this.tracks[k]; if (!T.el) T.load(this.sfx); else T.unlock(); } };
     this.player = new Player(); this.p2 = new Player(); this.p2in = new NetInput(); this.p3 = new Player(); this.p3in = new NetInput(); this.p2.pal = P2PAL; this.p3.pal = P3PAL; this.wDisp = {}; this.ps = [this.player, this.p2, this.p3]; this.ins = [null, this.p2in, this.p3in]; this.solo = [this.player]; this.predIn = { mx:0, ay:0, lock:false, jumpHeld:false, shoot:false, q:{}, take(k) { const v = this.q[k]; this.q[k] = false; return v; } }; this.setAct([true, true, false]); this.duo = false; this.aimIdx = 0; this.aimT = 0; this.net = new Net(this); this.bosses = [new Boss(), new Boss2(), new Boss3(), new Boss4(), new Boss5()]; this.boss = this.bosses[0]; this.input = new Input(this);
     this.pb = new Pool(64); this.eb = new Pool(80); this.sup = null; this.timers = [];
     this.vines = []; for (let i = 0; i < 6; i++) this.vines.push({ on:false, x:0, t:0, st:'', warn:1, H:250, h:0 });
@@ -4236,7 +4290,7 @@ class Game {
     if (this.boilT >= 0.12) { this.boilT = 0; boil = (boil + 1) % 997; }
     if (this.net.role) { if (this.net.guest()) { this.guestTick(dt); return; } this.hostTick(dt); }
     this.toastT -= dt; if (this.state !== 'pause') this.auraT = Math.max(0, (this.auraT || 0) - dt);
-    this.sfx.music(this.settings.sound && (this.state === 'fight' || this.state === 'ready' || this.state === 'map'));
+    this.playMusic(this.settings.sound && (this.state === 'fight' || this.state === 'ready' || this.state === 'map'), dt);
     if (this.rotateNeeded()) { this.pause(); return; }
     updLeaves(dt, this.t);
     if (this.state === 'pause' || this.state === 'title' || this.state === 'coop') return;
@@ -4272,6 +4326,13 @@ class Game {
     this.updBullets(dt); this.updEnemies(dt); this.updVines(dt);
   }
   later(t, fn) { this.timers.push({ t, fn }); }
+  playMusic(want, dt) {   // the little swing loop everywhere, or a level's own recorded theme once it has loaded
+    const T = this.mode === 'boss' && this.tracks[this.level], fight = this.state === 'fight' || this.state === 'ready';
+    const useT = !!(want && fight && T && T.ready && T.unlocked && !T.failed);
+    this.sfx.music(want && !useT);
+    const key = this.level + ':' + (this.net.guest() ? this.gId : this.startId);
+    for (const k in this.tracks) this.tracks[k].tick(this, useT && this.tracks[k] === T, key, dt);
+  }
   cometHits() {         // Comet Sash: a mist dash that rams through foes, once per dash
     for (const Q of this.players()) {
       const on = !Q.dead && Q.comet && Q.dashT > 0; if (!on) { Q._cHit = false; continue; } if (Q._cHit) continue;
@@ -6204,7 +6265,7 @@ class Game {
     if (me && this.predOn() && !me.dead) inp.push([Math.round(me.x), Math.round(me.y), Math.round(me.vx), Math.round(me.vy), me.face, me.ground ? 1 : 0, rnd2(me.dashT), rnd2(Math.min(me.spinT, 9)), rnd2(me.spinDur), 0, this.myTp | 0], Rp.slice());
     const key = JSON.stringify(inp), cKey = N.cnt.join() + '|' + Rp[0] + ',' + Rp[1], now2 = performance.now();
     if (key !== N.sentIn && N.r && (cKey !== N.sentCnt || now2 - (N.inT || 0) > 30)) { N.sentIn = key; N.sentCnt = cKey; N.inT = now2; N.r.presence({ i: inp }).catch(() => {}); }
-    this.sfx.music(this.settings.sound && N.ok && (this.state === 'fight' || this.state === 'ready' || this.state === 'map'));
+    this.playMusic(this.settings.sound && N.ok && (this.state === 'fight' || this.state === 'ready' || this.state === 'map'), dt);
     const pd = N.peerData(), s0 = pd && pd.s;
     if (!s0 || typeof s0 !== 'object') { if (this.state !== 'coop' && !N.ok) this.state = 'coop'; return; }
     const jb = this.jbuf(), s = jb.pick(s0);
