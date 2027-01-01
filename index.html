@@ -45,6 +45,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 // =====================================================================
 
 const W = 1280, H = 720, GY = 612, TAU = Math.PI * 2;     // GY = ground line
+let EXL = 0, EXR = 0, EYT = 0, EYB = 0;      // how far the screen reaches past the 16:9 game area, in game units (wide phones)
+function fillAll() { X.fillRect(-EXL, -EYT, W + EXL + EXR, H + EYT + EYB); }   // a full-screen tint, bars included
 const C = { ink:'#1c1018', plum:'#3b1f3a', plum2:'#5a2f55', pump:'#e8742a', pump2:'#c4561c',
   pump3:'#f39a48', moss:'#6f8c3e', moss2:'#3f5626', cream:'#F3E9D2', gold:'#f2c14b',
   soil:'#5a3426', soil2:'#3e2219', red:'#d8433a', seed:'#f6dca0', mouth:'#5a1020' };
@@ -3442,6 +3444,7 @@ class Game {
     const aw = vw - this.sa.l - this.sa.r, ah = vh - this.sa.t - this.sa.b;
     this.sc = Math.max(0.1, Math.min(aw / W, ah / H));                    // keep the 16:9 game area
     this.ox = this.sa.l + (aw - W * this.sc) / 2; this.oy = this.sa.t + (ah - H * this.sc) / 2;
+    EXL = this.ox / this.sc + 2; EXR = (vw - this.ox) / this.sc - W + 2; EYT = this.oy / this.sc + 2; EYB = (vh - this.oy) / this.sc - H + 2;
     // graphics level: fewer pixels to paint = smoother on phones. High = full sharpness,
     // Medium = the game drawn at most 960x540, Low = at most 704x396, then stretched to the screen
     const q = this.gq = this.gfxQ(), cap = q >= 2 ? 99 : q === 1 ? 0.75 : 0.55;
@@ -3844,6 +3847,7 @@ class Game {
     for (const [x, y] of FAIRL) { circ(x, y + 14, 24 + Math.sin(t * 3 + x) * 3); X.fillStyle = 'rgba(255,214,120,0.18)'; X.fill(); }
     const jig = M.shakeT > 0 ? Math.sin(t * 70) * 3 * M.shakeT / 0.25 : 0;
     X.drawImage(F.top, jig, 0, W, 150);
+    this.edgeGrab();
     for (const f of M.fr) { const q = clamp(f.y / GY, 0, 1); X.fillStyle = 'rgba(40,20,30,' + (0.12 + 0.25 * q) + ')'; X.beginPath(); X.ellipse(f.x, GY + 5, 10 + 14 * q, 4 + 3 * q, 0, 0, TAU); X.fill(); }   // shadows show where they land
     if (M.wheel) this.drawPrizeWheel(t);
     for (const f of M.fr) this.drawFruit(f, t);
@@ -3951,11 +3955,10 @@ class Game {
     txt(Math.ceil(M.left) + 's', W / 2, 57, 44, low ? C.ink : C.plum2);
     if (M.ph === 'cheer') { const s = 1 + Math.max(0, 0.35 - (1.7 - M.endT)) * 1.5; X.save(); X.translate(W / 2, 290); X.scale(s, s); txt('YOU DID IT!', 0, 0, 100, C.gold, 'center', 14); X.restore(); txt('Now spin the prize wheel...', W / 2, 370, 34, C.cream, 'center', 6); }
     if (M.ph === 'fail') txt("TIME'S UP!", W / 2, 290, 100, C.red, 'center', 14);
-    if (M.ph === 'over' || M.ph === 'done') this.drawMiniCard(t);
   }
   drawMiniCard(t) {
     const M = this.mini, S = this.save, win = M.ph === 'done', pr = M.prize;
-    X.fillStyle = 'rgba(28,16,24,0.45)'; X.fillRect(0, 0, W, H);
+    X.fillStyle = 'rgba(28,16,24,0.45)'; fillAll();
     this.panel(240, 70, 800, 560);
     txt(win ? 'PRIZE!' : 'SO CLOSE!', W / 2, 140, 72, win ? C.gold : C.red, 'center', 12);
     if (win && pr) {
@@ -4656,8 +4659,7 @@ class Game {
     const B = this.boss, f = WARN[this.stage] && WARN[this.stage][B.st];
     if (!f || B.dead || this.state !== 'fight') return;
     const w = f(B), pl = 0.5 + 0.5 * Math.sin(t * 20);
-    X.fillStyle = 'rgba(255,50,30,' + (0.3 + 0.3 * pl) + ')';            // red frame around the screen
-    X.fillRect(0, 0, W, 14); X.fillRect(0, H - 14, W, 14); X.fillRect(0, 0, 14, H); X.fillRect(W - 14, 0, 14, H);
+    this._warnA = 0.3 + 0.3 * pl;                                          // red frame around the screen (drawn later, at the real screen edge)
     const bx = w.bx !== undefined ? clamp(w.bx, 70, W - 70) : B.wide ? clamp(B.cx, 70, W - 70) : clamp(B.cx - 60, 680, 1120), by = 112, s = 1 + pl * 0.12;  // "!" badge over the boss
     X.save(); X.translate(bx, by); X.scale(s, s);
     circ(0, 0, 46); fs('#ff4a36', 6); txt('!', 0, 4, 70, C.cream, 'center', 0); X.restore();
@@ -5004,10 +5006,13 @@ class Game {
     X = main; this.ui.length = 0;
     X.setTransform(dpr, 0, 0, dpr, 0, 0); X.fillStyle = '#120a12'; X.fillRect(0, 0, this.vw, this.vh);
     const sh = this.shake * 0.6, sx = sh ? rand(-sh, sh) : 0, sy = sh ? rand(-sh, sh) : 0;
-    X.setTransform(dpr * this.sc, 0, 0, dpr * this.sc, dpr * (this.ox + sx * this.sc), dpr * (this.oy + sy * this.sc));
-    X.save(); X.beginPath(); X.rect(0, 0, W, H); X.clip();
+    const gx = this._gx = dpr * (this.ox + sx * this.sc), gy = this._gy = dpr * (this.oy + sy * this.sc), gs = dpr * this.sc;
+    X.setTransform(gs, 0, 0, gs, gx, gy);
     const mapView = this.state === 'map' || (this.state === 'pause' && this.prev === 'map');
+    X.save(); X.beginPath(); if (mapView) X.rect(-EXL, -EYT, W + EXL + EXR, H + EYT + EYB); else X.rect(0, 0, W, H); X.clip();   // the map really is wider
+    this._eg = false; this._warnA = 0;
     const runView = !mapView && this.mode === 'run' && this.state !== 'title';
+    const miniView = !mapView && !runView && this.mode === 'mini' && this.mini && this.state !== 'title' && this.state !== 'coop';
     const S = !mapView && this.sup, zm = S && S.ph === 'charge' ? 1 + 0.1 * (1 - Math.pow(1 - clamp(S.t / S.dur, 0, 1), 2)) : 1;
     if (zm > 1) {                       // SUPER wind-up: the camera pushes in on the hero
       const zx = S.P.x - (runView ? this.run.camX : 0), zy = S.P.y - 44;
@@ -5015,7 +5020,7 @@ class Game {
     }
     if (mapView) this.drawMap(t);
     else if (runView) this.drawRunWorld(t);
-    else if (this.mode === 'mini' && this.mini && this.state !== 'title' && this.state !== 'coop') this.drawMini(t);
+    else if (miniView) this.drawMini(t);
     else this.drawBossWorld(t);
     if (mapView || runView || this.mode !== 'boss' || this.stage !== 5) drawLeaves();       // no falling leaves under the sea
     if (!mapView && !runView && this.mode === 'boss') this.drawWarn(t);
@@ -5029,6 +5034,13 @@ class Game {
     }
     if (!mapView) this.drawSuper(t, runView);
     if (zm > 1) X.restore();
+    X.restore();
+    if (!mapView) this.edgePaint();              // fill the bars beside the 16:9 area on long phones
+    X.setTransform(gs, 0, 0, gs, gx, gy);
+    X.save(); X.beginPath(); X.rect(-EXL, -EYT, W + EXL + EXR, H + EYT + EYB); X.clip();
+    if (this._warnA) { const x0 = -EXL + 2, y0 = -EYT + 2, x1 = W + EXR - 16, y1 = H + EYB - 16, w = x1 - x0 + 14, h = y1 - y0 + 14;
+      X.fillStyle = 'rgba(255,50,30,' + this._warnA + ')'; X.fillRect(x0, y0, w, 14); X.fillRect(x0, y1, w, 14); X.fillRect(x0, y0, 14, h); X.fillRect(x1, y0, 14, h); }
+    if (miniView && (this.mini.ph === 'over' || this.mini.ph === 'done')) this.drawMiniCard(t);
     this.drawFilm();
     this.drawUI(t);
     if (!mapView) this.drawSuperBanner();
@@ -5042,6 +5054,42 @@ class Game {
       X.fillStyle = C.cream; X.fillRect(pz.x - 8, pz.y - 9, 5, 18); X.fillRect(pz.x + 3, pz.y - 9, 5, 18);
     }
     if (this.rotateNeeded()) this.drawRotate(t);
+  }
+  edgeAxes() {            // pixel lines to mirror around: just inside the game area's edges
+    const w = cv.width, h = cv.height, s = this.dpr * this.sc;
+    const x0 = Math.ceil(this._gx) + 1, x1 = Math.floor(this._gx + W * s) - 1, y0 = Math.ceil(this._gy) + 1, y1 = Math.floor(this._gy + H * s) - 1;
+    const half = (x1 - x0) >> 1, halfY = (y1 - y0) >> 1;
+    return { w, h, x0, x1, y0, y1, l: Math.min(half, Math.max(0, x0)), r: Math.min(half, Math.max(0, w - x1)), t: Math.min(halfY, Math.max(0, y0)), b: Math.min(halfY, Math.max(0, h - y1)) };
+  }
+  edgeGrab() {            // called once the scenery is drawn, before anyone stands on it: keep the strips by the left and right edges
+    const A = this.edgeAxes(); if (A.l < 1 && A.r < 1 && A.t < 1 && A.b < 1) return;
+    const gw = A.x1 - A.x0, gh = A.y1 - A.y0, ew = Math.max(A.l + A.r, gw), eh = gh + A.t + A.b;   // sides side by side, then top and bottom strips below
+    let c = this.edgeCv; if (!c) c = this.edgeCv = document.createElement('canvas');
+    if (c.width < ew || c.height < eh) { c.width = Math.max(c.width, ew); c.height = Math.max(c.height, eh); this.edgeX = c.getContext('2d'); }
+    const E = this.edgeX || (this.edgeX = c.getContext('2d'));
+    if (A.l >= 1) E.drawImage(cv, A.x0, A.y0, A.l, gh, 0, 0, A.l, gh);
+    if (A.r >= 1) E.drawImage(cv, A.x1 - A.r, A.y0, A.r, gh, A.l, 0, A.r, gh);
+    if (A.t >= 1) E.drawImage(cv, A.x0, A.y0, gw, A.t, 0, gh, gw, A.t);
+    if (A.b >= 1) E.drawImage(cv, A.x0, A.y1 - A.b, gw, A.b, 0, gh + A.t, gw, A.b);
+    this._eg = true;
+  }
+  edgePaint() {           // the bars show the scenery mirrored at the edge, fading darker outward (no bosses or shots in them)
+    const A = this.edgeAxes(), gh = A.y1 - A.y0, src = this._eg ? this.edgeCv : cv, sy = this._eg ? 0 : A.y0, ink = 'rgba(18,10,18,';
+    if (A.l >= 1) { X.setTransform(-1, 0, 0, 1, 2 * A.x0, 0); X.drawImage(src, this._eg ? 0 : A.x0, sy, A.l, gh, A.x0, A.y0, A.l, gh); }
+    if (A.r >= 1) { X.setTransform(-1, 0, 0, 1, 2 * A.x1, 0); X.drawImage(src, this._eg ? A.l : A.x1 - A.r, sy, A.r, gh, A.x1 - A.r, A.y0, A.r, gh); }
+    const gw = A.x1 - A.x0, eg = this._eg;
+    X.setTransform(1, 0, 0, -1, 0, 2 * A.y0); if (A.t >= 1) X.drawImage(src, eg ? 0 : A.x0, eg ? gh : A.y0, gw, A.t, A.x0, A.y0, gw, A.t);
+    X.setTransform(1, 0, 0, -1, 0, 2 * A.y1); if (A.b >= 1) X.drawImage(src, eg ? 0 : A.x0, eg ? gh + A.t : A.y1 - A.b, gw, A.b, A.x0, A.y1 - A.b, gw, A.b);
+    for (const [y, h] of [[0, A.y0], [A.y1, A.h - A.y1]]) if (h >= 1) {       // corners: mirror the top and bottom bars sideways
+      if (A.l >= 1) { X.setTransform(-1, 0, 0, 1, 2 * A.x0, 0); X.drawImage(cv, A.x0, y, A.l, h, A.x0, y, A.l, h); }
+      if (A.r >= 1) { X.setTransform(-1, 0, 0, 1, 2 * A.x1, 0); X.drawImage(cv, A.x1 - A.r, y, A.r, h, A.x1 - A.r, y, A.r, h); }
+    }
+    X.setTransform(1, 0, 0, 1, 0, 0);
+    const band = (x0, y0, x1, y1, w, h) => { const g = X.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, ink + '0.12)'); g.addColorStop(1, ink + '0.55)'); X.fillStyle = g; X.fillRect(Math.min(x0, x1), Math.min(y0, y1), w, h); };
+    if (A.l >= 1) band(A.x0, 0, 0, 0, A.x0, A.h);
+    if (A.r >= 1) band(A.x1, 0, A.w, 0, A.w - A.x1, A.h);
+    if (A.t >= 1) band(0, A.y0, 0, 0, A.w, A.y0);
+    if (A.b >= 1) band(0, A.y1, 0, A.h, A.w, A.h - A.y1);
   }
   drawSuper(t, runView) {    // the SUPER: dark screen, speed lines rushing in, the hero powering up, then a white blast
     const S = this.sup;
@@ -5089,8 +5137,8 @@ class Game {
     X.restore();
   }
   drawFilm() {          // old-film look: vignette + grain (one baked picture), flicker on High, rare scratch
-    X.drawImage(this.bg.film[(Math.random() * 4) | 0], 0, 0, W, H);
-    if (this.gq >= 2) { X.fillStyle = 'rgba(255,240,210,' + (Math.random() * 0.03) + ')'; X.fillRect(0, 0, W, H); }
+    X.drawImage(this.bg.film[(Math.random() * 4) | 0], -EXL, -EYT, W + EXL + EXR, H + EYT + EYB);
+    if (this.gq >= 2) { X.fillStyle = 'rgba(255,240,210,' + (Math.random() * 0.03) + ')'; fillAll(); }
     if (Math.random() < 0.04) { const x = rand(0, W); X.fillStyle = 'rgba(243,233,210,0.25)'; X.fillRect(x, 0, 1.5, H); }
   }
   drawActors(t) {       // player, bullets, enemy shots, particles, pop-up text (world coordinates)
@@ -5139,6 +5187,7 @@ class Game {
         for (let i = 0; i < 14; i++) { const y = 80 + (i * 137) % 500, x = W - ((t * 900 + i * 311) % (W + 300)); X.beginPath(); X.moveTo(x, y); X.quadraticCurveTo(x + 60, y - 8, x + 140, y); X.stroke(); } }
     }
     }
+    this.edgeGrab();
     // world
     for (const v of this.vines) if (v.on && v.st === 'warn') this.drawVine(v, t);
     B.draw(this, t);
@@ -5192,6 +5241,7 @@ class Game {
       blob(q[0] + 6, q[1] + 2, 16, 10, 0.1, q[0], 8); fs(C.moss, 3); blob(q[0] + q[2] - 6, q[1] + 2, 16, 10, 0.1, q[0] + 1, 8); fs(C.moss, 3);
     }
     this.drawFinish(cx);
+    this.edgeGrab();
     for (const e of r.ents) if (e.on && (e.act || e.x < cx + W + 80)) this.drawEnt(e, t);
     this.drawActors(t);
     X.restore();
@@ -5229,6 +5279,7 @@ class Game {
     }
     for (const c of r.cl) if (c.x + c.w > cx - 60 && c.x < cx + W + 60) this.drawCloudPlat(c, t);
     this.drawFinish(cx);
+    this.edgeGrab();
     for (const e of r.ents) if (e.on && (e.act || e.x < cx + W + 80)) this.drawEnt(e, t);
     this.drawActors(t);
     X.restore();
@@ -5453,8 +5504,10 @@ class Game {
   }
   // ---- world map drawing ----
   drawMap(t) {
-    const m = this.mp, cx = clamp(m.x - W / 2, 0, MAPW - W), cy = clamp(m.y - H / 2, 0, MAPH - H), k = this.mapK;
-    X.drawImage(this.mapBase, cx * k, cy * k, W * k, H * k, 0, 0, W, H);
+    const m = this.mp, k = this.mapK, vw = Math.min(MAPW, W + EXL + EXR), vh = Math.min(MAPH, H + EYT + EYB);   // the view reaches the whole screen
+    const cam = (v, lo, hi) => lo <= hi ? clamp(v, lo, hi) : (lo + hi) / 2;
+    const cx = cam(m.x - W / 2, EXL, MAPW - W - EXR), cy = cam(m.y - H / 2, EYT, MAPH - H - EYB);
+    X.drawImage(this.mapBase, Math.max(0, cx - EXL) * k, Math.max(0, cy - EYT) * k, vw * k, vh * k, Math.max(-EXL, -cx), Math.max(-EYT, -cy), vw, vh);
     X.save(); X.translate(-cx, -cy);
     X.strokeStyle = 'rgba(230,245,250,0.55)'; X.lineWidth = 3;             // river shimmer
     for (let i = 0; i < 14; i++) { const y = ((i * 97 + t * 40) % 1300) - 20, x = 1350 + (y / 1270) * 150 + Math.sin(i) * 20; X.beginPath(); X.moveTo(x - 12, y); X.lineTo(x + 12, y); X.stroke(); }
@@ -5763,7 +5816,7 @@ class Game {
     if (this.near && !o) { X.font = '30px ' + FONT; const w = X.measureText(this.near.name).width + 60; rr(W / 2 - w / 2, 20, w, 56, 16); fs(C.plum, 4); txt(this.near.name, W / 2, 49, 30, C.cream); }
     if (!this.touch && !o) txt('Arrows walk · Z / Enter interact · Esc menu', W / 2, 690, 22, C.cream, 'center', 5);
     if (!o) return;
-    X.fillStyle = 'rgba(28,16,24,0.45)'; X.fillRect(0, 0, W, H);
+    X.fillStyle = 'rgba(28,16,24,0.45)'; fillAll();
     if (o.type === 'talk') {
       const lines = this.talkLines(o.s);
       this.panel(140, 430, 1000, 250);
@@ -5905,7 +5958,7 @@ class Game {
   typeDigit(d) { if (d === 'del') this.typed = (this.typed || '').slice(0, -1); else if ((this.typed || '').length < 4) this.typed = (this.typed || '') + d; }
   drawCoop(t) {
     const N = this.net; this.guestOK = true;
-    X.fillStyle = 'rgba(28,16,24,0.55)'; X.fillRect(0, 0, W, H);
+    X.fillStyle = 'rgba(28,16,24,0.55)'; fillAll();
     this.panel(190, 40, 900, 640);
     const many = N.kind === 'server' ? !!N.role : SRV_OK && !N.role && !this.lanMenu;
     txt(N.kind === 'lan' && N.role && !N.ok ? (N.role === 'host' ? 'P1: HOST' : 'PIP: JOIN') : many ? 'CO-OP: UP TO 3 PHONES' : 'CO-OP: 2 PHONES', W / 2, 92, 52, C.pump, 'center', 9);
@@ -6319,7 +6372,7 @@ class Game {
     if (this.gMenu) {
       this.guestOK = true;
       const onMap = st === 'map';
-      X.fillStyle = 'rgba(28,16,24,0.5)'; X.fillRect(0, 0, W, H); this.panel(340, 180, 600, onMap ? 380 : 300);
+      X.fillStyle = 'rgba(28,16,24,0.5)'; fillAll(); this.panel(340, 180, 600, onMap ? 380 : 300);
       txt(onMap ? 'Menu' : 'Leave co-op?', W / 2, 250, 46, C.pump, 'center', 8);
       this.button(380, 340, 250, 84, 'Stay', () => { this.gMenu = false; }, true, 32);
       this.button(650, 340, 250, 84, 'Leave co-op', () => { this.gMenu = false; this.net.close(); }, false, 28);
@@ -6328,7 +6381,7 @@ class Game {
     }
   }
   drawTitle(t) {
-    X.fillStyle = 'rgba(28,16,24,0.25)'; X.fillRect(0, 0, W, H);
+    X.fillStyle = 'rgba(28,16,24,0.25)'; fillAll();
     txt('Tikko and the', W / 2, 92, 54, C.cream, 'center', 10);
     X.save(); X.translate(W / 2, 178); X.rotate(-0.025 + Math.sin(t * 2) * 0.01);
     txt('HARVEST GRUDGE', 0, 0, 116, C.gold, 'center', 16); X.restore();
@@ -6350,7 +6403,7 @@ class Game {
   }
   drawSetup() {          // starting HP and coins
     const S = this.settings, gi = Math.max(0, GOLD_STEPS.indexOf(+S.gold0)), hp = this.startHp();
-    X.fillStyle = 'rgba(28,16,24,0.55)'; X.fillRect(0, 0, W, H);
+    X.fillStyle = 'rgba(28,16,24,0.55)'; fillAll();
     this.panel(250, 50, 780, 620);
     txt('SETUP', W / 2, 110, 52, C.pump, 'center', 9);
     const stepper = (y, label, val, minus, plus) => {
@@ -6368,7 +6421,7 @@ class Game {
     this.button(650, 556, 330, 80, 'Done', () => { this.setup = false; this.eraseArm = 0; }, true, 32);
   }
   drawPause() {
-    X.fillStyle = 'rgba(28,16,24,0.55)'; X.fillRect(0, 0, W, H);
+    X.fillStyle = 'rgba(28,16,24,0.55)'; fillAll();
     this.panel(170, 60, 940, 600);
     txt('PAUSED', W / 2, 125, 64, C.pump, 'center', 10);
     const S = this.settings, L = 210, R = 650, bw = 420, bh = 84, y0 = 190, gap = 100;
@@ -6391,7 +6444,7 @@ class Game {
     txt((onMap ? 'Equip changes your gun and charm' : S.diff !== this.diffName ? 'New mode starts on restart' : 'Tap Resume to keep going') + '   ·   Picture: ' + now, W / 2, y0 + gap * 4 + 30, 24, C.ink);
   }
   drawWin() {
-    X.fillStyle = 'rgba(28,16,24,0.45)'; X.fillRect(0, 0, W, H);
+    X.fillStyle = 'rgba(28,16,24,0.45)'; fillAll();
     this.panel(190, 60, 900, 600);
     const run = this.mode === 'run';
     txt(run ? (this.level === 'run3' ? 'SKY CLEARED!' : this.level === 'run2' ? 'FIELD CLEARED!' : 'LANE CLEARED!') : this.boss.koText, W / 2, 130, 72, C.gold, 'center', 12);
@@ -6406,7 +6459,7 @@ class Game {
     this.button(660, 540, 360, 88, 'Play again', () => this.start());
   }
   drawLose() {
-    X.fillStyle = 'rgba(28,16,24,0.5)'; X.fillRect(0, 0, W, H);
+    X.fillStyle = 'rgba(28,16,24,0.5)'; fillAll();
     this.panel(190, 70, 900, 580);
     txt(this.duo ? (this.plist.length > 2 ? 'ALL WOUND DOWN!' : 'BOTH WOUND DOWN!') : 'TIKKO WOUND DOWN!', W / 2, 140, 66, C.red, 'center', 11);
     const B = this.boss, run = this.mode === 'run', prog = run ? clamp(this.lead().x / this.R.gate, 0, 1) : clamp(1 - B.hp / B.max, 0, 1), x0 = 290, bw = 700, y = 300;
