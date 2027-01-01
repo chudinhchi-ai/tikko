@@ -33,6 +33,10 @@ The game world is 1280x720 and is scaled to fit the screen. It is made for phone
    Both phones must run the same version: bump the cache in `sw.js` on every release.
 5. **Phones first.** Draw anything static once into an off-screen canvas with `layer(w, h, k, fn)` (see `buildBG`, `buildSea`, `buildFair`, `buildMap`) and blit it each frame.
    Avoid allocating objects per frame. Auto graphics quality lowers the canvas resolution when the game runs under ~50 FPS (`perfTick`).
+6. **The whole screen is play area.** On screens longer (or squarer) than 16:9, `EXL/EXR/EYT/EYB` say how far the screen reaches past the 1280x720 world.
+   - Right after a level's backdrop is drawn, `edgeFill()` mirrors its edge strips out to the screen edge. Everything drawn after that (heroes, bosses, shots, effects) covers the whole screen.
+   - Heroes may walk into the bars: `g.ax` (from `ownArena()`, inside the notch area). In co-op P1 takes the narrowest of all phones and sends it to guests as `s.ax`.
+   - Full-screen tints use `fillAll()`, not `fillRect(0, 0, W, H)`. Clips use the wide rect. Shots are dropped only `XM` past the 16:9 area.
 
 ## Where things are in `index.html`
 
