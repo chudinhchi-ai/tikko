@@ -38,7 +38,7 @@ The game world is 1280x720 and is scaled to fit the screen. It is made for phone
    - Heroes may walk into the bars: `g.ax` (from `ownArena()`, inside the notch area). In co-op P1 takes the narrowest of all phones and sends it to guests as `s.ax`.
    - Full-screen tints use `fillAll()`, not `fillRect(0, 0, W, H)`. Clips use the wide rect. Shots are dropped only `XM` past the 16:9 area.
 
-7. **Bosses show their moves through animation, not signs.** A boss stage listed in `TELLS` (all six bosses; a new boss must join it) draws each wind-up in its own body and scenery, and plays its own sound. Its "!" sign, red screen frame and red lanes (`drawWarn`) show only when the player turns Extra warnings on (`settings.warn`, in the Pause menu).
+7. **Bosses show their moves through animation, not signs.** A boss stage listed in `TELLS` (all seven bosses; a new boss must join it) draws each wind-up in its own body and scenery, and plays its own sound. Its "!" sign, red screen frame and red lanes (`drawWarn`) show only when the player turns Extra warnings on (`settings.warn`, in the Pause menu).
    - The wind-up's progress 0..1 is `1 - B.t / B.t0`. `t0` is in the boss's `reset()`, so guests get it too.
    - Keep each wind-up as long as before: change how a move is told, not its timing.
    - To move another boss over, add its stage to `TELLS` and draw its wind-ups.
@@ -54,11 +54,11 @@ Search for these names rather than trusting line numbers.
 | Game data | `WEAPONS`, `SHOP`, `SPECIALS`, `DIFF`, `RUN`/`RUN2`/`RUN3`/`RUN4` (run levels), `LEVELS`/`STAGE`/`RUNS`/`COINKEY` (the one list of levels: add a new level here), `WARN` (attack warning bands) |
 | World map data | `MAPW/MAPH`, `MAPN` (node positions), `MAPE` (roads + locks), `SPOTS` (what each place is), `RIVER` |
 | Hero | `class Player`: `update` (physics) and `drawBody`/`draw` (looks) |
-| Bosses | `class Boss` (Lord Gourdon, pumpkin), `Boss2` (Baron Strawbones, scarecrow), `Boss3` (Old Whirlwick, windmill), `Boss4` (Farmer Gloam, ghost farmer with keyframe poses `GPOSE`/`gloamPaint`), `Boss5` (Mawrick the Deep, whale; `whalePaint`, `drawHeart`), `Boss6` (General Mossjaw, stone-masked ape; `pose`, `paint`, `drawPillars`). Each has `update` (logic) and `draw…` methods (looks). |
-| Backgrounds | `buildBG` (bosses 1–4 and run levels), `buildSea` (boss 5), `buildJungle` (`run4`), `buildTemple` (boss 6), `buildFair` (mini-game), `buildMap` (static map), plus live parts in `drawBossWorld`, `drawRunWorld`, `drawSkyWorld`, `drawJungleWorld`, `drawTemple`, `drawSea`, `drawMini`, `drawMap` (and `drawHollow`, `drawSkyport`, `drawDock`, `drawFair`, `drawBridge`) |
+| Bosses | `class Boss` (Lord Gourdon, pumpkin), `Boss2` (Baron Strawbones, scarecrow), `Boss3` (Old Whirlwick, windmill), `Boss4` (Farmer Gloam, ghost farmer with keyframe poses `GPOSE`/`gloamPaint`), `Boss5` (Mawrick the Deep, whale; `whalePaint`, `drawHeart`), `Boss6` (General Mossjaw, stone-masked ape; `pose`, `paint`, `drawPillars`), `Boss7` (Old Stillstone, a statue in the middle of the court that turns out to be Professor Peelwick's robot; `handPose`, `feel`, `arm`, `hand7`, `drawSlabs`, `peelwick`). Each has `update` (logic) and `draw…` methods (looks). |
+| Backgrounds | `buildBG` (bosses 1–4 and run levels), `buildSea` (boss 5), `buildJungle` (`run4`), `buildTemple` (boss 6), `buildStill` (boss 7, also the statue's and robot's body parts), `buildFair` (mini-game), `buildMap` (static map), plus live parts in `drawBossWorld`, `drawRunWorld`, `drawSkyWorld`, `drawJungleWorld`, `drawTemple`, `drawStill`, `drawSea`, `drawMini`, `drawMap` (and `drawHollow`, `drawSkyport`, `drawDock`, `drawFair`, `drawBridge`) |
 | Shots and enemies | `drawBullet` (hero shots), `drawEnemy` / `drawSeaThing` (boss shots), `drawEnt` (run-level foes) |
 | UI | `drawHUD`, `drawWeaponCard`, `drawUI`, `drawMapUI`, `drawShop`, `drawEquip`, `drawTitle`, `drawSetup`, `drawPause`, `drawWin`, `drawLose`, `drawCoop`, `panel`, `button`, `Input.draw` (touch buttons) |
-| Music | `Sound.music` (the small synth swing loop used everywhere) and `TRACKS` / `class Track` / `playMusic` (recorded themes in `music/`, one per level key; Lord Gourdon uses `music/ballroom-brawl.mp3`, written by the game's author) `music/ruin-rumble.mp3` and `music/temple-topple.mp3` were made for this game by the scripts in `tools/music/`; `isle: true` tracks are only fetched once the isle is open. |
+| Music | `Sound.music` (the small synth swing loop used everywhere) and `TRACKS` / `class Track` / `playMusic` (recorded themes in `music/`, one per level key; Lord Gourdon uses `music/ballroom-brawl.mp3`, written by the game's author) `music/ruin-rumble.mp3`, `music/temple-topple.mp3` and `music/clockwork-colossus.mp3` were made for this game by the scripts in `tools/music/`; `isle: true` tracks are only fetched once the isle is open. |
 | Effects | `drawSuper`/`drawSuperBanner` (5-card SUPER cinematic), `drawParryFx`, `drawWarn`, `drawFilm` (grain), `drawLeaves` |
 | Flow | `Game.start(level)`, `toMap`, `onWin`, `update`, `render` |
 | Mini-game | `startMini`, `updMini`, `drawMini`, `updWheel`, `miniPrize` (Fruit Fair + prize wheel) |
@@ -71,14 +71,19 @@ Levels in play order:
 4. Old Whirlwick (`b3`). Cornfield Chase opens the mill gate.
 5. Cloudhop Heights (`run3`), after Whirlwick
 6. Mawrick the Deep (`b5`), after Gloam. Beating him raises the stone bridge to Drumstone Isle.
-7. Ruin Rumble (`run4`), on the isle. Clearing it opens the temple gate (`tg`).
+7. Ruin Rumble (`run4`), on the isle. Clearing it opens the temple gate (`tg`) and clears the vines off the south path, so the next two can be played in any order.
 8. General Mossjaw (`b6`). The first win gives the Coco Popper (`save.own.coco`).
+9. Old Stillstone (`b7`). Coins only.
 
 The Fruit Fair mini-game (`level 'mini'`) is always open.
 
 Drumstone Isle notes:
 - Stone steps are platforms of kind `'d'` in `run.cl` (`st` 1 up, 2 sunk, 3 rising, 4 sinking). Shooting a drum calls `wakeDrum`; `stepClouds` moves them, and the cloud sync sends `st` to guests.
 - The temple's two pillars live in the boss (`p1/p2` HP, `r1/r2` how far risen, `h1/h2` hit flash), so `bossKeys()` syncs them. `blocked()` stops shots, and `guestJudge` uses it too.
+- Old Stillstone stands in the middle: `wide` is true, the body never hurts, only hands (`lx,ly,rx,ry`) and skills do. `hand` says which hand acts (0 left, 1 right).
+- In his phase 3 `pit` is true and there is no floor: `floorAt` asks `Boss7.floorAt`, which knows only the six floating stones. `q0..q5` are the stones (0..1 sinking under a hero, 1..2 falling and coming back), `ct` is their clock. Both are synced, and a guest's phone keeps them moving between snapshots (`slabs(..., false)`). `pits()` takes the 1 HP for a fall. Code that assumes ground at `GY` in boss mode must check `boss.pit`.
+- A boss can list extra fields in `glide` (Boss7: the hands): guests move them smoothly between snapshots, like `cx/cy`.
+- Boss7's springs (`this._v`) are looks only. Set poses in `handPose`, never move `lx..ry` from drawing code.
 - A gun with `gift` in `WEAPONS` is never in the shop or on the prize wheel: only that boss gives it.
 
 ## Testing
