@@ -539,7 +539,8 @@ const WARN = {
 const TELLS = { 1: { puff: B => B.fan ? 'inhaleBig' : 'inhale', slamUp: 'rumble', stormUp: 'rattle' },
   2: { caw: 'flutter', flockUp: 'flock', windup: 'creak', hatUp: B => B.hatLow ? 'whooshLo' : 'whooshHi' },
   3: { spinUp: 'whirr', doorOpen: 'grind', galeUp: 'gust', bladeUp: B => B.bladeLow ? 'whooshLo' : 'whooshHi' },
-  4: { rushUp: B => B.rushHigh ? 'shingHi' : 'shingLo', reapUp: B => B.reapLow ? 'shingLo' : 'shingHi', hopUp: 'rumble', ringUp: 'hum', fadeHide: 'whisper', twinUp: 'shing2' } };
+  4: { rushUp: B => B.rushHigh ? 'shingHi' : 'shingLo', reapUp: B => B.reapLow ? 'shingLo' : 'shingHi', hopUp: 'rumble', ringUp: 'hum', fadeHide: 'whisper', twinUp: 'shing2' },
+  5: { clickUp: B => B.lane === 'low' ? 'clickLo' : 'clickHi', pufUp: 'blub', schoolUp: 'shoal', tailUp: 'heave', eelUp: 'burrow', ramUp: 'growl', beatUp: 'lubdub', junkUp: 'gurgle', acidUp: 'gurgle' } };
 // ---- World map "Hollowmere Farm\": nodes, walkable roads, places to visit ----
 const MAPW = 2000, MAPH = 1250;
 const MAPN = { house:[300,950], j1:[600,880], shop:[620,690], j2:[900,800], run:[930,1010], b1:[1150,640],
@@ -629,6 +630,15 @@ function txt(s, x, y, size, col, align, stroke) {
   X.font = size + 'px ' + FONT; X.textAlign = align || 'center'; X.textBaseline = 'middle';
   if (stroke) { X.lineJoin = 'round'; X.lineWidth = stroke; X.strokeStyle = C.ink; X.strokeText(s, x, y); }
   X.fillStyle = col; X.fillText(s, x, y);
+}
+function junkShape(st) {     // anchor, barrel, old boot, bottle, or a golden fish skeleton (drawn around 0,0)
+  if (st === 'anchor') { rr(-3, -18, 6, 30, 2); fs(WH.iron, 2.5); circ(0, -20, 5); X.lineWidth = 3; X.strokeStyle = C.ink; X.stroke();
+    X.beginPath(); X.moveTo(-14, 4); X.quadraticCurveTo(0, 18, 14, 4); X.lineWidth = 6; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 3.5; X.strokeStyle = WH.iron; X.stroke(); }
+  else if (st === 'barrel') { rr(-13, -16, 26, 32, 7); fs('#8a5a3a', 3); X.fillStyle = WH.iron; X.fillRect(-13, -9, 26, 4); X.fillRect(-13, 6, 26, 4); }
+  else if (st === 'boot') { X.beginPath(); X.moveTo(-8, -16); X.lineTo(4, -16); X.lineTo(4, 4); X.lineTo(16, 6); X.quadraticCurveTo(18, 14, 12, 14); X.lineTo(-8, 14); X.closePath(); fs('#6b4630', 3); }
+  else if (st === 'bottle') { rr(-8, -6, 16, 22, 5); fs('#5aa070', 3); rr(-4, -16, 8, 11, 2); fs('#5aa070', 2.5); rr(-3, -20, 6, 5, 1); fs('#c8a06a', 2); X.fillStyle = C.cream; X.fillRect(-5, 0, 10, 8); }
+  else { X.beginPath(); X.moveTo(-16, 0); X.lineTo(12, 0); X.lineWidth = 4; X.strokeStyle = C.gold; X.stroke(); for (let i = 0; i < 4; i++) { X.beginPath(); X.moveTo(-10 + i * 6, -8); X.lineTo(-10 + i * 6, 8); X.lineWidth = 3; X.stroke(); }
+    circ(-17, 0, 6); fs(C.gold, 2.5); X.beginPath(); X.moveTo(12, 0); X.lineTo(19, -7); X.lineTo(19, 7); X.closePath(); fs(C.gold, 2.5); }
 }
 function crowSil(x, y, s, flap, col) {       // a small crow facing left, for crows perched on Baron Strawbones or circling him
   X.save(); X.translate(x, y); X.scale(s, s); const body = col || '#2b2233';
@@ -796,6 +806,15 @@ class Sound {
       case 'shing2': this.noise(0.3, 0.07, 1200); this.tone(420, 0.35, 'sawtooth', 0.025, -200); this.noise(0.3, 0.06, 5200, t + 0.3); this.tone(1500, 0.3, 'triangle', 0.03, 600, t + 0.3); break;
       case 'hum': this.tone(220, 0.8, 'sine', 0.06, 220); this.tone(223, 0.8, 'sine', 0.05, 230); this.tone(660, 0.6, 'triangle', 0.015, 300, t + 0.2); break;   // lantern charging
       case 'whisper': for (let i = 0; i < 3; i++) this.noise(0.22, 0.05, 3400 + i * 500, t + i * 0.18); break;           // he gathers again in the mist
+      case 'clickLo': for (let i = 0; i < 3; i++) this.tone(180, 0.05, 'square', 0.05, -60, t + i * 0.12); this.tone(90, 0.4, 'sine', 0.06, -20); break;   // deep sonar clicks: it rolls low
+      case 'clickHi': for (let i = 0; i < 4; i++) this.tone(1800, 0.03, 'square', 0.03, 400, t + i * 0.08); break;          // thin sonar clicks: it rolls high
+      case 'blub': for (let i = 0; i < 3; i++) this.tone(300 + i * 120, 0.08, 'sine', 0.06, 300, t + i * 0.1); break;        // a pufferfish puffing up
+      case 'shoal': for (let i = 0; i < 6; i++) this.noise(0.06, 0.05, 2600 + i * 200, t + i * 0.07); this.tone(700, 0.3, 'sine', 0.02, 500); break;
+      case 'heave': this.noise(0.7, 0.12, 380); this.tone(80, 0.7, 'sine', 0.1, -30); break;                               // the tail heaving up
+      case 'burrow': for (let i = 0; i < 4; i++) this.noise(0.1, 0.08, 400, t + i * 0.12); break;                         // eels digging under the sand
+      case 'growl': this.tone(55, 1.0, 'sawtooth', 0.05, 25); this.tone(110, 0.9, 'sine', 0.05, -30); this.noise(0.9, 0.06, 300); break;
+      case 'lubdub': this.tone(60, 0.12, 'sine', 0.2, -10); this.tone(55, 0.12, 'sine', 0.16, -10, t + 0.18); this.tone(60, 0.12, 'sine', 0.2, -10, t + 0.45); break;
+      case 'gurgle': for (let i = 0; i < 5; i++) this.tone(140 + Math.random() * 120, 0.09, 'sine', 0.06, 180, t + i * 0.1); this.noise(0.5, 0.05, 600); break;
       case 'whooshLo': this.noise(0.45, 0.1, 500); this.tone(140, 0.4, 'triangle', 0.05, -40); break;                   // the hat goes low: a deep whoosh
       case 'whooshHi': this.noise(0.45, 0.1, 2600); this.tone(620, 0.35, 'triangle', 0.03, 240); break;                 // the hat goes high: a thin whistle
       case 'buzz': this.tone(660, 0.12, 'sawtooth', 0.025, 120); break;
@@ -2669,7 +2688,7 @@ class Boss5 extends Boss {
     const hp = Math.round(d.hp * 1.2);
     Object.assign(this, { max:hp, hp, phase:1, st:'hidden', t:0, cx:WHX + 760, cy:WHY, jaw:0, suck:0, inside:false, glow:0, lift:0,
       flash:0, flashCd:0, rumble:0, mood:'angry', cycle:0, shots:0, shots0:0, dropT:0, lane:'low', tailX:-999, tailY:-560, beat:0, maxX:760,
-      bubT:1, bubN:0, pufN:0, fishN:0, cellN:0, junkN:0, airTip:false,
+      bubT:1, bubN:0, pufN:0, fishN:0, cellN:0, junkN:0, airTip:false, t0:1, fb:GY - 125, fp:0,
       dead:false, deadT:0, boomT:0, done:false, eyeX:0, eyeY:0, tt:0, to:2, orbX:WHX - 260, orbY:GY - 200, name:'Mawrick the Deep', koText:'BELLY UP!' });
   }
   hitTest(x, y, r) {
@@ -2756,7 +2775,7 @@ class Boss5 extends Boss {
       const c = this.cycle % 3;
       if (c === 0) { this.lane = Math.random() < 0.5 ? 'low' : 'high'; this.shots = 3 + ex; this.st = 'clickUp'; this.t = 0.8 * d.tel; }
       else if (c === 1) { this.st = 'pufUp'; this.t = 0.6 * d.tel; this.shots = this.shots0 = 3 + ex; }
-      else { this.st = 'schoolUp'; this.t = 0.6 * d.tel; this.shots = 13 + ex * 4; this._fb = GY - 125 + rand(-15, 15); this._fp = rand(0, 6); }
+      else { this.st = 'schoolUp'; this.t = 0.6 * d.tel; this.shots = 13 + ex * 4; this._fb = this.fb = GY - 125 + rand(-15, 15); this._fp = this.fp = rand(0, 6); }
     } else if (this.phase === 2) {
       const c = this.cycle % 4;
       if (c === 0) { this.st = 'tailUp'; this.t = 0.9 * d.tel; this.shots = 2 + ex; this.tailX = clamp(P.x, 90, 700); this.tailY = Math.max(this.tailY, -560); }
@@ -2774,6 +2793,7 @@ class Boss5 extends Boss {
     const P = g.target(), d = g.d, st = this.st;
     this.t -= dt; this.flash -= dt; this.flashCd -= dt; this.rumble -= dt;
     if (this.phase === 3 && !this.dead && st !== 'trans' && this.hp < this.max * 0.12) this.mood = 'panic';
+    if (st !== this._pst) { this._pst = st; this.t0 = Math.max(0.05, this.t); }       // how long this wind-up lasts: its animation runs 0..1
     this.air(dt, g);
     let jt = 0, lt = 0;          // where the jaw and the head tilt want to be
     switch (st) {
@@ -2783,7 +2803,7 @@ class Boss5 extends Boss {
         if (this.cx <= WHX + 1) { this.cx = WHX; this.st = 'idle'; this.t = 0.9; g.sfx.play('whale'); }
         break;
       case 'idle': this.home(dt); if (this.t <= 0) this.next(g); break;
-      case 'clickUp': this.home(dt); jt = 0.1; lt = -0.03; if (this.t <= 0) { this.sonar(g); this.st = 'click'; this.t = 0.28; } break;
+      case 'clickUp': this.home(dt); jt = 0.1; lt = this.lane === 'low' ? -0.06 : 0.06;     // head dips for a low click, lifts for a high one if (this.t <= 0) { this.sonar(g); this.st = 'click'; this.t = 0.28; } break;
       case 'click':
         jt = 0.24;
         if (this.t <= 0) {
@@ -2892,9 +2912,10 @@ class Boss5 extends Boss {
     const dt = clamp(t - (this._lt === undefined ? t : this._lt), 0, 0.05); this._lt = t;
     const sm = (k, v, r) => (this[k] = this[k] === undefined ? v : this[k] + (v - this[k]) * Math.min(1, dt * r));   // smooth, so it glides on a guest too
     sm('_jw', this.jaw, 14); sm('_lf', this.lift, 10); sm('_bt', this.beat, 14); sm('_ty', this.tailY, 24);
-    if (this.inside) { this.drawHeart(g, t); return; }
+    if (this.inside) { this.drawHeart(g, t); this.tells(g, t); return; }
     this.drawWhale(g, t);
-    this.drawTail(t);
+    this.drawTail(t, g);
+    this.tells(g, t);
   }
   drawWhale(g, t) {
     const k = Math.min(g.bgK || 1, 1.25), fl = this.flash > 0, jw = this._jw;
@@ -2976,13 +2997,15 @@ class Boss5 extends Boss {
       X.beginPath(); X.moveTo(tx, ty); X.bezierCurveTo(tx + 60, ty - 40 + sw, tx + 120, ty + 10 - sw, tx + 200, ty - 10 + sw * 0.6); X.stroke();
     }
   }
-  drawTail(t) {          // phase 2: his tail swings down from above and slams the seabed
+  drawTail(t, g) {       // phase 2: his tail swings down from above and slams the seabed
     if (this.tailX < -900) return;
-    const x = this.tailX, y = this._ty, sw = Math.sin(t * 3) * 10, st = this.st;
+    const x = this.tailX, y = this._ty, sw = Math.sin(t * 3) * 10, st = this.st, warn = g && g.settings && g.settings.warn;
     if (st === 'tailUp' || st === 'tail') {
       const pl = 0.5 + 0.5 * Math.sin(t * 22);
-      X.fillStyle = 'rgba(6,18,40,0.4)'; X.beginPath(); X.ellipse(x, GY + 5, 150, 16, 0, 0, TAU); X.fill();
-      X.lineWidth = 5; X.strokeStyle = 'rgba(255,70,50,' + (0.5 + 0.5 * pl) + ')'; X.beginPath(); X.ellipse(x, GY + 5, 162, 21, 0, 0, TAU); X.stroke();
+      X.fillStyle = 'rgba(6,18,40,' + (warn ? 0.4 : 0.55) + ')'; X.beginPath(); X.ellipse(x, GY + 5, 150, 16, 0, 0, TAU); X.fill();
+      if (warn) { X.lineWidth = 5; X.strokeStyle = 'rgba(255,70,50,' + (0.5 + 0.5 * pl) + ')'; X.beginPath(); X.ellipse(x, GY + 5, 162, 21, 0, 0, TAU); X.stroke(); }
+      else for (let i = 0; i < 14; i++) { const q = (t * 1.8 + i / 14) % 1, a = i * 2.3 + t * 4;      // sand swirling up under the tail as it sweeps the water
+        circ(x + Math.cos(a) * 140 * (1 - q * 0.4), GY - q * 90, 6 * (1 - q) + 2); X.fillStyle = 'rgba(214,190,140,' + 0.85 * (1 - q) + ')'; X.fill(); }
     }
     if (y < -170) return;
     X.beginPath(); X.moveTo(x + 210 + sw, -80); X.quadraticCurveTo(x + 70 + sw, (y - 60) * 0.5, x + 40, y - 46);
@@ -2995,6 +3018,46 @@ class Boss5 extends Boss {
     X.fillStyle = WH.belly2; X.beginPath(); X.moveTo(-140, -24); X.quadraticCurveTo(-70, -12, -8, 6); X.lineTo(8, 6); X.quadraticCurveTo(70, -12, 140, -24); X.quadraticCurveTo(70, -20, 0, -6); X.quadraticCurveTo(-70, -20, -140, -24); X.fill();
     if (this.glow > 0) { X.strokeStyle = 'rgba(114,242,255,' + (0.7 * this.glow) + ')'; X.lineWidth = 4; X.beginPath(); X.moveTo(-130, -40); X.quadraticCurveTo(0, -66, 130, -40); X.stroke(); }
     X.restore();
+  }
+  tells(g, t) {          // wind-up cues in the water and in the belly (the old red signs only come back with Extra warnings)
+    const st = this.st, k = clamp(1 - this.t / (this.t0 || 1), 0, 1), e = Math.min(1, k * 2.5);
+    if (st === 'clickUp') {              // sonar ripples gather at the height the click will roll along, and the water down that lane starts to shimmer
+      const x = this.cx - 290, y = this.lane === 'low' ? GY - 37 : GY - 127;
+      X.save(); X.globalCompositeOperation = 'lighter'; X.lineWidth = 4; X.strokeStyle = '#bff6ff';
+      for (let i = 0; i < 3; i++) { const q = 1 - ((t * 2.2 + i / 3) % 1); X.globalAlpha = e * (1 - q * 0.8); X.beginPath(); X.ellipse(x, y, 14 + q * 70, 8 + q * 34, 0, 0, TAU); X.stroke(); }
+      X.globalAlpha = 0.35 * e; circ(x, y, 18 + 6 * Math.sin(t * 30)); X.fillStyle = '#9ff4ff'; X.fill(); X.restore();
+      X.strokeStyle = 'rgba(210,248,255,0.8)'; X.lineWidth = 3;
+      for (let i = 0; i < 7; i++) { const q = (t * 1.5 + i / 7) % 1, xx = x - 70 - q * (x - 70 + EXL), yy = y + Math.sin(q * 20 + i) * 5; X.globalAlpha = e * (1 - q * 0.6); X.beginPath(); X.moveTo(xx, yy); X.lineTo(xx - 34, yy + 1); X.stroke(); }
+      X.globalAlpha = 1;
+    } else if (st === 'pufUp') {         // a pufferfish puffing itself up on his lip, about to be spat out
+      const s = 0.55 + 0.45 * e + Math.sin(t * 16) * 0.05, R = 21;
+      X.save(); X.translate(this.cx - 236, this.cy + 112 + Math.sin(t * 1.2) * 9); X.scale(s, s); X.globalAlpha = Math.min(1, e * 1.6);
+      X.strokeStyle = C.ink; X.lineWidth = 3; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; X.beginPath(); X.moveTo(Math.cos(a) * R * 0.85, Math.sin(a) * R * 0.85); X.lineTo(Math.cos(a) * R * 1.25, Math.sin(a) * R * 1.25); X.stroke(); }
+      circ(0, 0, R); fs('#e8c86a', 3.5); X.beginPath(); X.ellipse(0, R * 0.35, R * 0.75, R * 0.45, 0, 0, Math.PI); X.fillStyle = '#f7ecc0'; X.fill();
+      X.fillStyle = '#fff'; circ(-R * 0.4, -R * 0.25, R * 0.24); X.fill(); X.fillStyle = C.ink; circ(-R * 0.46, -R * 0.25, R * 0.12); X.fill();
+      circ(-R * 0.8, R * 0.15, R * 0.14); fs('#c0573a', 2); X.restore();
+    } else if (st === 'schoolUp') {      // silver fish milling in his mouth, and a trail of bubbles snaking out along the path the school will swim
+      const x0 = this.cx - 250, L = (x0 + EXL) * Math.min(1, k * 1.5);
+      for (let d = 0; d < L; d += 34) { const x = x0 - d, y = this.fb + Math.sin(x * 0.011 + this.fp + t * 2) * 85;
+        circ(x, y + Math.sin(t * 8 + d * 0.1) * 3, 3 + 3 * (1 - d / (L + 1))); X.fillStyle = 'rgba(225,250,255,' + (0.8 - 0.4 * d / (L + 1)) + ')'; X.fill(); }
+      for (let i = 0; i < 5; i++) { const a = t * 5 + i * 1.3; X.save(); X.translate(this.cx - 232 + Math.cos(a) * 22, this.cy + 110 + Math.sin(a) * 9); X.globalAlpha = e;
+        X.beginPath(); X.ellipse(0, 0, 11, 5, 0, 0, TAU); fs('#d4e8f2', 2); X.beginPath(); X.moveTo(9, 0); X.lineTo(16, -5); X.lineTo(16, 5); X.closePath(); fs('#d4e8f2', 2); X.restore(); }
+      X.globalAlpha = 1;
+    } else if (st === 'ramUp') {         // he backs into the dark: his shadow stretches over the seabed as far as the ram will reach, his eye burns, water streams past
+      const lx = (this.cx - 290) + (RAMX - 305 - (this.cx - 290)) * e, rx = W + EXR;
+      X.fillStyle = 'rgba(4,12,30,' + (0.2 + 0.4 * e) + ')'; X.beginPath(); X.ellipse((lx + rx) / 2, GY + 8, (rx - lx) / 2, 26, 0, 0, TAU); X.fill();
+      X.save(); X.globalCompositeOperation = 'lighter'; for (const [r, a] of [[44, 0.14], [30, 0.2], [18, 0.3]]) { circ(this.cx + 86, this.cy + 60, r + 10 * e + Math.sin(t * 20) * 2); X.fillStyle = 'rgba(255,80,60,' + a * e + ')'; X.fill(); } X.restore();
+      X.strokeStyle = 'rgba(210,245,255,0.6)'; X.lineWidth = 3;
+      for (let i = 0; i < 8; i++) { const q = (t * 1.1 + i / 8) % 1, x = -EXL + q * (lx + EXL), y = 180 + i * 52; X.globalAlpha = e * Math.sin(q * Math.PI); X.beginPath(); X.moveTo(x, y); X.lineTo(x + 50, y - 2); X.stroke(); }
+      X.globalAlpha = 1;
+    } else if (st === 'beatUp') {        // the heart swells, and spokes of light show the directions the blood cells will fly
+      const off = this.shots % 2 ? 0.5 : 0; X.save(); X.globalCompositeOperation = 'lighter'; X.lineCap = 'round'; X.lineWidth = 8;
+      for (let i = 0; i < 12; i++) { const a = (i + off) / 12 * TAU, r0 = 210 + 30 * (1 - e), y = this.cy - 30;
+        X.strokeStyle = 'rgba(255,110,130,' + 0.55 * e + ')'; X.beginPath(); X.moveTo(this.cx + Math.cos(a) * r0, y + Math.sin(a) * r0); X.lineTo(this.cx + Math.cos(a) * (r0 + 26 * e), y + Math.sin(a) * (r0 + 26 * e)); X.stroke(); }
+      X.restore();
+    } else if (st === 'junkUp') {        // the belly roof trembles and drips
+      for (let i = 0; i < 8; i++) { const q = (t * 1.6 + i / 8) % 1, x = 60 + ((i * 137) % 740); circ(x, -EYT + q * 260, 4 * (1 - q) + 2); X.fillStyle = 'rgba(230,120,150,' + e * (1 - q) + ')'; X.fill(); }
+    } else if (st === 'acidUp' || st === 'eelUp') {}   // the floor itself tells you (see the eels and the acid)
   }
   drawHeart(g, t) {      // phase 3: his giant angry heart, beating behind the belly wall
     const dead = this.dead, x = this.cx + (this.rumble > 0 ? rand(-4, 4) : 0), y = this.cy, fl = this.flash > 0, m = this.mood;
@@ -4982,9 +5045,14 @@ class Game {
     if (SEAK.has(p.kind)) { this.drawSeaThing(p, t); return; }
     if (FALL.has(p.kind) && p.tel > 0) {     // falling warning shadow
       const k = 1 - p.tel / p.tel0, pl = 0.5 + 0.5 * Math.sin(t * 22);
-      if ((p.kind === 'acorn' || p.kind === 'needle' || p.kind === 'flour') && !this.settings.warn) {
+      if ((p.kind === 'acorn' || p.kind === 'needle' || p.kind === 'flour' || p.kind === 'junk') && !this.settings.warn) {
         X.fillStyle = 'rgba(20,10,18,' + (0.35 + 0.5 * k) + ')'; X.beginPath(); X.ellipse(p.x, GY + 4, 14 + k * 26, 5 + k * 6, 0, 0, TAU); X.fill();
         X.lineWidth = 2; X.strokeStyle = 'rgba(255,236,200,' + 0.35 * k + ')'; X.stroke();                 // the shadow of the acorn growing as it comes down
+        if (p.kind === 'junk') {                   // swallowed junk working loose from the belly roof on a string of goo, drips falling where it will land
+          for (let i = 0; i < 5; i++) { const q = (t * 1.2 + i / 5) % 1, y = -EYT + 60 + q * (GY + EYT - 60); circ(p.x + Math.sin(q * 9 + i) * 3, y, 3); X.fillStyle = 'rgba(230,120,150,' + (0.35 + 0.5 * k) + ')'; X.fill(); }
+          const y = -EYT + 26 + k * 36; X.beginPath(); X.moveTo(p.x - 9, -EYT - 4); X.quadraticCurveTo(p.x - 2, y - 24, p.x, y - 12); X.quadraticCurveTo(p.x + 2, y - 24, p.x + 9, -EYT - 4); X.closePath(); X.fillStyle = '#d97a96'; X.fill();
+          X.save(); X.translate(p.x, y); X.rotate(Math.sin(t * 30 + p.x) * (0.08 + 0.3 * k)); X.scale(1.3, 1.3); junkShape(p.st); X.restore(); return;
+        }
         if (p.kind === 'flour') {                  // a flour sack swinging on its rope, flour trickling down the column it will fall through
           for (let i = 0; i < 8; i++) { const q = (t * 1.4 + i / 8) % 1, y = -EYT + 40 + q * (GY + EYT - 40); circ(p.x + Math.sin(q * 11 + i) * 5, y, 2.5 + (i % 2)); X.fillStyle = 'rgba(255,250,235,' + (0.35 + 0.5 * k) + ')'; X.fill(); }
           X.save(); X.translate(p.x, -EYT + 18 + k * 30); X.rotate(Math.sin(t * 6 + p.x) * 0.25 * (0.4 + k));
@@ -5122,13 +5190,7 @@ class Game {
       X.strokeStyle = C.ink; X.lineWidth = 2; X.beginPath(); X.moveTo(-10, -6); X.lineTo(-3, -4); X.moveTo(-12, 4); X.lineTo(-7, 3); X.stroke();
     } else if (p.kind === 'junk') {             // swallowed junk: anchor, barrel, old boot, bottle, or a golden fish skeleton
       X.rotate(Math.sin(p.ang) * 0.5);
-      if (p.st === 'anchor') { rr(-3, -18, 6, 30, 2); fs(WH.iron, 2.5); circ(0, -20, 5); X.lineWidth = 3; X.strokeStyle = C.ink; X.stroke();
-        X.beginPath(); X.moveTo(-14, 4); X.quadraticCurveTo(0, 18, 14, 4); X.lineWidth = 6; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 3.5; X.strokeStyle = WH.iron; X.stroke(); }
-      else if (p.st === 'barrel') { rr(-13, -16, 26, 32, 7); fs('#8a5a3a', 3); X.fillStyle = WH.iron; X.fillRect(-13, -9, 26, 4); X.fillRect(-13, 6, 26, 4); }
-      else if (p.st === 'boot') { X.beginPath(); X.moveTo(-8, -16); X.lineTo(4, -16); X.lineTo(4, 4); X.lineTo(16, 6); X.quadraticCurveTo(18, 14, 12, 14); X.lineTo(-8, 14); X.closePath(); fs('#6b4630', 3); }
-      else if (p.st === 'bottle') { rr(-8, -6, 16, 22, 5); fs('#5aa070', 3); rr(-4, -16, 8, 11, 2); fs('#5aa070', 2.5); rr(-3, -20, 6, 5, 1); fs('#c8a06a', 2); X.fillStyle = C.cream; X.fillRect(-5, 0, 10, 8); }
-      else { X.beginPath(); X.moveTo(-16, 0); X.lineTo(12, 0); X.lineWidth = 4; X.strokeStyle = C.gold; X.stroke(); for (let i = 0; i < 4; i++) { X.beginPath(); X.moveTo(-10 + i * 6, -8); X.lineTo(-10 + i * 6, 8); X.lineWidth = 3; X.stroke(); }
-        circ(-17, 0, 6); fs(C.gold, 2.5); X.beginPath(); X.moveTo(12, 0); X.lineTo(19, -7); X.lineTo(19, 7); X.closePath(); fs(C.gold, 2.5); }
+      junkShape(p.st);
     } else if (p.kind === 'wave') {
       X.beginPath(); X.moveTo(-42, 24); X.quadraticCurveTo(-30, -32, 0, -32); X.quadraticCurveTo(30, -32, 42, 24); X.closePath(); fs(C.soil, 5);
       X.beginPath(); X.moveTo(-26, -14); X.quadraticCurveTo(0, -30, 24, -14); X.lineWidth = 4; X.strokeStyle = '#8a5a3a'; X.stroke();
@@ -5153,9 +5215,11 @@ class Game {
       if (p.tel > 0) {                          // warning: the floor bubbles and a red ring pulses
         const k = 1 - p.tel / (p.tel0 || 1);
         X.fillStyle = eel ? 'rgba(40,30,30,' + (0.3 + 0.3 * k) + ')' : 'rgba(190,230,80,' + (0.3 + 0.4 * k) + ')'; X.beginPath(); X.ellipse(0, 4, 30 + k * 14, 8 + k * 3, 0, 0, TAU); X.fill();
-        X.lineWidth = 5; X.strokeStyle = 'rgba(255,70,50,' + (0.5 + 0.5 * pl) + ')'; X.beginPath(); X.ellipse(0, 4, 52, 13, 0, 0, TAU); X.stroke();
+        if (this.settings.warn) { X.lineWidth = 5; X.strokeStyle = 'rgba(255,70,50,' + (0.5 + 0.5 * pl) + ')'; X.beginPath(); X.ellipse(0, 4, 52, 13, 0, 0, TAU); X.stroke(); }
+        else for (let i = 0; i < 5; i++) { const q = (t * 2.6 + i / 5) % 1;      // sand (or acid) spitting up, higher as it gets close
+          circ((i - 2) * 14 + Math.sin(q * 6 + i) * 5, -q * (30 + 80 * k), (3 + 4 * k) * (1 - q) + 2); X.fillStyle = eel ? 'rgba(214,190,140,0.9)' : 'rgba(205,245,95,0.9)'; X.fill(); }
         for (let i = 0; i < 3; i++) { const q = (t * 2 + i / 3) % 1; circ(Math.sin(i * 2.3 + t * 3) * 18, -q * 40 * (0.4 + k), 3 + 2 * k); X.fillStyle = eel ? 'rgba(230,220,200,0.7)' : 'rgba(220,255,140,0.8)'; X.fill(); }
-        if (eel && k > 0.6) { X.fillStyle = '#ffe14a'; circ(-8, -2, 3); X.fill(); circ(8, -2, 3); X.fill(); }   // eyes in the dark
+        if (eel && k > (this.settings.warn ? 0.6 : 0.35)) { X.fillStyle = '#ffe14a'; circ(-8, -2, 3 + k); X.fill(); circ(8, -2, 3 + k); X.fill(); }   // eyes in the dark
         X.restore(); return;
       }
       if (h > 2) {
