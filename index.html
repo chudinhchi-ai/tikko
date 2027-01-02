@@ -57,9 +57,9 @@ const FONT = '"Lilita One","Arial Black",Impact,sans-serif';
 const DIFF = {
   easy:   { hp: 450, spd: 0.82, tel: 1.3, idle: 1.3, flies: 5, slams: 1 },
   normal: { hp: 600, spd: 1.00, tel: 1.0, idle: 1.0, flies: 6, slams: 2 },
-  hard:   { hp: 720, spd: 1.22, tel: 0.85, idle: 0.75, flies: 8, slams: 3, extra: 1, hard: true, gold: 1.5, specK: 0.85 }   // faster, more shots, new boss moves, fewer pink shots to parry, weaker specials
+  hard:   { hp: 720, spd: 1.22, tel: 0.85, idle: 0.75, flies: 8, slams: 3, extra: 1, hard: true, gold: 1.5, specK: 0.85 }   // faster, more shots, new boss moves, fewer golden shots to parry, weaker specials
 };
-// how often a shot is a pink (parryable) one: every n-th normally, spaced out more on Hard
+// how often a shot is a golden (parryable) one: every n-th normally, spaced out more on Hard
 const goldN = n => Math.max(2, Math.round(n * ((window.tikkoGame && tikkoGame.d && tikkoGame.d.gold) || 1)));
 const MODES = ['easy', 'normal', 'hard'], MODE_NAME = { easy:'Easy', normal:'Normal', hard:'Hard' };
 const nextMode = m => MODES[(MODES.indexOf(m) + 1) % MODES.length];
@@ -6844,7 +6844,7 @@ class Game {
     const fsOn = document.fullscreenElement || document.webkitFullscreenElement;
     const S = this.settings, SV = this.save;
     this.button(330, 360, 300, 88, fsOn ? 'Exit full screen' : 'Full screen', () => this.fullscreen(), false, 32);
-    this.button(650, 360, 300, 88, 'Mode: ' + (MODE_NAME[S.diff] || 'Normal'), () => { S.diff = nextMode(S.diff); this.saveSettings(); this.showBoss(); if (S.diff === 'hard') this.toast('Hard: faster, more shots, fewer pink shots to parry, weaker specials, and every boss learns a new move!'); }, S.diff === 'hard', 32);
+    this.button(650, 360, 300, 88, 'Mode: ' + (MODE_NAME[S.diff] || 'Normal'), () => { S.diff = nextMode(S.diff); this.saveSettings(); this.showBoss(); if (S.diff === 'hard') this.toast('Hard: faster, more shots, fewer golden shots to parry, weaker specials, and every boss learns a new move!'); }, S.diff === 'hard', 32);
     this.button(490, 560, 300, 80, this.net.host() ? 'Co-op: ' + this.net.gs.map(k => PNAME[k]).join('+') + ' here' : SRV_OK ? 'Co-op (online)' : 'Co-op (2 phones)', () => { this.state = 'coop'; this.typed = ''; this.joining = false; }, this.net.host(), 30);
     this.button(24, 24, 206, 64, 'Setup', () => { this.setup = true; this.eraseArm = 0; }, false, 28);
     const done = ['run', 'b1', 'b4', 'b2', 'run2', 'b3', 'run3', 'b5'].filter(k => SV.clear[k]).length;
