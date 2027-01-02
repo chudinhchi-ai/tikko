@@ -2805,7 +2805,8 @@ class Boss5 extends Boss {
         if (this.cx <= WHX + 1) { this.cx = WHX; this.st = 'idle'; this.t = 0.9; g.sfx.play('whale'); }
         break;
       case 'idle': this.home(dt); if (this.t <= 0) this.next(g); break;
-      case 'clickUp': this.home(dt); jt = 0.1; lt = this.lane === 'low' ? -0.06 : 0.06;     // head dips for a low click, lifts for a high one if (this.t <= 0) { this.sonar(g); this.st = 'click'; this.t = 0.28; } break;
+      case 'clickUp': this.home(dt); jt = 0.1; lt = this.lane === 'low' ? -0.06 : 0.06;     // head dips for a low click, lifts for a high one
+        if (this.t <= 0) { this.sonar(g); this.st = 'click'; this.t = 0.28; } break;
       case 'click':
         jt = 0.24;
         if (this.t <= 0) {
