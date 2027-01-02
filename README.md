@@ -4,7 +4,7 @@ An original mobile boss-fight game in one HTML file (HTML5 Canvas, no build step
 
 **Play:** https://chudinhchi-ai.github.io/tikko/
 
-- Fight three bosses and two run-and-gun levels on a farm world map.
+- Six bosses and four run-and-gun levels on a farm world map, plus Drumstone Isle across the sea.
 - Bramble's shop sells guns, charms, special moves (Orb Rain, Bubble Guard, Star Swarm) and items (Honey Jar, Spark Candy, Tin Lid, Spare Key).
 - *Setup* on the title screen picks the starting HP (1-9, for every player in co-op) and the coins for a new game.
 - **Online co-op, up to 3 phones:** P1 taps *Co-op (online) → Host a game* and gets a 4-digit code. Friends tap *Join with code* and type it. They play Pip (P2) and Fizz (P3).

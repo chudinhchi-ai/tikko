@@ -72,7 +72,8 @@ const WEAPONS = [
   { id:'seek', name:'Sky Seeker',  short:'SKY',   rate:0.16, col:'#8fd3f0', desc:'Sky Seeker: orbs that curve to the boss, but hit softer' },
   { id:'coil', name:'Sun Bounce',  short:'SUN',   rate:0.42, col:'#f7c95a', desc:'Sun Bounce: slow, heavy orbs that bounce on the ground' },
   { id:'lance', name:'Thorn Lance', short:'THORN', rate:0.34, col:'#9fd36a', desc:'Thorn Lance: fast thorns that pierce every foe in a line' },
-  { id:'rang', name:'Boomerleaf',  short:'LEAF',  rate:0.4,  col:'#f0a04a', desc:'Boomerleaf: a leaf flies out and back, hitting twice' }
+  { id:'rang', name:'Boomerleaf',  short:'LEAF',  rate:0.4,  col:'#f0a04a', desc:'Boomerleaf: a leaf flies out and back, hitting twice' },
+  { id:'coco', name:'Coco Popper', short:'COCO', rate:0.46, col:'#c8895a', gift:'General Mossjaw', desc:'Coco Popper: lobs coconuts that pop and hit everything nearby' }
 ];
 // ---- Shop stock (prices in coins) ----
 const SHOP = [
@@ -520,11 +521,40 @@ const RUN3 = {
   puffs: [[2560,380],[5600,360],[7150,330],[8750,300]],
   props: [['vane',300],['sign',640],['balloon',1500],['isle',2600],['kite',4000],['balloon',5500],['isle',6800],['kite',8200],['isle',9250],['flag',9800]]
 };
-const RUNS = { run: RUN, run2: RUN2, run3: RUN3 };
-const COINKEY = { run:'runCoins', run2:'runCoins2', run3:'runCoins3' };
-const FALL = new Set(['acorn', 'needle', 'flour', 'junk']);
+// ---- Run & gun level 4 "Ruin Rumble" (Drumstone Isle) ----
+// 'd' platforms are stone steps asleep in the pit: [x, top y, width, 'd', group, order]. Shooting the drum of that group wakes them
+// for a few seconds (see wakeDrum). drums: [x, y, group]
+const RUN4 = {
+  len: 10900, gate: 10750, jungle: true, zone: 5800, zoneName: 'SUNKEN HALLS',
+  ground: [[0, 1480], [1660, 2500], [3260, 4100], [4300, 4900], [5760, 6500], [6700, 7300], [8600, 9340], [9530, 10180], [10440, 10900]],
+  plats: [[620,470,170],[880,420,150],[1120,350,150],[1510,470,120],[1840,450,160],[2120,370,160],
+          [2650,530,120,'d',1,0],[2860,470,120,'d',1,1],[3070,530,120,'d',1,2],
+          [3420,460,160],[3690,380,150],[4140,470,130],[4480,440,170],
+          [5010,520,120,'d',2,0],[5200,440,120,'d',2,1],[5390,360,120,'d',2,2],[5590,470,120,'d',2,3],
+          [5980,450,160],[6240,370,150],[6540,460,130],[6820,450,140],[6990,340,140],
+          [7440,530,110,'d',3,0],[7650,470,110,'d',3,1],[7880,460,220],[8180,460,110,'d',4,0],[8380,520,110,'d',4,1],
+          [8760,450,160],[9370,460,130],
+          [9650,490,110,'d',5,0],[9790,390,110,'d',5,1],[9930,290,120,'d',5,2],[10240,460,150]],
+  drums: [[2560,548,1],[4985,400,2],[7362,548,3],[8110,330,4],[9600,392,5]],
+  coins: [[1195,250],[2920,350],[5450,240],[7060,230],[9990,180]],
+  nuts: [], bees: [1600,3000,4200,5600,6600,8300,9400],
+  monks: [[1330,270],[2270,250],[3560,262],[4420,262],[6130,258],[7130,210],[7990,250],[8900,262],[10080,262]],
+  totems: [1960,3890,4640,6290,8960,9980],
+  rocks: [2420,4060,6260,7240,9280,10800],
+  thorns: [1300,3520,6060,8760,9860], sprouts: [], logs: [], hogs: [], crows: [],
+  puffs: [[1570,370],[4200,360],[5700,330],[6600,350],[9435,350]],
+  props: [['palm',260],['idol',560],['palm',1000],['column',1420],['palm',1780],['column',2080],['palm',2380],['column',3330],['palm',3620],['idol',3830],['palm',4060],
+          ['column',4380],['palm',4620],['arch',5860],['torch',6020],['column',6180],['torch',6420],['idol',6780],['torch',7020],['column',7220],
+          ['torch',8660],['idol',8940],['column',9140],['torch',9290],['column',9560],['torch',9740],['palm',9980],['palm',10500],['idol',10640]]
+};
+const RUNS = { run: RUN, run2: RUN2, run3: RUN3, run4: RUN4 };
+const COINKEY = { run:'runCoins', run2:'runCoins2', run3:'runCoins3', run4:'runCoins4' };
+const STAGE = { b1:1, b2:2, b3:3, b4:4, b5:5, b6:6 };                    // boss level -> its number (this.bosses[n - 1])
+const LEVELS = ['run', 'b1', 'b4', 'b2', 'run2', 'b3', 'run3', 'b5', 'run4', 'b6'];   // every level, in play order
+const FALL = new Set(['acorn', 'needle', 'flour', 'junk', 'tile']);
+const ISK = new Set(['slug', 'gren', 'bomb', 'boom', 'tile', 'rwave', 'coconut', 'dart']);       // Drumstone Isle things with their own look
 const SEAK = new Set(['bubble', 'eel', 'geyser', 'sonar', 'swell', 'puffer']);     // Sunken Bay things with their own look
-const PIERCE = new Set(['wave', 'wheel', 'blade', 'reap', 'gwave', 'sonar', 'swell']);   // shots that keep going after a hit
+const PIERCE = new Set(['wave', 'wheel', 'blade', 'reap', 'gwave', 'sonar', 'swell', 'rwave']);   // shots that keep going after a hit
 // boss wind-ups: shown with a big "!" and, for attacks along one lane, a red band (low = jump, high = stay low)
 const WARN = {
   1: { puff:() => ({}), slamUp:() => ({ lane:'low' }), stormUp:() => ({}) },
@@ -534,7 +564,9 @@ const WARN = {
        fadeHide:B => ({ bx:B.mkX }), twinUp:B => ({ lane:'low', dir:B.dir, lane2:'high', dir2:B.twDir, x2:B.twX }) },
   5: { clickUp:B => ({ lane:B.lane, dir:-1, x0:B.cx - 250, bx:B.cx - 330 }), pufUp:B => ({ bx:B.cx - 330 }), schoolUp:B => ({ bx:B.cx - 330 }),
        tailUp:B => ({ bx:B.tailX }), eelUp:B => ({ bx:B.cx - 330 }), ramUp:() => ({ zone:RAMX - 290, bx:640 }),
-       beatUp:B => ({ bx:B.cx }), junkUp:B => ({ bx:B.cx }), acidUp:B => ({ bx:B.cx }) }
+       beatUp:B => ({ bx:B.cx }), junkUp:B => ({ bx:B.cx }), acidUp:B => ({ bx:B.cx }) },
+  6: { aimUp:B => ({ lane:B.lane, dir:-1, x0:B.cx - 90 }), pinUp:() => ({}), bombUp:() => ({}), sweepUp:() => ({}), poundUp:() => ({ lane:'low', dir:-1, x0:900 }), spinUp:B => ({ lane:B.lane, dir:-1, x0:B.cx - 110 }),
+       gatUp:B => ({ lane:B.lane, dir:-1, x0:B.cx - 110 }), detUp:() => ({}), rainUp:() => ({}), fireUp:B => ({ lane:B.lane, dir:-1, x0:B.cx - 110 }) }
 };   // things that drop from the sky with a shadow warning
 // Bosses whose moves are told by their own animation and sound. For them the "!" sign, the red screen frame and the red
 // lanes only show with Extra warnings on (Pause menu). The sound each wind-up makes:
@@ -542,15 +574,19 @@ const TELLS = { 1: { puff: B => B.fan ? 'inhaleBig' : 'inhale', slamUp: 'rumble'
   2: { caw: 'flutter', flockUp: 'flock', windup: 'creak', hatUp: B => B.hatLow ? 'whooshLo' : 'whooshHi' },
   3: { spinUp: 'whirr', doorOpen: 'grind', galeUp: 'gust', bladeUp: B => B.bladeLow ? 'whooshLo' : 'whooshHi' },
   4: { rushUp: B => B.rushHigh ? 'shingHi' : 'shingLo', reapUp: B => B.reapLow ? 'shingLo' : 'shingHi', hopUp: 'rumble', ringUp: 'hum', fadeHide: 'whisper', twinUp: 'shing2' },
-  5: { clickUp: B => B.lane === 'low' ? 'clickLo' : 'clickHi', pufUp: 'blub', schoolUp: 'shoal', tailUp: 'heave', eelUp: 'burrow', ramUp: 'growl', beatUp: 'lubdub', junkUp: 'gurgle', acidUp: 'gurgle' } };
+  5: { clickUp: B => B.lane === 'low' ? 'clickLo' : 'clickHi', pufUp: 'blub', schoolUp: 'shoal', tailUp: 'heave', eelUp: 'burrow', ramUp: 'growl', beatUp: 'lubdub', junkUp: 'gurgle', acidUp: 'gurgle' },
+  6: { aimUp: B => B.lane === 'low' ? 'cockLo' : 'cockHi', pinUp: 'pin', bombUp: 'fuse', sweepUp: 'clack', poundUp: 'drumroll', spinUp: 'spinup', gatUp: B => B.lane === 'low' ? 'cockLo' : 'cockHi',
+       detUp: 'detbeep', hot: 'steam', rainUp: 'pin', fireUp: 'spinup' } };
 // ---- World map "Hollowmere Farm\": nodes, walkable roads, places to visit ----
-const MAPW = 2000, MAPH = 1250;
+const MAPW = 2960, MAPH = 1250, ISLE = [2440, 880, 420, 300];        // ISLE: Drumstone Isle, east of the farm (centre and size)
 const MAPN = { house:[300,950], j1:[600,880], shop:[620,690], j2:[900,800], run:[930,1010], b1:[1150,640],
   mole:[800,520], hay:[480,430], bw:[1330,760], be:[1540,720], b2:[1720,470], frog:[1300,1060],
-  run2:[1640,1000], gt:[1715,880], b3:[1790,760], b4:[1215,885], run3:[1580,330], b5:[1792,1138], fair:[720,250] };
+  run2:[1640,1000], gt:[1715,880], b3:[1790,760], b4:[1215,885], run3:[1580,330], b5:[1792,1138], fair:[720,250],
+  ib:[2130,1040], run4:[2290,960], tg:[2440,875], b6:[2610,770] };
 const MAPE = [['house','j1'],['j1','shop'],['j1','j2'],['j2','run'],['j2','b1'],['shop','mole'],['mole','hay'],
-  ['b1','bw'],['bw','be','b1'],['be','b2'],['run','frog'],['be','run2'],['run2','gt'],['gt','b3','run2'],['bw','b4','b1'],['b2','run3','b3'],['run2','b5','b4'],['mole','fair']];
-  // a third item locks that road until the named level is cleared (bridge, mill gate)
+  ['b1','bw'],['bw','be','b1'],['be','b2'],['run','frog'],['be','run2'],['run2','gt'],['gt','b3','run2'],['bw','b4','b1'],['b2','run3','b3'],['run2','b5','b4'],['mole','fair'],
+  ['b5','ib','b5'],['ib','run4','b5'],['run4','tg','b5'],['tg','b6','run4']];
+  // a third item locks that road until the named level is cleared (bridge, mill gate, stone bridge, temple gate)
 const RIVER = [[1350,-20],[1420,400],[1435,760],[1470,1100],[1500,1270]];
 const SPOTS = [
   { id:'house', at:'house', kind:'talk', label:'HOME', name:"Tikko's Cottage", lines:[
@@ -563,6 +599,11 @@ const SPOTS = [
   { id:'b4', at:'b4', kind:'level', level:'b4', label:'FIGHT', name:'Hollow Acre', sub:'Boss: Farmer Gloam, a ghost farmer who never stands still.' },
   { id:'fair', at:'fair', kind:'level', level:'mini', label:'PLAY', name:'Fruit Fair', sub:'Mini-game: catch falling fruit in your basket. Win, then DASH into the prize wheel!' },
   { id:'b5', at:'b5', kind:'level', level:'b5', label:'DIVE', name:'Sunken Bay', sub:'Boss: Mawrick the Deep, a giant whale under the sea. Jump into bubbles to breathe!' },
+  { id:'run4', at:'run4', kind:'level', level:'run4', label:'GO', name:'Ruin Rumble', sub:'Jungle run & gun. Shoot the stone drums and steps rise out of the pits! 5 more coins.' },
+  { id:'b6', at:'b6', kind:'level', level:'b6', label:'FIGHT', name:'Drumstone Temple', sub:'Boss: General Mossjaw, a giant ape in a stone mask. Pillars give cover... for a while.' },
+  { id:'tgate', at:'tg', kind:'talk', label:'LOOK', name:'Temple gate', lines:[
+    "A round stone door, carved like a drum. It hums a little when you come close.",
+    "The drums of the old ruin woke up angry. Play your way through Ruin Rumble, and the door may roll aside."] },
   { id:'b2', at:'b2', kind:'level', level:'b2', label:'FIGHT', name:'Strawbones Field', sub:'Boss: Baron Strawbones, the night scarecrow.' },
   { id:'run2', at:'run2', kind:'level', level:'run2', label:'GO', name:'Cornfield Chase', sub:'Night run & gun. Watch for moths that dive at you. 5 more coins!' },
   { id:'run3', at:'run3', kind:'level', level:'run3', label:'GO', name:'Cloudhop Heights', sub:'Sky run & gun. No ground up here: hop cloud to cloud and don\'t fall! 5 more coins.' },
@@ -817,6 +858,26 @@ class Sound {
       case 'growl': this.tone(55, 1.0, 'sawtooth', 0.05, 25); this.tone(110, 0.9, 'sine', 0.05, -30); this.noise(0.9, 0.06, 300); break;
       case 'lubdub': this.tone(60, 0.12, 'sine', 0.2, -10); this.tone(55, 0.12, 'sine', 0.16, -10, t + 0.18); this.tone(60, 0.12, 'sine', 0.2, -10, t + 0.45); break;
       case 'gurgle': for (let i = 0; i < 5; i++) this.tone(140 + Math.random() * 120, 0.09, 'sine', 0.06, 180, t + i * 0.1); this.noise(0.5, 0.05, 600); break;
+      case 'cockLo': this.noise(0.07, 0.16, 900); this.tone(150, 0.09, 'square', 0.06, -50); this.noise(0.08, 0.16, 700, t + 0.16); this.tone(95, 0.2, 'triangle', 0.1, -30, t + 0.16); break;      // rifle cocked low: jump
+      case 'cockHi': this.noise(0.05, 0.1, 6000); this.tone(1150, 0.05, 'square', 0.035, 250); this.noise(0.05, 0.1, 7000, t + 0.14); this.tone(1750, 0.12, 'square', 0.03, 350, t + 0.14); break;      // rifle cocked high: stay down
+      case 'pin': this.tone(2500, 0.5, 'triangle', 0.07); this.tone(3750, 0.4, 'sine', 0.04); this.noise(0.05, 0.1, 6000); break;      // ting! the pin is out
+      case 'fuse': for (let i = 0; i < 9; i++) this.noise(0.12, 0.05 + (i % 3) * 0.015, 7000, t + i * 0.1); break;
+      case 'clack': this.noise(0.04, 0.14, 3000); this.tone(420, 0.05, 'square', 0.05, -150); this.noise(0.04, 0.14, 4200, t + 0.11); this.tone(620, 0.06, 'square', 0.05, -200, t + 0.11); break;
+      case 'drumroll': for (let i = 0; i < 12; i++) { const q = t + i * 0.1 - i * i * 0.0018; this.tone(110 - (i % 2) * 18, 0.11, 'sine', 0.13 + i * 0.008, -40, q); this.noise(0.04, 0.05, 700, q); } break;      // chest beating, faster and faster
+      case 'spinup': this.tone(110, 1.1, 'sawtooth', 0.045, 640); this.tone(220, 1.1, 'triangle', 0.04, 1100); this.noise(1.0, 0.05, 2600); break;
+      case 'detbeep': for (let i = 0, q = t, s = 0.24; i < 9; i++) { this.tone(1400 + i * 50, 0.05, 'square', 0.04, 0, q); q += s; s *= 0.8; } break;
+      case 'steam': this.noise(1.1, 0.13, 7500); this.noise(0.5, 0.1, 5000, t + 0.5); this.tone(700, 0.7, 'sine', 0.03, -450); break;
+      case 'rifle': this.noise(0.06, 0.13, 2600); this.tone(210, 0.06, 'square', 0.05, -120); break;
+      case 'boom': this.noise(0.45, 0.3, 620); this.tone(85, 0.4, 'sine', 0.26, -50); this.noise(0.12, 0.16, 3000); break;
+      case 'chip': this.noise(0.05, 0.08, 3600); this.tone(900 + Math.random() * 300, 0.04, 'triangle', 0.05, -300); break;
+      case 'roar': this.tone(95, 0.9, 'sawtooth', 0.09, -35); this.tone(142, 0.8, 'sawtooth', 0.06, -60); this.noise(0.8, 0.12, 700); break;
+      case 'sdrum': this.tone(155, 0.35, 'sine', 0.3, -70); this.tone(310, 0.16, 'triangle', 0.1, -120); this.noise(0.05, 0.1, 1500); break;      // a stone drum is hit
+      case 'steps': this.noise(0.4, 0.08, 420); this.tone(75, 0.35, 'triangle', 0.08, 20); break;
+      case 'stone': this.noise(0.6, 0.13, 300); this.tone(60, 0.55, 'square', 0.03, 18); break;
+      case 'hoot': this.tone(420, 0.1, 'triangle', 0.06, 260); this.tone(560, 0.12, 'triangle', 0.06, 340, t + 0.13); break;
+      case 'dart': this.noise(0.14, 0.12, 4200); this.tone(1500, 0.1, 'triangle', 0.04, -900); break;
+      case 'coco': this.tone(260, 0.09, 'sine', 0.11, 190); this.noise(0.05, 0.06, 1400); break;
+      case 'cocopop': this.noise(0.2, 0.15, 1400); this.tone(190, 0.2, 'sine', 0.14, -90); break;
       case 'whooshLo': this.noise(0.45, 0.1, 500); this.tone(140, 0.4, 'triangle', 0.05, -40); break;                   // the hat goes low: a deep whoosh
       case 'whooshHi': this.noise(0.45, 0.1, 2600); this.tone(620, 0.35, 'triangle', 0.03, 240); break;                 // the hat goes high: a thin whistle
       case 'buzz': this.tone(660, 0.12, 'sawtooth', 0.025, 120); break;
@@ -868,6 +929,9 @@ class Sound {
 // stop-time break to the same break 80 bars earlier, so it goes round without a bump.
 const TRACKS = {
   b1: { url: 'music/ballroom-brawl.mp3', start: 0.76, hit: 2.86, loopStart: 33.94, loopEnd: 161.96, vol: 0.85, rates: [1, 1, 1.03, 1.06] },
+  // Drumstone Isle: two tunes made for this game (marimba and hand drums; war drums and brass). 'isle' = only fetched once the isle is open.
+  run4: { url: 'music/ruin-rumble.mp3', start: 0.1, hit: 2.2, loopStart: 9.23, loopEnd: 84.23, vol: 0.85, rates: [1, 1, 1, 1], isle: true },
+  b6: { url: 'music/temple-topple.mp3', start: 0.1, hit: 2.2, loopStart: 8.2, loopEnd: 85, vol: 0.85, rates: [1, 1, 1.04, 1.08], isle: true },
 };
 class Track {
   constructor(o) { Object.assign(this, o); this.el = null; this.gn = null; this.ready = false; this.key = null; this.tgt = 0; this.tEnd = 0; }
@@ -3108,6 +3172,402 @@ class Boss5 extends Boss {
 }
 
 // ---------------------------------------------------------------------
+//  Boss 6: General Mossjaw, a giant ape in a cracked stone mask (Drumstone Temple)
+//  Phase 1: rifle + grenades in the yard. Phase 2: hanging from the vines. Phase 3: a hand-cranked gatling gun while the temple falls apart.
+// ---------------------------------------------------------------------
+const GENX = 1040, VINEX = 965, PILX = [265, 575], PILH = 200, TILEW = 136;      // where he stands / hangs, the two stone pillars, floor tile width
+class Boss6 extends Boss {
+  reset(d) {
+    const hp = Math.round(d.hp * 1.3);
+    Object.assign(this, { max:hp, hp, phase:1, st:'hidden', t:0, t0:1, cx:GENX, cy:-260, flash:0, flashCd:0, rumble:0, mood:'angry', cycle:0,
+      shots:0, shots0:0, vol:0, lane:'low', aim:0, storm:0, dropT:0, bombI:0, bombX:0, heat:0, wreck:0,
+      landed:false, p1:0, p2:0, r1:0, r2:0, h1:0.6, h2:0.9, grenN:0, slugN:0,
+      dead:false, deadT:0, boomT:0, done:false, eyeX:0, eyeY:0, tt:0, to:2, orbX:GENX - 120, orbY:GY - 260, name:'General Mossjaw', koText:'TEMPLE TOPPLED!' });
+    this._P = null;
+  }
+  hitTest(x, y, r) {
+    if (this.st === 'hidden' || this.dead) return false;
+    const dx = (x - this.cx) / (128 + r), dy = (y - this.cy) / (160 + r);
+    return dx * dx + dy * dy < 1 && y < GY + 4;
+  }
+  startTrans(g) { super.startTrans(g); this.storm = 0; this.heat = 0; g.sfx.play('roar'); }
+  fx(g, k) { const p = g.eb.get(); if (p) { p.kind = k; p.t = 0; p.tel = 0; p.tel0 = 0; p.ang = 0; p.st = ''; p.golden = false; p.vx = 0; p.vy = 0; p.rad = 0; p.hang = 0; p.spd = 0; } return p; }
+  // ---- stone pillars: cover that cracks ----
+  blocked(p) {           // did this bullet run into a standing pillar? (the same sum on every phone)
+    if (p.vx >= 0) return 0;
+    for (let i = 0; i < 2; i++) {
+      if ((i ? this.p2 : this.p1) <= 0 || (i ? this.r2 : this.r1) < 0.5 || p.x > PILX[i] + 30) continue;
+      if (p.y + p.vy * (PILX[i] - p.x) / p.vx > GY - PILH) return i + 1;
+    }
+    return 0;
+  }
+  chip(g, i) {
+    const k = i === 1 ? 'p1' : 'p2', x = PILX[i - 1]; if (this[k] <= 0) return;
+    this[k]--; g.sfx.play('chip'); puff(x + 26, GY - 40 - Math.random() * 90, 2, '#bdbaa8', 170, 5, 700);
+    if (this[k] <= 0) this.smash(g, x, 1);
+  }
+  smash(g, x, r) {       // a blast (or the last bullet) breaks every pillar it touches
+    for (let i = 0; i < 2; i++) {
+      const k = i ? 'p2' : 'p1', rk = i ? 'r2' : 'r1';
+      if (Math.abs(x - PILX[i]) > r + 24 || this[rk] < 0.4) continue;
+      this[k] = 0; this[rk] = 0; this[i ? 'h2' : 'h1'] = g.d.hard ? 9 : g.diffName === 'easy' ? 5.5 : 7;
+      g.sfx.play('crack'); g.shake = Math.max(g.shake, 6);
+      for (let q = 0; q < 4; q++) puff(PILX[i] + rand(-20, 20), GY - 30 - q * 45, 4, q % 2 ? '#a9a695' : '#8b8876', 260, 11, 900, 'chunk');
+    }
+  }
+  pillars(dt, g) {       // broken ones push back up out of the floor after a while
+    if (this.dead || this.st === 'trans' || this.st === 'rise') return;
+    for (let i = 0; i < 2; i++) {
+      const k = i ? 'p2' : 'p1', rk = i ? 'r2' : 'r1', hk = i ? 'h2' : 'h1';
+      if (this[k] > 0) { this[rk] = Math.min(1, this[rk] + dt * 2.2); continue; }
+      if ((this[hk] -= dt) <= 0) { this[k] = 14; this[rk] = 0; g.sfx.play('stone'); puff(PILX[i], GY - 6, 8, '#a9a695', 200, 8, 700); }
+    }
+  }
+  // ---- attacks ----
+  slug(g, x, y, a, sp) { // one bullet flying along angle a
+    const p = this.fx(g, 'slug'); if (!p) return;
+    p.x = x; p.y = y; p.vx = Math.cos(a) * sp * g.d.spd; p.vy = Math.sin(a) * sp * g.d.spd; p.ang = a; p.r = 11;
+  }
+  laneY() { return this.lane === 'low' ? GY - 32 : GY - 128; }
+  hand() { return [this.cx - 120, this.cy - 120]; }
+  grenade(g, tx, T, rad) {
+    const p = this.fx(g, 'gren'); if (!p) return; const [sx, sy] = this.hand(), gr = 900;
+    p.x = sx; p.y = sy; p.r = 17; p.vx = (clamp(tx, 40 - g.ax[0], 800) - sx) / T; p.vy = (GY - 16 - sy - 0.5 * gr * T * T) / T; p.rad = rad; p.golden = ++this.grenN % goldN(4) === 0; p.ang = rand(0, 6);
+  }
+  tiles(g, tel) {        // floor tiles light up and blow; every hero has a dark one next to where they stand
+    const i0 = -Math.ceil(Math.max(0, g.ax[0] - 20) / TILEW), i1 = 5, safe = new Set();
+    for (const Q of g.players()) { if (Q.dead) continue; const c = clamp(Math.floor(Q.x / TILEW), i0, i1); let s = c + (Math.random() < 0.5 ? -1 : 1); if (s < i0) s = c + 1; if (s > i1) s = c - 1; safe.add(s); }
+    if (!g.d.hard) safe.add(i0 + ((Math.random() * (i1 - i0 + 1)) | 0));
+    for (let i = i0; i <= i1; i++) { if (safe.has(i)) continue; const p = this.fx(g, 'tile'); if (!p) return; p.x = (i + 0.5) * TILEW; p.y = GY; p.r = TILEW / 2 - 4; p.tel = p.tel0 = tel; }
+  }
+  trackAim(g, lead) {    // the barrel follows a hero (the gun is at his hip)
+    const P = g.target(), gx = this.cx - 30, gy = this.cy + 20, tx = clamp(P.x + (lead ? (P.vx || 0) * 0.34 : 0), -g.ax[0], 830), ty = P.y - 30;
+    return Math.atan2(-(ty - gy), -(tx - gx));
+  }
+  next(g) {
+    const d = g.d, ex = d.extra || 0, lane = () => Math.random() < 0.5 ? 'low' : 'high';
+    if (d.hard && this.phase >= 2 && (this.hardN = (this.hardN || 0) + 1) % 3 === 0) {
+      this.cycle--;           // an extra combo: it doesn't use up a turn
+      if (this.phase === 2) { this.st = 'rainUp'; this.t = 0.9 * d.tel; return; }                                       // Grenade Rain
+      this.storm = 1; this.lane = 'high'; this.shots = 4; this.st = 'fireUp'; this.t = 1.2 * d.tel; return;              // Firestorm
+    }
+    const c = this.cycle % 3;
+    if (this.phase === 1) {
+      if (c === 1) { this.st = 'pinUp'; this.t = 0.85 * d.tel; this.shots = this.shots0 = 3 + ex; }
+      else { this.vol = (c ? 3 : 2) + ex; this.lane = lane(); this.st = 'aimUp'; this.t = 0.85 * d.tel; }
+    } else if (this.phase === 2) {
+      if (c === 0) { this.st = 'bombUp'; this.t = 1.0 * d.tel; this.bombI = 0; this.bombX = rand(690, 800); }
+      else if (c === 1) { this.vol = 3 + ex; this.st = 'sweepUp'; this.t = 0.95 * d.tel; }
+      else { this.st = 'poundUp'; this.t = 1.35 * d.tel; this.shots = 2 + ex; }
+    } else {
+      if (c === 0) { this.storm = 0; this.lane = lane(); this.shots = 4 + ex; this.st = 'spinUp'; this.t = 1.15 * d.tel; }
+      else if (c === 1) { this.shots = 2 + ex; this.st = 'detUp'; this.t = 1.15 * d.tel; this.tiles(g, this.t); }
+      else { this.st = 'pinUp'; this.t = 0.75 * d.tel; this.shots = this.shots0 = 4 + ex; }
+    }
+  }
+  rest(d, t) { this.st = 'idle'; this.t = t * d.idle; this.cycle++; }
+  update(dt, g) {
+    const d = g.d, st = this.st, P = g.target(), home = (x, y, k) => { this.cx += (x - this.cx) * Math.min(1, dt * k); this.cy += (y - this.cy) * Math.min(1, dt * k); };
+    this.t -= dt; this.flash -= dt; this.flashCd -= dt; this.rumble -= dt;
+    if (this.phase === 3 && !this.dead && st !== 'trans' && st !== 'hot' && this.hp < this.max * 0.12) this.mood = 'panic';
+    if (st !== this._pst) { this._pst = st; this.t0 = Math.max(0.05, this.t); }       // how long this wind-up lasts: its animation runs 0..1
+    this.pillars(dt, g); this.heat = Math.max(0, this.heat - dt * 0.35);
+    const HY = GY - 150, hang = this.phase === 2;
+    if (this.phase === 3 && !this.dead) { if (Math.random() < dt * 5) puff(rand(-EXL, W + EXR), -EYT + 4, 1, Math.random() < 0.5 ? '#8b8876' : '#a9a695', 60, rand(5, 11), 900, 'chunk'); if (Math.random() < dt * 0.25) { g.shake = Math.max(g.shake, 4); g.sfx.play('rumble'); } }
+    const rest = () => { if (hang) home(VINEX, GY - 285 + Math.sin(g.t * 1.6) * 10, 5); else home(GENX, HY, 8); };
+    switch (st) {
+      case 'rise':            // drops into the yard from the temple roof
+        this.cy = Math.min(HY, this.cy + Math.max(60, (this.cy + 300) * 4.2) * dt);
+        if (this.cy >= HY) { this.cy = HY; if (!this.landed) { this.landed = true; g.sfx.play('slam'); g.shake = 15; g.vibrate(50); for (const s of [-1, 1]) puff(this.cx + s * 90, GY - 4, 8, '#cbb486', 280, 9, 700); this.t = 0.7; } if (this.t <= 0) { this.st = 'idle'; this.t = 0.9; g.sfx.play('roar'); } }
+        else this.t = 1;
+        break;
+      case 'idle': rest(); if (this.t <= 0) this.next(g); break;
+      // ---- rifle bursts along the floor or over your head ----
+      case 'aimUp': rest(); if (this.t <= 0) { this.st = 'fire'; this.t = 0; this.shots = d.hard ? 7 : g.diffName === 'easy' ? 5 : 6; } break;
+      case 'fire':
+        if (this.t <= 0) {
+          if (this.shots > 0) { this.shots--; this.t = 0.105 / d.spd; this.slug(g, this.cx - 205, this.laneY(), Math.PI, 760); g.sfx.play('rifle'); puff(this.cx - 200, this.laneY(), 1, '#ffd66b', 120, 6); if (this.shots <= 0) this.t = 0.2; }
+          else if (--this.vol > 0) { this.lane = Math.random() < 0.5 ? 'low' : 'high'; this.st = 'aimUp'; this.t = 0.62 * d.tel; }
+          else this.rest(d, 1.1);
+        }
+        break;
+      // ---- grenades: bite the pin, wind up, throw ----
+      case 'pinUp': rest(); if (this.t <= 0) { this.st = 'lob'; this.t = 0; } break;
+      case 'lob':
+        if (this.t <= 0) {
+          if (this.shots <= 0) { this.rest(d, 1.25); break; }
+          this.grenade(g, this.shots === this.shots0 || this.shots % 2 === 0 ? P.x : rand(40, 780), 1.0 / d.spd, 84); this.shots--; this.t = 0.52 / d.spd; g.sfx.play('swish');
+        }
+        break;
+      // ---- hanging from the vines ----
+      case 'bombUp': rest(); if (this.t <= 0) { this.st = 'swing'; this.t = 2.3 / d.spd; g.sfx.play('swish'); } break;
+      case 'swing': {         // swings right across and back, dropping bombs on the way out
+        const T = this.t0, u = clamp(1 - this.t / T, 0, 1), s = Math.sin(Math.PI * u), x1 = 20 - Math.min(150, g.ax[0]);
+        this.cx = VINEX + (x1 - VINEX) * s * s * (3 - 2 * s); this.cy = GY - 300 - 55 * Math.sin(Math.PI * Math.min(1, u * 2)) - 20 * s;
+        while (u < 0.5) { const bx = this.bombX - this.bombI * 236; if (bx < 20 - g.ax[0] || this.cx - 40 > bx) break; this.bombI++; const p = this.fx(g, 'bomb'); if (p) { p.x = bx; p.y = this.cy + 90; p.r = 20; p.rad = 74; g.sfx.play('spit'); } }
+        if (this.t <= 0) { this.cx = VINEX; this.rest(d, 1.0); }
+        break; }
+      case 'sweepUp': rest(); { const a = this.trackAim(g, this.vol % 2 === 0); if (this.t > 0.2) this.aim += (a - this.aim) * Math.min(1, dt * 12); } if (this.t <= 0) { this.st = 'sweep'; this.t = 0; this.shots = 3; } break;
+      case 'sweep':
+        if (this.t <= 0) {
+          if (this.shots > 0) { this.shots--; this.t = 0.085; const a = this.aim; this.slug(g, this.cx - 30 - Math.cos(a) * 158, this.cy + 20 - Math.sin(a) * 158, a + Math.PI, 720); g.sfx.play('rifle'); }
+          else if (--this.vol > 0) { this.st = 'sweepUp'; this.t = 0.6 * d.tel; }
+          else this.rest(d, 1.0);
+        }
+        break;
+      case 'poundUp':         // lets go of the vine and beats his chest
+        home(VINEX + 20, HY, 9); if (!this._dn && this.cy > HY - 12) { this._dn = true; g.shake = Math.max(g.shake, 8); g.sfx.play('thump'); for (const s of [-1, 1]) puff(this.cx + s * 90, GY - 4, 6, '#cbb486', 240, 8, 700); }
+        if (this.t <= 0) { this._dn = false; this.st = 'pound'; this.t = 0; } break;
+      case 'pound':
+        if (this.t <= 0) {
+          if (this.shots <= 0) { this.st = 'climb'; this.t = 0.7; break; }
+          this.shots--; this.t = 0.96; g.shake = 13; g.vibrate(40); g.sfx.play('slam'); puff(this.cx - 120, GY - 4, 9, '#a9a695', 320, 9, 900, 'chunk'); ring(this.cx - 120, GY - 10, '#e8c27a', 70);
+          const p = this.fx(g, 'rwave'); if (p) { p.x = this.cx - 150; p.y = GY - 26; p.r = 28; p.vx = -470 * d.spd; }
+        }
+        break;
+      case 'climb': home(VINEX, GY - 285, 6); if (this.t <= 0) this.rest(d, 0.8); break;
+      // ---- gatling gun and detonator ----
+      case 'spinUp': case 'fireUp': rest(); this.heat = Math.min(1, this.heat + dt * 0.9); if (this.t <= 0) { this.st = 'gat'; this.startSeg(g); } break;
+      case 'gatUp': this.heat = Math.min(1, this.heat + dt * 0.35); if (this.t <= 0) { this.st = 'gat'; this.startSeg(g); } break;
+      case 'gat':
+        this.heat = Math.min(1, this.heat + dt * 0.5); g.shake = Math.max(g.shake, 2.5);
+        if ((this.dropT -= dt) <= 0) { this.dropT = 0.085; this.slug(g, this.cx - 232, this.laneY() + rand(-4, 4), Math.PI, 840); g.sfx.play('rifle'); }
+        if (this.t <= 0) {
+          if (--this.shots > 0) { this.lane = this.storm ? (this.lane === 'low' ? 'high' : 'low') : Math.random() < 0.65 ? (this.lane === 'low' ? 'high' : 'low') : this.lane; this.st = 'gatUp'; this.t = 0.47 / d.spd; }
+          else { this.st = 'hot'; this.t = 2.5 * d.idle; this.mood = 'hurt'; this.storm = 0; this.heat = 1; }
+        }
+        break;
+      case 'hot':             // overheated: he pants while the barrels steam. Free hits!
+        rest(); this.heat = Math.max(0.3, this.heat); if (Math.random() < 0.4) puff(this.cx - 150 + rand(-60, 40), GY - 60, 1, 'rgba(240,240,235,0.7)', 60, 9, -160);
+        if (this.t <= 0) { this.mood = 'angry'; this.rest(d, 0.4); } break;
+      case 'detUp': rest(); if (this.t <= 0) { this.st = 'det'; this.t = 0.4; } break;
+      case 'det': if (this.t <= 0) { if (--this.shots > 0) { this.st = 'detUp'; this.t = 1.1 * d.tel; this.tiles(g, this.t); } else this.rest(d, 0.9); } break;
+      case 'rainUp':          // Hard: throws the whole belt up at once, then aims while it comes down
+        rest(); if (this.t <= 0) { const off = rand(640, 790); for (let i = 0; off - i * 214 > 10 - g.ax[0] && i < 7; i++) this.grenade(g, off - i * 214, 1.55, 62); g.sfx.play('swish'); this.vol = 2; this.st = 'sweepUp'; this.t = 2.0; } break;
+      case 'trans':
+        this.tt += dt; this.rumble = 0.05; this.p1 = this.p2 = 0; this.r1 = this.r2 = 0; this.h1 = 0.5; this.h2 = 0.8; this._dn = false;
+        if (this.to === 2) {     // beats the floor in anger, then jumps up into the vines
+          if (this.tt < 0.9) home(GENX, HY, 8); else home(VINEX, GY - 285, 5);
+          if (this.tt >= 2.0) { this.phase = 2; this.st = 'idle'; this.t = 0.6; this.cycle = 0; this.mood = 'angry'; }
+        } else {                 // the vines snap, the roof breaks open, he pulls a gatling gun out of the rubble
+          if (this.cy < HY) { this.cy = Math.min(HY, this.cy + (120 + this.tt * 1500) * dt); if (this.cy >= HY) { g.shake = 20; g.sfx.play('slam'); g.vibrate(60); for (const s of [-1, 1]) puff(this.cx + s * 90, GY - 4, 9, '#a9a695', 320, 11, 900, 'chunk'); } }
+          this.cx += (GENX - this.cx) * Math.min(1, dt * 2.5); this.wreck = clamp(this.tt / 1.8, 0, 1);
+          if (Math.random() < 0.3) { g.shake = Math.max(g.shake, 7); puff(rand(0, W), -EYT + 4, 2, '#a9a695', 90, 12, 1000, 'chunk'); }
+          if (this.tt >= 2.5) { this.phase = 3; this.st = 'idle'; this.t = 0.6; this.cycle = 0; this.mood = 'angry'; }
+        }
+        break;
+      case 'dead':
+        this.deadT += dt; this.boomT -= dt; this.rumble = 0.05; if (this.cy < HY) this.cy = Math.min(HY, this.cy + 900 * dt);
+        if (this.boomT <= 0 && this.deadT < 2.4) {
+          this.boomT = 0.13; const x = this.cx + rand(-110, 110), y = this.cy + rand(-130, 110);
+          puff(x, y, 6, Math.random() < 0.5 ? '#a9a695' : '#6bb05a', 320, 11, 700, 'chunk'); ring(x, y, '#ffe9a8', 44); g.sfx.play('bhit'); g.shake = Math.max(g.shake, 7);
+        }
+        if (this.deadT > 3.2 && !this.done) { this.done = true; g.onWin(); }
+        break;
+    }
+    this.orbX = this.cx - 120; this.orbY = this.cy - 110;
+  }
+  startSeg(g) {          // one block of gatling fire; in a Firestorm the high blocks light up the floor too
+    const hi = this.storm && this.lane === 'high'; this.t = hi ? 1.05 : 0.46; this.dropT = 0; if (hi) this.tiles(g, 1.0);
+  }
+  // ---- looks: every pose is worked out from the state and eased, so P1's and the guests' phones show the same show ----
+  pose(t) {
+    const st = this.st, k = clamp(1 - this.t / (this.t0 || 1), 0, 1), e = k * k * (3 - 2 * k), br = Math.sin(t * 2.2), hang = this.phase === 2;
+    // y: body dips, lean: body turn, g*: gun (spot, angle, 0 = on his back), f*: free hand, v: hand on the vine, jaw, hd: head turn
+    const o = { y:br * 2, lean:0, gx:-22, gy:34, ga:0.62, gun:1, fx:-92, fy:-16, hold:1, v:0, jaw:0.1, hd:0, hy:0, leg:0, prop:0 };
+    if (this.phase === 3) Object.assign(o, { gx:-30, gy:58, ga:0.2, hold:1 });
+    if (hang) Object.assign(o, { v:1, leg:1, gx:-20, gy:30, ga:0.35, hold:0, lean:Math.sin(t * 1.6) * 0.05 });
+    switch (st) {
+      case 'rise': Object.assign(o, this.cy < GY - 151 ? { gun:0, hold:0, fx:-120, fy:-130, leg:1, jaw:0.9, both:1 } : { y:26, gun:0, hold:0, fx:-80, fy:60, jaw:0.3, both:1 }); break;
+      case 'aimUp': case 'fire':
+        if (this.lane === 'low') Object.assign(o, { y:44, lean:-0.14, gx:-40, gy:118, ga:0, leg:2, hd:-0.1, jaw:0.15 }); else Object.assign(o, { y:-8, lean:0.04, gx:-40, gy:22, ga:0, hd:0.05, jaw:0.25 });
+        if (st === 'fire') { const s = Math.sin(t * 90); o.gx += 5 + s * 4; o.lean += 0.02; o.jaw = 0.6; } break;
+      case 'pinUp': Object.assign(o, { hold:0, ga:-0.5, gy:60, gx:10, prop:1 }, k < 0.45 ? { fx:-58, fy:-82, jaw:0.5, hd:0.05 } : { fx:40, fy:-188, lean:0.16, jaw:0.15 }); break;
+      case 'lob': { const q = this.t > 0.26 ? 1 : 0; Object.assign(o, { hold:0, ga:-0.5, gy:60, gx:10, jaw:0.6, prop:1 - q }, q ? { fx:-158, fy:-104, lean:-0.16 } : { fx:24, fy:-180, lean:0.12 }); break; }
+      case 'bombUp': Object.assign(o, { gun:0, prop:2, fx:-112, fy:40 - 60 * e, jaw:0.5 * e, lean:0.12 * e }); break;
+      case 'swing': { const u = clamp(k, 0, 1); Object.assign(o, { gun:0, prop:u < 0.5 ? 2 : 0, fx:-96, fy:72, lean:u < 0.5 ? 0.42 : -0.4, jaw:0.7 }); break; }
+      case 'sweepUp': case 'sweep': Object.assign(o, { gx:-30, gy:20, ga:this.aim, jaw:0.3, hd:clamp(this.aim * -0.25, -0.2, 0.2) }); if (st === 'sweep') { o.gx += Math.cos(this.aim) * (5 + Math.sin(t * 90) * 4); o.jaw = 0.6; } break;
+      case 'rainUp': Object.assign(o, { v:0, leg:1, hold:0, gun:0, prop:3, fx:-138, fy:-150 - 24 * e, both:1, jaw:0.8 }); break;
+      case 'poundUp': { const s = Math.sin(t * 22); Object.assign(o, { v:0, leg:k < 0.16 ? 1 : 0, gun:0, hold:0, y:10 + 5 * Math.abs(s), beat:k < 0.16 ? 0 : s, fx:-46, fy:-6, jaw:0.7 + 0.25 * Math.abs(s), lean:0.05 }); break; }
+      case 'pound': { const q = clamp(this.t / 0.96, 0, 1); Object.assign(o, { v:0, gun:0, hold:0, leg:0, both:1 }, q > 0.5 ? { y:44, fx:-120, fy:132, lean:-0.2, jaw:0.3 } : { y:6, fx:-70, fy:-170, lean:0.08, jaw:0.8 }); break; }
+      case 'climb': Object.assign(o, { v:1, leg:1, gun:0 }); break;
+      case 'spinUp': case 'gatUp': case 'gat': case 'fireUp':
+        Object.assign(o, { hold:1, ga:0, jaw:st === 'gat' ? 0.75 : 0.35 }, this.lane === 'low' ? { y:40, gx:-52, gy:118, lean:-0.1, leg:2 } : { y:-6, gx:-52, gy:22, lean:0.03 });
+        if (st === 'gat') { o.gx += 4 + Math.sin(t * 80) * 4; } if (st === 'fireUp') Object.assign(o, { hold:0, prop:4, fx:-146, fy:-150 }); break;
+      case 'hot': Object.assign(o, { y:30 + Math.sin(t * 7) * 5, lean:-0.1, gx:-58, gy:112, ga:-0.16, jaw:0.85, hd:-0.22, hy:14, hold:0, fx:-118, fy:96 }); break;
+      case 'detUp': Object.assign(o, { hold:0, gx:-10, gy:106, ga:-0.1, prop:4, fx:-146, fy:-142 - 14 * e, jaw:0.3 + 0.4 * e, lean:0.05 }); break;
+      case 'det': Object.assign(o, { hold:0, gx:-10, gy:106, ga:-0.1, prop:5, fx:-142, fy:-128, jaw:0.95, lean:-0.04 }); break;
+      case 'trans': if (this.to === 2) Object.assign(o, this.tt < 0.9 ? { gun:0, hold:0, both:1, fx:-100, fy:(Math.sin(t * 20) > 0 ? 120 : -60), y:20, jaw:0.95, v:0, leg:0 } : { gun:0, v:1, leg:1, jaw:0.4 });
+        else Object.assign(o, this.cy < GY - 152 ? { gun:0, v:0, hold:0, both:1, fx:-120, fy:-150, leg:1, jaw:0.95, lean:0.1 } : this.tt < 1.5 ? { gun:0, v:0, leg:0, hold:0, both:1, fx:-70, fy:130, y:46, jaw:0.3, hd:-0.15 } : { v:0, leg:0, hold:1, gx:-40, gy:20, ga:0.5, jaw:0.95, y:-6 }); break;
+      case 'dead': { const q = clamp(this.deadT / 0.9, 0, 1); Object.assign(o, { v:0, leg:0, gun:0, hold:0, both:1, y:20 + 56 * q, lean:0.34 * q, fx:-124, fy:40 + 76 * q, jaw:0.9, hd:0.3 * q, hy:10 }); break; }
+    }
+    const P = this._P || (this._P = Object.assign({}, o)), dt = clamp(t - (this._lt || 0), 0, 0.05); this._lt = t;
+    const fast = st === 'lob' || st === 'pound' || st === 'det' ? 22 : 11, m = Math.min(1, dt * fast);
+    for (const q of ['y', 'lean', 'gx', 'gy', 'ga', 'fx', 'fy', 'v', 'jaw', 'hd', 'hy']) P[q] += (o[q] - P[q]) * m;
+    P.gun = o.gun; P.hold = o.hold; P.leg = o.leg; P.prop = o.prop; P.both = o.both || 0; P.beat = o.beat || 0; return P;
+  }
+  draw(g, t) {
+    this.drawPillars(t);
+    if (this.st === 'hidden') return;
+    const hang = this.phase === 2, p = this.pose(t), sh = this.rumble > 0 ? Math.sin(t * 70) * 2.5 : 0;
+    if (hang || this.st === 'trans') {         // the vine he hangs from
+      const hx = this.cx + 46, hy = this.cy - 176, a = p.v; if (a > 0.05) { X.globalAlpha = Math.min(1, a * 1.5); X.beginPath(); X.moveTo(hx + (VINEX - this.cx) * 0.55, -EYT - 30); X.quadraticCurveTo(hx + 12, hy - 140, hx, hy + 120); X.lineWidth = 17; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 10; X.strokeStyle = '#4f8a45'; X.stroke();
+        for (let i = 0; i < 4; i++) { X.save(); X.translate(hx + 4, hy + 40 + i * 24 - (i > 1 ? 190 : 0)); X.rotate(i % 2 ? 0.6 : 2.5); X.beginPath(); X.ellipse(18, 0, 15, 7, 0, 0, TAU); fs('#6bb05a', 3); X.restore(); } X.globalAlpha = 1; }
+    }
+    const air = GY - 150 - this.cy; X.fillStyle = 'rgba(20,16,24,' + clamp(0.34 - air * 0.0007, 0.1, 0.34) + ')'; X.beginPath(); X.ellipse(this.cx, GY + 6, 130 - clamp(air * 0.16, 0, 60), 15, 0, 0, TAU); X.fill();
+    X.save(); X.translate(this.cx + sh, this.cy); this.paint(p, t, g); X.restore();
+    this.tells(g, t);
+    if (this.dead) { const q = clamp(this.deadT, 0, 1); for (let i = 0; i < 4; i++) { const a = t * 3 + i * TAU / 4; X.save(); X.translate(this.cx - 10 + Math.cos(a) * 74, this.cy - 92 + Math.sin(a) * 20); X.scale(q, q); X.beginPath(); for (let j = 0; j < 10; j++) { const b = j * Math.PI / 5 - 1.57, r = j % 2 ? 6 : 14; X.lineTo(Math.cos(b) * r, Math.sin(b) * r); } X.closePath(); fs(C.gold, 3); X.restore(); } }
+  }
+  paint(p, t, g) {
+    const hit = this.flash > 0, F = hit ? '#9fb8b0' : '#4b6268', F2 = hit ? '#c3d6cc' : '#64808a', SK = hit ? '#fff0d8' : '#c99f78', ST = hit ? '#f0eee0' : '#a9a695', MO = '#6bb05a', ink = C.ink, wk = this.wreck;
+    const arm = (sx, sy, hx, hy, bend, w) => { const mx = (sx + hx) / 2, my = (sy + hy) / 2, dx = hx - sx, dy = hy - sy, l = Math.hypot(dx, dy) || 1, b = bend * Math.max(14, 62 - l * 0.26); limb(sx, sy, mx - dy / l * b, my + dx / l * b, hx, hy, w, F); };
+    const fist = (x, y, r) => { blob(x, y, r, r * 0.92, 0.03, 4, 12); fs(F, 5); X.beginPath(); X.arc(x - r * 0.15, y + r * 0.1, r * 0.55, 0.3, 2.9); X.lineWidth = 3; X.strokeStyle = ink; X.stroke(); X.beginPath(); X.moveTo(x - r * 0.45, y - r * 0.4); X.lineTo(x - r * 0.35, y + r * 0.15); X.moveTo(x, y - r * 0.5); X.lineTo(x + r * 0.05, y + r * 0.1); X.stroke(); };
+    // legs
+    const foot = (x, y, a) => { X.save(); X.translate(x, y); X.rotate(a); X.beginPath(); X.ellipse(-10, 0, 42, 17, 0, 0, TAU); fs(SK, 5); X.beginPath(); for (const q of [-38, -26, -14]) { X.moveTo(q, -6); X.lineTo(q - 2, 8); } X.lineWidth = 3; X.strokeStyle = ink; X.stroke(); X.restore(); };
+    if (p.leg === 1) { const s = Math.sin(t * 2.4) * 8; limb(44, 76 + p.y, 66, 130, 34 + s, 164, 46, F); foot(28 + s, 172, 0.35); limb(-44, 78 + p.y, -74, 124, -56 + s, 156, 46, F); foot(-62 + s, 166, 0.25); }
+    else if (p.leg === 2) { limb(50, 70 + p.y, 96, 120, 62, 134, 50, F); foot(60, 138, 0); limb(-34, 74 + p.y, -104, 78 + p.y * 0.4, -72, 134, 50, F); foot(-82, 138, 0); }
+    else { limb(46, 70 + p.y, 82, 104, 58, 132, 50, F); foot(54, 138, 0); limb(-46, 72 + p.y, -82, 104, -60, 132, 50, F); foot(-66, 138, 0); }
+    X.save(); X.translate(0, p.y); X.rotate(p.lean);
+    const S1 = [-80, -48], S2 = [80, -48], ca = Math.cos(p.ga), sa = Math.sin(p.ga), rot = (x, y) => [p.gx + x * ca - y * sa, p.gy + x * sa + y * ca - p.y];
+    // the gun waits on his back when his hands are busy
+    if (!p.gun && this.phase < 3 && !this.dead) { X.save(); X.translate(64, -54); X.rotate(1.05); X.scale(0.92, 0.92); this.rifle(0, t); X.restore(); }
+    // far arm
+    const beat = p.beat;
+    if (p.v > 0.5) { arm(S2[0], S2[1], 46, -176, -0.7, 44); }
+    else if (p.both) arm(S2[0], S2[1], -p.fx * 0.8, p.fy - p.y * 0.6, p.fy < 0 ? -0.9 : 0.9, 44);
+    // body: barrel chest, stone shoulder plates, two crossed ammo belts
+    blob(0, 8, 98, 104, 0.015, 2, 20); fs(F, 6.5);
+    for (let i = 0; i < 7; i++) { const a = 0.25 + i * 0.42; X.beginPath(); X.moveTo(Math.cos(a) * 92, 8 + Math.sin(a) * 99); X.lineTo(Math.cos(a) * 104, 14 + Math.sin(a) * 112); X.lineTo(Math.cos(a + 0.12) * 92, 8 + Math.sin(a + 0.12) * 99); X.closePath(); fs(F, 4); }
+    X.beginPath(); X.ellipse(-18, 30, 62, 66, 0, 0, TAU); X.fillStyle = F2; X.fill(); X.beginPath(); X.arc(-40, -2, 26, 0.4, 2.4); X.moveTo(26, 10); X.arc(6, -2, 26, 0.7, 2.7); X.lineWidth = 3.5; X.strokeStyle = 'rgba(28,16,24,0.5)'; X.stroke();
+    X.save(); blob(0, 8, 95, 101, 0.015, 2, 20); X.clip();
+    for (const s of [-1, 1]) { X.save(); X.rotate(s * 0.72); rr(-130, -15 + s * 3, 260, 30, 4); fs('#7a4a2e', 4.5); for (let i = -7; i < 8; i++) { rr(i * 17 - 5.5, -11 + s * 3, 11, 22, 4); fs(i % 2 ? '#e9b84a' : '#f7d77a', 2.5); } X.restore(); }
+    X.restore();
+    X.save(); X.translate(-8, 12); circ(0, 0, 21); fs(ST, 4.5); drumShape(16, 0); X.restore();                       // belt buckle: a little stone drum
+    for (const [x, y, rx, ry] of [[56, 44, 26, 13], [-62, 74, 20, 10], [72, -8, 15, 9]]) { blob(x, y, rx, ry, 0.1, x, 10); fs(MO, 3); }
+    for (const s of [1, -1]) { X.save(); X.translate(s * 80, -70); X.rotate(s * 0.3); for (let i = -2; i < 3; i++) { X.beginPath(); X.moveTo(i * 13 - 6, 8); X.lineTo(i * 13, 30 + (i % 2) * 5 + Math.sin(t * 3 + i) * 2); X.lineTo(i * 13 + 6, 8); X.closePath(); fs(MO, 3); } rr(-37, -14, 74, 26, 9); fs(ST, 5); X.beginPath(); X.moveTo(-20, -2); X.lineTo(-10, -8); X.lineTo(0, -2); X.lineTo(10, -8); X.lineTo(20, -2); X.lineWidth = 3.5; X.strokeStyle = ink; X.stroke(); X.restore(); }
+    // head
+    this.head(p, t, SK, ST, F);
+    // gun and arms in front
+    if (p.gun) {
+      X.save(); X.translate(p.gx, p.gy - p.y); X.rotate(p.ga); if (this.phase < 3 && !(this.st === 'trans' && this.to === 3)) this.rifle(this.st === 'fire' || this.st === 'sweep' ? 1 : 0, t); else this.gatling(t); X.restore();
+      const gr = rot(8, 18); arm(S2[0] - 8, S2[1] + 16, gr[0], gr[1], -1.1, 42); fist(gr[0], gr[1], 23);
+    } else if (p.v <= 0.5 && !p.both && !beat) { arm(S2[0], S2[1], 88, 66, -0.8, 42); fist(88, 70, 25); }
+    if (beat) { const a = Math.max(0, beat) * 34, b = Math.max(0, -beat) * 34; arm(S1[0], S1[1], -44 - a, -2 - a * 0.5, 1.2, 44); fist(-44 - a, -2 - a * 0.5, 28); arm(S2[0], S2[1], 30 + b, 2 - b * 0.5, -1.2, 44); fist(30 + b, 2 - b * 0.5, 28); }
+    else if (p.hold && p.gun) { const h = this.phase === 3 ? rot(-20, -46) : rot(-66, 6); arm(S1[0], S1[1], h[0], h[1], 1.1, 44); fist(h[0], h[1], 24); }
+    else {
+      const fx = p.fx, fy = p.fy - p.y; if (p.both) fist(-fx * 0.8, fy + p.y * 0.4, 26);
+      if (p.prop) this.prop(p.prop, fx, fy, t);
+      arm(S1[0], S1[1], fx, fy, fx > -40 && fy < -60 ? -1 : 0.8, 44); fist(fx, fy, 26);
+      if (p.prop === 3) this.prop(3, -fx * 0.8, fy, t);
+    }
+    if (p.v > 0.5) fist(46, -176, 26);
+    X.restore();
+  }
+  head(p, t, SK, ST, F) {
+    const ko = this.mood === 'ko', hurt = this.mood === 'hurt', hot = this.st === 'hot', wk = this.phase >= 3 || (this.st === 'trans' && this.to === 3) ? 1 : 0, MO = '#6bb05a';
+    X.save(); X.translate(-34, -116 + p.hy); X.rotate(p.hd);
+    for (let i = 0; i < 6; i++) { X.save(); X.translate(22, -34); X.rotate(-0.35 + i * 0.3 + Math.sin(t * 2.6 + i) * 0.05 - p.lean); X.beginPath(); X.moveTo(-7, 0); X.quadraticCurveTo(-17, -44, 0, -82 + Math.abs(i - 2) * 9); X.quadraticCurveTo(17, -44, 7, 0); X.closePath(); fs(i % 2 ? '#e8742a' : '#d8433a', 4); X.restore(); }      // a general's plume of red leaves
+    circ(44, 4, 17); fs(SK, 5); circ(44, 4, 8); X.fillStyle = 'rgba(28,16,24,0.35)'; X.fill();                                   // ear
+    blob(0, 0, 57, 53, 0.015, 6, 18); fs(F, 6);
+    X.beginPath(); X.ellipse(-16, 6, 42, 36, 0, 0, TAU); fs(SK, 0);
+    // open eye (the far one stays behind the mask until it breaks)
+    const tx = clamp(((this._tx || 400) - this.cx) / 900, -1, 0.2), pup = (x, y, r) => { if (ko) { X.lineWidth = 5; X.strokeStyle = C.ink; X.beginPath(); X.moveTo(x - 8, y - 8); X.lineTo(x + 8, y + 8); X.moveTo(x + 8, y - 8); X.lineTo(x - 8, y + 8); X.stroke(); return; } X.beginPath(); X.ellipse(x, y, r, r * (hurt ? 0.6 : 0.95), 0, 0, TAU); fs(wk ? '#ffe4a8' : '#fff6e0', 3.5); circ(x + tx * 5 - 1, y + 2, r * 0.42); X.fillStyle = wk ? '#d8433a' : C.ink; X.fill(); };
+    pup(-42, -6, 12); X.beginPath(); X.moveTo(-60, -22 + (hurt ? -4 : 0)); X.lineTo(-27, -13 + (hurt ? -8 : 0)); X.lineWidth = 9; X.strokeStyle = C.ink; X.stroke();
+    // half a stone mask, cracked, with a burning eye
+    if (wk) pup(2, -8, 11);
+    X.beginPath(); if (!wk) { X.moveTo(-22, -52); X.lineTo(34, -48); X.lineTo(50, -18); X.lineTo(44, 24); X.lineTo(14, 34); X.lineTo(-14, 22); X.lineTo(-20, -8); X.lineTo(-27, -24); } else { X.moveTo(12, -52); X.lineTo(36, -47); X.lineTo(50, -18); X.lineTo(44, 24); X.lineTo(24, 30); X.lineTo(30, 12); X.lineTo(18, 2); X.lineTo(26, -16); X.lineTo(14, -30); } X.closePath(); fs(ST, 5);
+    X.lineWidth = 3; X.strokeStyle = 'rgba(28,16,24,0.55)';
+    if (!wk) { X.beginPath(); X.moveTo(-12, -40); X.lineTo(0, -32); X.lineTo(12, -40); X.lineTo(24, -32); X.moveTo(32, -20); X.lineTo(26, -4); X.lineTo(34, 8); X.stroke(); if (this.phase > 1) { X.strokeStyle = C.ink; X.beginPath(); X.moveTo(2, -52); X.lineTo(8, -36); X.lineTo(0, -24); X.moveTo(44, 4); X.lineTo(30, 14); X.lineTo(22, 30); X.stroke(); }
+      X.beginPath(); X.moveTo(-14, -16); X.lineTo(20, -12); X.lineTo(16, 4); X.lineTo(-8, 2); X.closePath(); fs('#2a1a2e', 4);
+      if (!ko) { const gl = 0.75 + 0.25 * Math.sin(t * 7); circ(2 + tx * 6, -5, 5.5); X.fillStyle = 'rgba(255,170,60,' + gl + ')'; X.fill(); circ(2 + tx * 6, -5, 2.5); X.fillStyle = '#fff6c8'; X.fill(); } }
+    blob(30, -46, 16, 7, 0.1, 8, 9); fs(MO, 3);
+    // nose, mouth, and the mossy jaw that gave him his name
+    const jw = p.jaw * 30; X.beginPath(); X.ellipse(-30, 34 + jw * 0.3, 46, 26 + jw * 0.45, 0.06, 0, TAU); fs(SK, 5);
+    X.fillStyle = C.ink; for (const q of [-42, -28]) { X.beginPath(); X.ellipse(q, 17, 4.5, 3.2, 0.3, 0, TAU); X.fill(); }
+    if (p.jaw > 0.22) { X.beginPath(); X.moveTo(-64, 30); X.quadraticCurveTo(-30, 24, 4, 30); X.quadraticCurveTo(-2, 36 + jw * 1.25, -30, 38 + jw * 1.25); X.quadraticCurveTo(-60, 36 + jw * 1.25, -64, 30); X.closePath(); fs('#5a1020', 4); X.fillStyle = '#fff6e0'; for (const q of [-56, -10]) { X.beginPath(); X.moveTo(q, 28); X.lineTo(q + 5, 42); X.lineTo(q + 11, 28); X.closePath(); fs('#fff6e0', 2.5); }
+      if (hot || ko) { X.beginPath(); X.ellipse(-44, 46 + jw + Math.sin(t * 9) * 4, 11, 20, 0.2, 0, TAU); fs('#e8707a', 3.5); } }
+    else { X.beginPath(); X.moveTo(-62, 36); X.quadraticCurveTo(-34, 28, 0, 37); X.lineWidth = 4.5; X.strokeStyle = C.ink; X.stroke(); }
+    const by = 50 + jw * 0.95; X.beginPath(); X.moveTo(-80, by - 20); for (let i = 0; i <= 6; i++) { const x = -74 + i * 15, s = Math.sin(t * 2.4 + i) * 2; X.quadraticCurveTo(x - 4 + s, by + 46 + (i % 2) * 13 - Math.abs(i - 3) * 8, x + 6, by + 10); } X.lineTo(18, by - 20); X.quadraticCurveTo(-30, by + 6, -80, by - 20); X.closePath(); fs(MO, 5);
+    X.fillStyle = '#9ad077'; for (const [q, r] of [[-54, 4], [-30, 5], [-8, 4]]) { circ(q, by + 5, r); X.fill(); }
+    if (hot) for (let i = 0; i < 3; i++) { const q = (t * 1.4 + i / 3) % 1; X.globalAlpha = 1 - q; X.beginPath(); X.ellipse(-70 - q * 26, -30 + i * 14 + q * 30, 5, 8, 0.5, 0, TAU); fs('#bfeaf5', 2.5); X.globalAlpha = 1; }
+    X.restore();
+  }
+  rifle(fire, t) {       // his rifle: wooden stock, curved magazine, vines and a lucky coconut. Grip at 0,0, barrel to the left
+    const M = '#4a4754', W1 = '#b5763c', ink = C.ink;
+    X.beginPath(); X.moveTo(18, -10); X.lineTo(96, -4); X.lineTo(98, 30); X.lineTo(76, 28); X.lineTo(22, 10); X.closePath(); fs(W1, 4.5); X.beginPath(); X.moveTo(34, 0); X.lineTo(84, 8); X.lineWidth = 2.5; X.strokeStyle = 'rgba(28,16,24,0.4)'; X.stroke();
+    X.beginPath(); X.moveTo(-38, 6); X.lineTo(-14, 6); X.quadraticCurveTo(-18, 36, -42, 66); X.lineTo(-66, 52); X.quadraticCurveTo(-42, 32, -38, 6); X.closePath(); fs('#5d5a68', 4.5); X.beginPath(); for (const q of [[-34, 22, -17, 26], [-42, 38, -26, 44]]) { X.moveTo(q[0], q[1]); X.lineTo(q[2], q[3]); } X.lineWidth = 2.5; X.strokeStyle = ink; X.stroke();
+    rr(-166, -7, 82, 8, 3); fs(M, 3.5); rr(-96, -19, 52, 8, 3); fs(M, 3); rr(-100, -11, 52, 19, 5); fs(W1, 4); X.beginPath(); X.moveTo(-148, -6); X.lineTo(-143, -24); X.lineTo(-136, -6); X.closePath(); fs(M, 3); rr(-178, -10, 17, 14, 4); fs('#6b6878', 3.5);
+    rr(-50, -17, 76, 26, 5); fs(M, 4.5); rr(-36, -12, 34, 8, 3); X.fillStyle = '#2b2833'; X.fill(); X.beginPath(); X.moveTo(4, 8); X.lineTo(18, 8); X.lineTo(24, 36); X.lineTo(9, 36); X.closePath(); fs(W1, 3.5);
+    for (const q of [-88, -72, 44]) { X.beginPath(); X.ellipse(q, q > 0 ? 8 : -1, 5, 14, 0.3, 0, TAU); X.lineWidth = 6; X.strokeStyle = ink; X.stroke(); X.lineWidth = 3; X.strokeStyle = '#6bb05a'; X.stroke(); }
+    X.beginPath(); X.moveTo(70, 26); X.lineTo(70, 44 + Math.sin(t * 5) * 2); X.lineWidth = 3; X.strokeStyle = ink; X.stroke(); circ(70, 52 + Math.sin(t * 5) * 2, 9); fs('#7a4a30', 3);
+    if (fire && Math.sin(t * 90) > -0.2) this.muzzle(-184, -3, 1, t);
+  }
+  muzzle(x, y, s, t) { X.save(); X.translate(x, y); X.scale(s, s); X.beginPath(); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + t * 3, r = i % 2 ? 11 : 30 + Math.sin(t * 60 + i) * 7; X.lineTo(Math.cos(a) * r * 1.2 - 8, Math.sin(a) * r * 0.85); } X.closePath(); fs('#ffb04a', 3); circ(-6, 0, 10); X.fillStyle = '#fffbe0'; X.fill(); X.restore(); }
+  gatling(t) {           // a hand-cranked gatling gun built round a stone drum, barrels glowing as it heats up
+    const h = clamp(this.heat, 0, 1), on = this.st === 'gat', spin = (this._sp = (this._sp || 0) + (on ? 0.5 : this.st === 'spinUp' || this.st === 'fireUp' ? 0.06 + 0.4 * clamp(1 - this.t / this.t0, 0, 1) : this.st === 'gatUp' ? 0.4 : 0.015));
+    const mix = (a, b) => Math.round(a + (b - a) * h), bc = 'rgb(' + mix(100, 255) + ',' + mix(96, 106) + ',' + mix(112, 50) + ')', bd = 'rgb(' + mix(66, 200) + ',' + mix(62, 60) + ',' + mix(76, 40) + ')';
+    if (h > 0.25) { const gl = superGlow('#ff9a4a'), r = 90 * h; X.globalAlpha = h * 0.8; X.drawImage(gl, -150 - r, -4 - r, r * 2, r * 2); X.globalAlpha = 1; }
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < 6; i++) { const a = spin + i * TAU / 6, z = Math.cos(a); if ((z > 0) !== !!pass) continue; const y = Math.sin(a) * 15 - 2; rr(-200, y - 5, 150, 10, 3); fs(z > 0 ? bc : bd, 3); }
+    for (const q of [-196, -120]) { rr(q, -23, 14, 42, 4); fs('#8b6b3a', 4); }
+    X.save(); X.translate(-34, -2); drumShape(36, on ? 0.5 + 0.5 * Math.sin(t * 40) : 0); X.restore();
+    rr(-10, -20, 62, 34, 7); fs('#5d5a68', 4.5); rr(2, 8, 15, 30, 4); fs('#b5763c', 3.5); rr(-44, -56, 48, 12, 5); fs('#b5763c', 4); rr(-26, -48, 9, 16, 2); fs('#5d5a68', 3);
+    X.save(); X.translate(54, -4); X.rotate(-spin * 0.7); rr(-3, -3, 8, 28, 3); fs('#8b6b3a', 3); circ(1, 26, 8); fs('#d8433a', 3.5); X.restore();                  // the crank
+    X.beginPath(); X.moveTo(10, 14); X.quadraticCurveTo(28, 66, 74, 62); X.lineWidth = 20; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 14; X.strokeStyle = '#7a4a2e'; X.stroke(); X.setLineDash([6, 6]); X.lineWidth = 11; X.strokeStyle = '#f7d77a'; X.stroke(); X.setLineDash([]);      // ammo belt
+    if (on && Math.sin(t * 80) > -0.3) this.muzzle(-206, -2, 1.25, t);
+    if (this.st === 'hot') for (let i = 0; i < 5; i++) { const q = (t * 0.9 + i / 5) % 1; circ(-190 + i * 26 + Math.sin(q * 7 + i) * 8, -24 - q * 96, 8 + q * 17); X.fillStyle = 'rgba(240,240,235,' + 0.6 * (1 - q) + ')'; X.fill(); }
+  }
+  prop(k, x, y, t) {     // what the free hand holds: 1 grenade, 2 bomb with a lit fuse, 3 a belt of grenades, 4 detonator, 5 detonator pressed
+    X.save(); X.translate(x, y);
+    if (k === 1) { X.translate(-6, -30); grenShape(1.25, 0); }
+    else if (k === 2) { X.translate(-4, 44); bombShape(30, t); }
+    else if (k === 3) { for (let i = 0; i < 4; i++) { X.save(); X.translate((i - 1.5) * 24, -34 + Math.sin(t * 20 + i) * 3 + Math.abs(i - 1.5) * 7); X.rotate((i - 1.5) * 0.2); grenShape(1, 0); X.restore(); } }
+    else { rr(-26, -44, 52, 34, 6); fs('#d8433a', 4.5); rr(-20, -38, 40, 9, 3); X.fillStyle = '#f2803a'; X.fill(); const up = k === 4 ? 22 : 5; rr(-3, -44 - up, 7, up + 2, 2); fs('#5d5a68', 3); rr(-21, -54 - up, 43, 12, 4); fs('#b5763c', 4);
+      if (k === 4) { const b = Math.sin(t * (14 + 26 * clamp(1 - this.t / this.t0, 0, 1))) > 0; circ(15, -22, 6); fs(b ? '#ffe08a' : '#5a1020', 2.5); } }
+    X.restore();
+  }
+  drawPillars(t) {
+    for (let i = 0; i < 2; i++) {
+      const hp = i ? this.p2 : this.p1, r = i ? this.r2 : this.r1, x = PILX[i];
+      blob(x, GY + 2, 46, 9, 0.08, i + 3, 12); fs('#77735f', 4);                                   // the slot it comes out of
+      if (hp <= 0) { for (const [q, s] of [[-26, 13], [4, 16], [28, 11]]) { blob(x + q, GY - s * 0.5, s, s * 0.75, 0.1, q, 8); fs('#a19e8d', 3.5); } const soon = i ? this.h2 : this.h1; if (soon < 0.8 && soon > 0 && !this.dead) { X.fillStyle = 'rgba(190,186,168,0.8)'; for (let j = 0; j < 5; j++) { const q = (t * 3 + j / 5) % 1; circ(x + (j - 2) * 18, GY - 6 - q * 26, 5 * (1 - q) + 1); X.fill(); } } continue; }
+      const e = r * r * (3 - 2 * r), top = GY - PILH * e, cr = 1 - hp / 14, sx = this._ph && this._ph[i] > hp ? 3 : 0;
+      (this._ph || (this._ph = [0, 0]))[i] = hp;
+      X.save(); X.beginPath(); X.rect(x - 60, top - 40, 120, GY + 4 - top + 40); X.clip(); X.translate(x + sx, top);
+      rr(-26, 12, 52, PILH + 20, 4); fs('#a19e8d', 5); X.strokeStyle = 'rgba(28,16,24,0.35)'; X.lineWidth = 3; for (const q of [52, 98, 144]) { X.beginPath(); X.moveTo(-25, q); X.lineTo(25, q); X.stroke(); }
+      rr(-36, -2, 72, 22, 5); fs('#bdbaa8', 5); X.save(); X.translate(0, 75); drumShape(17, 0); X.restore();
+      blob(-20, -2, 20, 8, 0.1, i, 9); fs('#6bb05a', 3); blob(18, 130, 12, 6, 0.1, i + 4, 8); fs('#6bb05a', 2.5);
+      if (cr > 0.2) { X.strokeStyle = C.ink; X.lineWidth = 3.5; X.beginPath(); X.moveTo(24, 30); X.lineTo(6, 44); X.lineTo(12, 60); if (cr > 0.45) { X.moveTo(25, 110); X.lineTo(4, 118); X.lineTo(-8, 140); X.lineTo(4, 162); } if (cr > 0.7) { X.moveTo(-24, 44); X.lineTo(-6, 92); X.lineTo(-18, 118); X.moveTo(20, 168); X.lineTo(-10, 184); } X.stroke(); }
+      X.restore();
+    }
+  }
+  tells(g, t) {          // wind-up cues in the yard (the old red signs only come back with Extra warnings)
+    const st = this.st, k = clamp(1 - this.t / (this.t0 || 1), 0, 1), e = Math.min(1, k * 2.5), me = g.me && g.me(); if (me) this._tx = me.x;
+    const lane = (x0, y, a, col) => { X.strokeStyle = col; X.lineCap = 'round'; X.lineWidth = 4; for (let i = 0; i < 9; i++) { const q = (t * 1.6 + i / 9) % 1, x = x0 - q * (x0 + EXL); X.globalAlpha = a * (1 - q * 0.55); X.beginPath(); X.moveTo(x, y + Math.sin(i * 7) * 9); X.lineTo(x - 40, y + Math.sin(i * 7) * 9); X.stroke(); } X.globalAlpha = 1; X.lineCap = 'butt'; };
+    if (st === 'aimUp' || st === 'gatUp' || st === 'spinUp' || st === 'fireUp') {       // dust blown down the line he is aiming along, and a glint on the muzzle
+      const y = this.laneY(), x = this.cx - (this.phase === 3 ? 240 : 212); lane(x, y, 0.75 * e, '#ffe9b0');
+      const r = 13 + 9 * k + Math.sin(t * 30) * 3; X.fillStyle = '#fff6c8'; X.beginPath(); for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4 + t * 2, q = j % 2 ? r * 0.3 : r; X.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } X.closePath(); X.globalAlpha = e; X.fill(); X.globalAlpha = 1;
+    } else if (st === 'sweepUp') {     // the line the barrel points along
+      const a = this.aim, x = this.cx - 30 - Math.cos(a) * 176, y = this.cy + 20 - Math.sin(a) * 176, lock = this.t < 0.2, L = Math.sin(a) < -0.05 ? Math.min(1300, (GY - y) / -Math.sin(a)) : 1300;
+      X.strokeStyle = lock ? '#fff6c8' : 'rgba(255,233,176,0.75)'; X.lineWidth = lock ? 5 : 3.5; X.setLineDash([12, 16]); X.lineDashOffset = -t * 160; X.beginPath(); X.moveTo(x, y); X.lineTo(x - Math.cos(a) * L, y - Math.sin(a) * L); X.stroke(); X.setLineDash([]); X.lineDashOffset = 0;
+    } else if (st === 'poundUp' && k > 0.16) {      // sound rings off his chest, pebbles hopping on the floor
+      X.lineWidth = 5; for (let i = 0; i < 2; i++) { const q = (t * 2.6 + i / 2) % 1; X.strokeStyle = 'rgba(255,233,176,' + 0.7 * (1 - q) + ')'; circ(this.cx - 10, this.cy + 10, 60 + q * 120); X.stroke(); }
+      for (let i = 0; i < 9; i++) { const q = Math.abs(Math.sin(t * 9 + i * 1.3)); circ(this.cx - 190 - i * 74, GY - 6 - q * 20 * e, 4 + i % 3); fs('#a9a695', 2.5); }
+    }
+  }
+}
+function grenShape(s, blink) {   // a pineapple-skinned stone grenade (drawn around 0,0)
+  X.save(); X.scale(s, s); rr(-5, -24, 10, 9, 2); fs('#5d5a68', 3); X.beginPath(); X.moveTo(4, -22); X.quadraticCurveTo(18, -20, 15, -4); X.lineWidth = 6; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 3; X.strokeStyle = '#a9a695'; X.stroke();
+  X.beginPath(); X.ellipse(0, 0, 14, 17, 0, 0, TAU); fs(blink === 2 ? C.gold : blink === 1 ? '#ff6a4a' : '#5f8a48', 4); X.beginPath(); for (const q of [-6, 4]) { X.moveTo(-12, q); X.lineTo(12, q + 3); } for (const q of [-5, 5]) { X.moveTo(q, -15); X.lineTo(q, 15); } X.lineWidth = 2; X.strokeStyle = 'rgba(28,16,24,0.55)'; X.stroke(); X.restore();
+}
+function bombShape(r, t) {       // a round clay bomb with a skull-free leaf seal and a hissing fuse (drawn around 0,0)
+  X.beginPath(); X.moveTo(r * 0.2, -r * 0.9); X.quadraticCurveTo(r * 0.5, -r * 1.6, r * 0.95, -r * 1.35); X.lineWidth = 7; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 3.5; X.strokeStyle = '#e8c27a'; X.stroke();
+  circ(0, 0, r); fs('#3d3a48', 5); rr(-r * 0.35, -r * 1.12, r * 0.75, r * 0.34, 3); fs('#5d5a68', 3.5); circ(-r * 0.35, -r * 0.35, r * 0.2); X.fillStyle = 'rgba(255,255,255,0.5)'; X.fill();
+  X.beginPath(); X.ellipse(r * 0.1, r * 0.18, r * 0.42, r * 0.24, -0.6, 0, TAU); X.fillStyle = '#e8742a'; X.fill();
+  const fx = r * 0.95, fy = -r * 1.35, s = 9 + Math.sin(t * 40) * 4; X.beginPath(); for (let j = 0; j < 10; j++) { const a = j * Math.PI / 5 + t * 9, q = j % 2 ? s * 0.4 : s; X.lineTo(fx + Math.cos(a) * q, fy + Math.sin(a) * q); } X.closePath(); fs('#ffe08a', 2);
+}
+
+// ---------------------------------------------------------------------
 //  Pre-rendered background layers (drawn once, cheap every frame)
 // ---------------------------------------------------------------------
 function layer(w, h, k, fn) {
@@ -3549,6 +4009,77 @@ function buildSea(k) {       // Sunken Bay backgrounds, built only when that lev
 const WHEEL = [{ k:'c1', n:1, col:'#f7c95a' }, { k:'gun', col:'#9fd3f0' }, { k:'c2', n:2, col:'#f59ac0' },
                { k:'c0', n:0, col:'#b9a9c9' }, { k:'c3', n:3, col:'#9fd36a' }, { k:'item', col:'#f0a04a' }];
 const FAIRL = [[70, 196], [210, 214], [350, 224], [490, 226], [630, 220], [770, 222], [910, 226], [1050, 220], [1190, 202]];   // lanterns on the string
+function buildJungle(k) {    // Ruin Rumble backgrounds, built only when that level is played (far and mid repeat every W)
+  const bg = { k }, wave = (base, a, b, n1, n2, col, lw) => { X.beginPath(); X.moveTo(-10, H); for (let x = -10; x <= W + 10; x += 16) X.lineTo(x, base - Math.sin(x / W * TAU * n1 + 1) * a - Math.sin(x / W * TAU * n2) * b); X.lineTo(W + 10, H); X.closePath(); fs(col, lw); };
+  const twice = (x, r, fn) => { for (const o of [0, -W, W]) if (x + o > -r && x + o < W + r) { X.save(); X.translate(x + o, 0); fn(); X.restore(); } };
+  bg.sky = layer(W, H, k, () => {
+    const gr = X.createLinearGradient(0, 0, 0, GY); gr.addColorStop(0, '#2a8f9a'); gr.addColorStop(0.5, '#7fc9ae'); gr.addColorStop(0.85, '#f3e0a0'); gr.addColorStop(1, '#f6c987');
+    X.fillStyle = gr; fillAll();
+    for (let i = 3; i >= 0; i--) { circ(880, 150, 70 + i * 34); X.fillStyle = 'rgba(255,246,206,' + (0.1 + (3 - i) * 0.05) + ')'; X.fill(); }
+    circ(880, 150, 58); X.fillStyle = '#fff6d2'; X.fill();
+    for (const [x, y, s] of [[180, 120, 1], [520, 70, 0.7], [1130, 210, 0.8]]) for (const [ox, oy, r] of [[-50, 6, 30], [-12, -10, 40], [34, 0, 34], [70, 10, 22]]) { X.beginPath(); X.ellipse(x + ox * s, y + oy * s, r * s * 1.3, r * s * 0.7, 0, 0, TAU); X.fillStyle = 'rgba(255,250,232,0.75)'; X.fill(); }
+  });
+  bg.far = layer(W, H, k, () => {
+    wave(430, 34, 12, 2, 7, '#5f9f8c', 0);
+    for (const [x, w] of [[300, 150], [960, 190]]) twice(x, 220, () => {                 // stepped temples far away
+      for (let i = 0; i < 5; i++) { X.fillStyle = i % 2 ? '#77a894' : '#6c9c89'; X.fillRect(-w / 2 + i * w * 0.09, 420 - i * 26, w - i * w * 0.18, 120); }
+      X.fillStyle = '#4f8474'; X.fillRect(-w * 0.05, 316, w * 0.1, 200); });
+    wave(480, 22, 14, 3, 8, '#3f7f6c', 0);
+    for (let i = 0; i < 15; i++) twice(40 + i * 86, 60, () => { const h = 60 + (i * 37) % 50, y = 478; X.strokeStyle = '#2f6a58'; X.lineWidth = 7; X.beginPath(); X.moveTo(0, y); X.quadraticCurveTo(8, y - h * 0.5, 2, y - h); X.stroke();
+      X.fillStyle = '#2f6a58'; for (let j = 0; j < 6; j++) { X.save(); X.translate(2, y - h); X.rotate(-2.9 + j * 0.53); X.beginPath(); X.ellipse(20, 0, 24, 6, 0.25, 0, TAU); X.fill(); X.restore(); } });
+  });
+  bg.mid = layer(W, H, k, () => {
+    wave(560, 12, 7, 3, 9, '#26594c', 0);
+    for (const [x, w] of [[140, 46], [470, 62], [800, 44], [1110, 56]]) twice(x, 190, () => {       // big jungle trunks
+      X.beginPath(); X.moveTo(-w, GY + 20); X.quadraticCurveTo(-w * 0.45, 470, -w * 0.42, 120); X.lineTo(-w * 0.5, -40); X.lineTo(w * 0.5, -40); X.lineTo(w * 0.42, 120); X.quadraticCurveTo(w * 0.45, 470, w, GY + 20); X.closePath(); fs('#2c4f48', 4);
+      X.strokeStyle = 'rgba(16,40,40,0.5)'; X.lineWidth = 4; for (const q of [-0.18, 0.12]) { X.beginPath(); X.moveTo(w * q, 40); X.quadraticCurveTo(w * (q + 0.14), 300, w * q * 1.4, 560); X.stroke(); } });
+    for (let i = 0; i < 9; i++) twice(70 + i * 142, 30, () => { const h = 150 + (i * 61) % 170; X.beginPath(); X.moveTo(0, -20); X.quadraticCurveTo(22, h * 0.5, -4, h); X.lineWidth = 7; X.strokeStyle = '#1d4a40'; X.stroke(); X.fillStyle = '#3a7a5a'; for (let j = 1; j < 5; j++) { X.beginPath(); X.ellipse((j % 2 ? 9 : -9) + 6, h * j / 5, 11, 5, j % 2 ? 0.5 : -0.5, 0, TAU); X.fill(); } });
+    for (let i = 0; i < 14; i++) twice(20 + i * 92, 90, () => { const s = 0.8 + (i % 3) * 0.25; X.save(); X.translate(0, GY + 6); X.scale(s, s); for (let j = 0; j < 7; j++) { X.save(); X.rotate(-2.75 + j * 0.39); X.beginPath(); X.moveTo(0, 0); X.quadraticCurveTo(44, -15, 84, 4); X.quadraticCurveTo(44, 13, 0, 0); X.fillStyle = j % 2 ? '#2f6f52' : '#38805c'; X.fill(); X.restore(); } X.restore(); });
+    for (let i = 0; i < 16; i++) twice(i * 80 + 20, 80, () => { blob(0, 0, 60, 34 + (i % 3) * 10, 0.1, i, 12); X.fillStyle = i % 2 ? '#1f5044' : '#28604e'; X.fill(); });       // leaves along the top
+  });
+  return bg;
+}
+function buildTemple(k) {    // Drumstone Temple backgrounds, built only when that level is played
+  const bg = { k }, crackLines = (x, y, s) => { X.strokeStyle = 'rgba(28,16,24,0.35)'; X.lineWidth = 3; X.beginPath(); X.moveTo(x, y); X.lineTo(x + 12 * s, y + 20); X.lineTo(x + 2 * s, y + 36); X.lineTo(x + 16 * s, y + 54); X.stroke(); };
+  bg.sky = layer(W, H, k, () => {
+    const gr = X.createLinearGradient(0, 0, 0, GY); gr.addColorStop(0, '#4d4a7c'); gr.addColorStop(0.35, '#b5678a'); gr.addColorStop(0.7, '#f2a468'); gr.addColorStop(1, '#fbdc92'); X.fillStyle = gr; fillAll();
+    for (let i = 3; i >= 0; i--) { circ(560, 300, 90 + i * 46); X.fillStyle = 'rgba(255,236,176,' + (0.1 + (3 - i) * 0.05) + ')'; X.fill(); } circ(560, 300, 80); X.fillStyle = '#fff0bc'; X.fill();
+    for (const [x, y, s] of [[140, 110, 1], [860, 70, 0.9], [1170, 170, 0.8], [420, 60, 0.6]]) for (const [ox, oy, r] of [[-50, 6, 30], [-12, -10, 40], [34, 0, 34], [70, 10, 22]]) { X.beginPath(); X.ellipse(x + ox * s, y + oy * s, r * s * 1.4, r * s * 0.6, 0, 0, TAU); X.fillStyle = 'rgba(255,214,190,0.6)'; X.fill(); }
+  });
+  bg.far = layer(W + 120, H, k, () => {
+    X.beginPath(); X.moveTo(0, H); for (let x = 0; x <= W + 120; x += 16) X.lineTo(x, 420 - Math.sin(x / 150) * 34 - Math.sin(x / 43) * 9); X.lineTo(W + 120, H); X.closePath(); fs('#8a6a86', 0);
+    for (let i = 0; i < 8; i++) { X.fillStyle = i % 2 ? '#a3788a' : '#96708a'; X.fillRect(600 + i * 27, 452 - i * 23, 460 - i * 54, 130); }            // a great stepped pyramid
+    X.fillStyle = '#7c5c7c'; X.beginPath(); X.moveTo(800, 480); X.lineTo(818, 284); X.lineTo(842, 284); X.lineTo(860, 480); X.closePath(); X.fill(); X.fillRect(806, 262, 48, 30);
+    X.beginPath(); X.moveTo(0, H); for (let x = 0; x <= W + 120; x += 14) X.lineTo(x, 486 - Math.abs(Math.sin(x / 62)) * 30 - Math.sin(x / 23) * 8); X.lineTo(W + 120, H); X.closePath(); fs('#5d5a78', 0);
+    for (let i = 0; i < 14; i++) { const x = 30 + i * 104, h = 70 + (i * 37) % 56, y = 486; X.strokeStyle = '#4d4c6c'; X.lineWidth = 8; X.beginPath(); X.moveTo(x, y); X.quadraticCurveTo(x + 9, y - h * 0.5, x + 2, y - h); X.stroke(); X.fillStyle = '#4d4c6c'; for (let j = 0; j < 6; j++) { X.save(); X.translate(x + 2, y - h); X.rotate(-2.9 + j * 0.53); X.beginPath(); X.ellipse(22, 0, 26, 6, 0.25, 0, TAU); X.fill(); X.restore(); } }
+  });
+  bg.mid = layer(W + 120, H, k, () => {     // the yard: low wall, a giant carved drum, columns, a dark gate behind the General
+    X.translate(60, 0);
+    const wall = (x0, x1, y) => { X.beginPath(); X.rect(x0, y, x1 - x0, GY + 10 - y); fs('#b98f74', 5); X.strokeStyle = 'rgba(28,16,24,0.22)'; X.lineWidth = 3; for (let r = 0; y + r * 44 < GY; r++) { X.beginPath(); X.moveTo(x0, y + r * 44); X.lineTo(x1, y + r * 44); X.stroke(); for (let x = x0 + 40 + (r % 2) * 46; x < x1; x += 92) { X.beginPath(); X.moveTo(x, y + r * 44); X.lineTo(x, Math.min(GY, y + r * 44 + 44)); X.stroke(); } } rr(x0 - 6, y - 16, x1 - x0 + 12, 24, 5); fs('#d1a888', 5); };
+    wall(-70, 840, 436); wall(820, W + 70, 250);
+    X.save(); X.translate(412, 424); circ(0, 0, 128); fs('#c79d80', 6); X.strokeStyle = 'rgba(28,16,24,0.35)'; X.lineWidth = 4; circ(0, 0, 104); X.stroke(); circ(0, 0, 50); X.stroke();        // the giant drum
+    for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; X.beginPath(); X.moveTo(Math.cos(a) * 108, Math.sin(a) * 108); X.lineTo(Math.cos(a) * 124, Math.sin(a) * 124); X.stroke(); }
+    X.beginPath(); for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, q = i % 2 ? 62 : 94; X.lineTo(Math.cos(a) * q, Math.sin(a) * q); } X.closePath(); X.fillStyle = 'rgba(176,84,60,0.55)'; X.fill(); X.stroke(); circ(0, 0, 24); X.fillStyle = 'rgba(255,236,190,0.5)'; X.fill(); X.stroke(); X.restore();
+    X.beginPath(); X.moveTo(920, GY); X.lineTo(920, 360); X.quadraticCurveTo(1040, 232, 1160, 360); X.lineTo(1160, GY); X.closePath(); fs('#4a3348', 7); X.beginPath(); X.moveTo(944, GY); X.lineTo(944, 372); X.quadraticCurveTo(1040, 268, 1136, 372); X.lineTo(1136, GY); X.closePath(); X.fillStyle = '#33233a'; X.fill();
+    for (let i = 0; i < 7; i++) { const a = Math.PI * (1.12 + i * 0.127); X.save(); X.translate(1040 + Math.cos(a) * 150, 412 + Math.sin(a) * 150); X.rotate(a + Math.PI / 2); rr(-25, -15, 50, 30, 5); fs(i % 2 ? '#d1a888' : '#c79d80', 4.5); X.restore(); }
+    for (const [x, h] of [[90, 330], [700, 350], [860, 420], [1222, 420]]) {        // columns with ape faces on top
+      rr(x - 27, GY - h, 54, h + 8, 5); fs('#c79d80', 5); X.strokeStyle = 'rgba(28,16,24,0.25)'; X.lineWidth = 3; for (const q of [-12, 2, 15]) { X.beginPath(); X.moveTo(x + q, GY - h + 50); X.lineTo(x + q, GY - 26); X.stroke(); }
+      rr(x - 40, GY - 22, 80, 28, 5); fs('#d1a888', 4.5); rr(x - 42, GY - h - 50, 84, 62, 12); fs('#d1a888', 5); for (const s of [-1, 1]) { rr(x + s * 18 - 9, GY - h - 34, 18, 11, 4); fs('#4a3348', 3); circ(x + s * 46, GY - h - 24, 9); fs('#c79d80', 3.5); } rr(x - 20, GY - h - 12, 40, 11, 4); fs('#4a3348', 3); crackLines(x - 8, GY - h * 0.6, 1);
+    }
+    for (const [x, y, l] of [[20, 436, 90], [200, 436, 60], [620, 436, 84], [800, 250, 150], [905, 250, 96], [1180, 250, 130], [1260, 250, 80], [1310, 250, 120]]) { X.beginPath(); X.moveTo(x, y); X.quadraticCurveTo(x + 12, y + l * 0.5, x - 4, y + l); X.lineWidth = 9; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 5; X.strokeStyle = '#5a8a4c'; X.stroke(); for (let j = 1; j < 5; j++) { X.beginPath(); X.ellipse(x + (j % 2 ? 11 : -7), y + l * j / 5, 11, 6, j % 2 ? 0.5 : -0.5, 0, TAU); fs('#6f9f55', 2.5); } }
+    for (const [x, y, w] of [[60, 424, 70], [560, 424, 60], [990, 238, 74], [1230, 238, 50]]) { blob(x, y, w, 15, 0.1, x, 14); fs('#6f9f55', 4); }
+  });
+  bg.ground = layer(W, H - GY + 10, k, () => {
+    X.translate(0, -GY + 10); X.fillStyle = '#8f6a5c'; X.fillRect(0, GY, W, H - GY + 10);
+    for (let i = 0; i * TILEW < W + TILEW; i++) {       // floor tiles: the same size as the ones that blow up in phase 3
+      const x = i * TILEW; rr(x + 3, GY - 1, TILEW - 6, 28, 5); fs(i % 2 ? '#dcb894' : '#cfa786', 4); X.strokeStyle = 'rgba(28,16,24,0.28)'; X.lineWidth = 3; X.beginPath(); X.moveTo(x + 44, GY + 18); X.lineTo(x + 58, GY + 7); X.lineTo(x + 68, GY + 17); X.lineTo(x + 78, GY + 7); X.lineTo(x + 92, GY + 18); X.stroke();
+      for (let r = 0; r < 2; r++) { rr(x + 6 + (r % 2) * 40 - 30, GY + 34 + r * 36, TILEW - 10, 31, 5); fs(r ? '#7d5a52' : '#a17a68', 3.5); }
+    }
+    X.beginPath(); X.moveTo(0, GY - 1); X.lineTo(W, GY - 1); X.lineWidth = 5; X.strokeStyle = C.ink; X.stroke();
+    for (let x = 30; x < W; x += 210) { blob(x, GY + 28, 20, 7, 0.12, x, 9); fs('#6f9f55', 3); }
+  });
+  return bg;
+}
 function buildFair(k) {     // drawn once: dusk sky, ferris-wheel legs, striped tents, lanterns, the wooden stage; and the fruit tree along the top
   const bg = layer(W, H, k, () => {
     const g = X.createLinearGradient(0, 0, 0, GY); g.addColorStop(0, '#3a2a5e'); g.addColorStop(0.5, '#b8577a'); g.addColorStop(1, '#f3a865');
@@ -3591,14 +4122,15 @@ function buildMap(k) {      // static part of the world map, drawn once
     let sd = 11; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
     X.fillStyle = '#2d5466'; X.fillRect(0, 0, MAPW, MAPH);
     X.strokeStyle = 'rgba(200,230,240,0.25)'; X.lineWidth = 3;
-    for (let i = 0; i < 70; i++) { const x = rnd() * MAPW, y = rnd() * MAPH; X.beginPath(); X.arc(x, y, 14, 3.6, 5.8); X.stroke(); }
+    for (let i = 0; i < 70; i++) { const x = rnd() * 2000, y = rnd() * MAPH; X.beginPath(); X.arc(x, y, 14, 3.6, 5.8); X.stroke(); }
     const isle = (grow) => { X.beginPath(); for (let i = 0; i <= 60; i++) { const a = i / 60 * TAU, w = 1 + Math.sin(a * 5) * 0.035 + Math.sin(a * 11) * 0.02;
       const x = 1000 + Math.cos(a) * (920 + grow) * w, y = 640 + Math.sin(a) * (590 + grow) * w; i ? X.lineTo(x, y) : X.moveTo(x, y); } X.closePath(); };
     isle(26); fs('#d9c08a', 6); isle(0); fs('#86a552', 6);
     for (let i = 0; i < 26; i++) { const a = rnd() * TAU, r = rnd() * 0.8; blob(1000 + Math.cos(a) * 920 * r, 640 + Math.sin(a) * 590 * r, 90 + rnd() * 90, 50 + rnd() * 50, 0.08, i, 14); fs('#93b45c', 0); }
     const line = (pts, w, col) => { X.beginPath(); pts.forEach((q, i) => i ? X.lineTo(q[0], q[1]) : X.moveTo(q[0], q[1])); X.lineWidth = w; X.strokeStyle = col; X.stroke(); };
     line(RIVER, 104, C.ink); line(RIVER, 92, '#3f7f95'); line(RIVER, 46, '#5c9db0');
-    const skipE = e => e[2] === 'b1' || e[1] === 'run3' || e[1] === 'b5', skipN = n => n === 'b4' || n === 'run3' || n === 'b5';
+    const isl = n => n === 'ib' || n === 'run4' || n === 'tg' || n === 'b6';        // Drumstone Isle is painted at the end
+    const skipE = e => e[2] === 'b1' || e[1] === 'run3' || e[1] === 'b5' || isl(e[1]), skipN = n => n === 'b4' || n === 'run3' || n === 'b5' || isl(n);
     for (const e of MAPE) { if (skipE(e)) continue; const a = MAPN[e[0]], b = MAPN[e[1]]; line([a, b], 60, C.ink); }
     for (const n in MAPN) { if (skipN(n)) continue; circ(MAPN[n][0], MAPN[n][1], 54); X.fillStyle = C.ink; X.fill(); }
     for (const e of MAPE) { if (skipE(e)) continue; const a = MAPN[e[0]], b = MAPN[e[1]]; line([a, b], 50, '#c9a06a'); }
@@ -3627,7 +4159,60 @@ function buildMap(k) {      // static part of the world map, drawn once
       else if (type === 'pumpkin') { blob(x, y - 10, 16 + v * 8, 12 + v * 5, 0.05, x, 10); fs(C.pump, 3.5); X.fillStyle = C.moss2; X.fillRect(x - 2, y - 26, 4, 8); }
       else { for (let i = 0; i < 3; i++) { const cx = x + i * 10 - 10; X.beginPath(); X.moveTo(cx, y); X.quadraticCurveTo(cx + 3, y - 30, cx - 2, y - 52); X.lineWidth = 7; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 3.5; X.strokeStyle = '#c9b24a'; X.stroke(); } }
     }
+    paintIsle(rnd, line);
   });
+}
+function palm(x, y, h, v) {     // a palm tree, foot at (x, y)
+  const lean = (v - 0.5) * 34, tx = x + lean, ty = y - h;
+  X.beginPath(); X.moveTo(x, y); X.quadraticCurveTo(x - lean * 0.3, y - h * 0.5, tx, ty); X.lineWidth = h * 0.17 + 5; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = h * 0.17; X.strokeStyle = '#a87a4a'; X.stroke();
+  for (const [a, l] of [[-2.9, 1], [-2.3, 0.95], [-0.25, 1], [-0.85, 0.95], [-1.57, 0.7], [2.7, 0.7], [0.45, 0.7]]) {
+    const L = h * 0.72 * l, ex = tx + Math.cos(a) * L, ey = ty + Math.sin(a) * L * 0.6 + L * 0.28, mx = tx + Math.cos(a) * L * 0.55, my = ty + Math.sin(a) * L * 0.75 - L * 0.1;
+    X.beginPath(); X.moveTo(tx, ty); X.quadraticCurveTo(mx, my - L * 0.16, ex, ey); X.quadraticCurveTo(mx, my + L * 0.14, tx, ty); X.closePath(); fs(a < -1.2 && a > -2 ? '#5d9a4a' : '#3f8450', 3);
+  }
+  for (const s of [-1, 1]) { circ(tx + s * h * 0.07, ty + h * 0.07, h * 0.065 + 1); fs('#7a4a30', 2); }
+}
+function drumShape(r, hit) {     // a round stone drum seen from the front: carved ring, hide, a zigzag sun (drawn around 0,0)
+  circ(0, 0, r); fs('#a9a695', Math.max(3, r * 0.13));
+  X.strokeStyle = 'rgba(28,16,24,0.5)'; X.lineWidth = Math.max(1.5, r * 0.06); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; X.beginPath(); X.moveTo(Math.cos(a) * r * 0.78, Math.sin(a) * r * 0.78); X.lineTo(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95); X.stroke(); }
+  circ(0, 0, r * 0.74); fs(hit > 0.3 ? '#fff0b8' : '#e8c27a', Math.max(2, r * 0.09));
+  X.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, q = r * (i % 2 ? 0.3 : 0.52); X.lineTo(Math.cos(a) * q, Math.sin(a) * q); } X.closePath(); X.fillStyle = '#c0573a'; X.fill();
+  circ(0, 0, r * 0.17); X.fillStyle = C.cream; X.fill();
+}
+function paintIsle(rnd, line) {      // Drumstone Isle: sand, jungle, old stone road (part of the static map picture)
+  const [ix, iy, rx, ry] = ISLE;
+  X.strokeStyle = 'rgba(200,230,240,0.25)'; X.lineWidth = 3;
+  for (let i = 0; i < 34; i++) { const x = 2000 + rnd() * (MAPW - 2000), y = rnd() * MAPH; X.beginPath(); X.arc(x, y, 14, 3.6, 5.8); X.stroke(); }
+  const shore = (grow) => { X.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * TAU, w = 1 + Math.sin(a * 4 + 1) * 0.05 + Math.sin(a * 9) * 0.025;
+    const x = ix + Math.cos(a) * (rx + grow) * w, y = iy + Math.sin(a) * (ry + grow) * w; i ? X.lineTo(x, y) : X.moveTo(x, y); } X.closePath(); };
+  shore(46); X.fillStyle = 'rgba(120,205,205,0.4)'; X.fill();                 // shallow water
+  shore(22); fs('#ecd59a', 6); shore(-18); fs('#4f8f4c', 5);
+  X.save(); shore(-18); X.clip();
+  for (let i = 0; i < 16; i++) { const a = rnd() * TAU, r = rnd() * 0.85; blob(ix + Math.cos(a) * rx * r, iy + Math.sin(a) * ry * r, 60 + rnd() * 60, 34 + rnd() * 34, 0.1, i, 14); fs(i % 2 ? '#5ea257' : '#458247', 0); }
+  X.restore();
+  const ns = ['ib', 'run4', 'tg', 'b6'], rd = ns.map(n => MAPN[n]);
+  line(rd, 60, C.ink); for (const q of rd) { circ(q[0], q[1], 54); X.fillStyle = C.ink; X.fill(); }
+  line(rd, 50, '#a9a695'); for (const q of rd) { circ(q[0], q[1], 49); X.fillStyle = '#a9a695'; X.fill(); }
+  for (let e = 0; e + 1 < rd.length; e++) {                                  // worn paving stones
+    const a = rd[e], b = rd[e + 1], n = Math.floor(Math.hypot(b[0] - a[0], b[1] - a[1]) / 26);
+    for (let i = 0; i <= n; i++) { const k = i / n, x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k; blob(x + (i % 2 ? 9 : -9), y + (i % 2 ? -7 : 7), 13, 8, 0.14, i + e * 9, 9); fs(i % 3 ? '#c3c0ad' : '#8f9a78', 2); }
+  }
+  for (const q of rd) { X.beginPath(); X.ellipse(q[0], q[1], 36, 30, 0, 0, TAU); X.lineWidth = 3; X.strokeStyle = 'rgba(28,16,24,0.35)'; X.stroke(); X.beginPath(); X.ellipse(q[0], q[1], 20, 16, 0, 0, TAU); X.stroke(); }
+  const items = [];
+  for (let i = 0; i < 260 && items.length < 54; i++) {
+    const a = rnd() * TAU, r = Math.sqrt(rnd()), x = ix + Math.cos(a) * (rx - 34) * r, y = iy + Math.sin(a) * (ry - 30) * r, v = rnd();
+    let ok = !items.some(q => Math.hypot(q[0] - x, (q[1] - y) * 1.5) < 44);
+    for (let e = 0; e + 1 < rd.length; e++) if (segDist(x, y, rd[e][0], rd[e][1], rd[e + 1][0], rd[e + 1][1]) < 66) ok = false;
+    if (Math.abs(x - MAPN.b6[0]) < 150 && y < MAPN.b6[1] + 40 && y > MAPN.b6[1] - 200) ok = false;        // room for the temple
+    if (Math.abs(x - MAPN.run4[0]) < 90 && y > MAPN.run4[1] && y < MAPN.run4[1] + 120) ok = false;
+    if (ok) items.push([x, y, r > 0.86 || v < 0.42 ? 'palm' : v < 0.72 ? 'bush' : v < 0.88 ? 'stone' : 'bloom', v]);
+  }
+  items.sort((a, b) => a[1] - b[1]);
+  for (const [x, y, type, v] of items) {
+    if (type === 'palm') palm(x, y, 54 + v * 26, (v * 7) % 1);
+    else if (type === 'bush') { blob(x, y - 12, 26 + v * 10, 17, 0.1, x, 11); fs('#3f7a44', 3.5); blob(x - 6, y - 18, 12, 7, 0.1, x + 2, 8); fs('#6bb05a', 0); }
+    else if (type === 'stone') { const h = 26 + v * 30; rr(x - 11, y - h, 22, h, 4); fs('#a9a695', 3.5); rr(x - 15, y - h - 8, 30, 10, 3); fs('#bdbaa8', 3); blob(x - 4, y - h - 8, 12, 5, 0.12, x, 8); fs('#6bb05a', 2); }
+    else for (let i = 0; i < 3; i++) { circ(x + i * 11 - 11, y - 4 - (i % 2) * 8, 6); fs(['#f2703a', '#f59ac0', '#ffd66b'][i], 2); }
+  }
 }
 const FILMGRAIN = [0, 1, 2, 3].map(() => makeGrain());
 const CLOUDPIC = new Map(), SGLOW = new Map();
@@ -3673,15 +4258,15 @@ class Game {
   constructor(data) {
     this.settings = Object.assign({ sound:true, vib:true, warn:false, ctrl:'medium', diff:'normal', weapon:0, stage:1, spec:'blast', hp:3, gold0:0, gfx:'auto' }, store.get('tikko-settings', {}), (data && data.settings) || {});
     this.best = store.get('tikko-best', {});
-    this.save = Object.assign({ coins:0, own:{}, clear:{}, paid:{}, runCoins:[0, 0, 0, 0, 0], runCoins2:[0, 0, 0, 0, 0], runCoins3:[0, 0, 0, 0, 0], mapCoin:false, mx:300, my:950 }, store.get('tikko-save', {}));
+    this.save = Object.assign({ coins:0, own:{}, clear:{}, paid:{}, runCoins:[0, 0, 0, 0, 0], runCoins2:[0, 0, 0, 0, 0], runCoins3:[0, 0, 0, 0, 0], runCoins4:[0, 0, 0, 0, 0], mapCoin:false, mx:300, my:950 }, store.get('tikko-save', {}));
     if (!this.save.items) this.save.items = {}; if (!this.save.bring) this.save.bring = {};
     if (this.save.charm === undefined) this.save.charm = this.save.own.gear && this.save.gearOn ? 'gear' : null;   // older saves
     this.mp = { x:this.save.mx, y:this.save.my, face:1, walk:0, moving:false }; this.overlay = null; this.near = null;
     this.mode = 'boss'; this.level = 'b1'; this.mapK = 0; this.tg = { x:0, y:0 }; this.R = RUN; this.coinKey = 'runCoins'; this.wind = 0;
     this.sfx = new Sound(); this.sfx.on = this.settings.sound;
     this.tracks = {}; for (const k in TRACKS) this.tracks[k] = new Track(Object.assign({ lv: k }, TRACKS[k]));
-    this.sfx.onInit = () => { if (!this.settings.sound) return; for (const k in this.tracks) { const T = this.tracks[k]; if (!T.el) T.load(this.sfx); else T.unlock(); } };
-    this.player = new Player(); this.p2 = new Player(); this.p2in = new NetInput(); this.p3 = new Player(); this.p3in = new NetInput(); this.p2.pal = P2PAL; this.p3.pal = P3PAL; this.wDisp = {}; this.ps = [this.player, this.p2, this.p3]; this.ins = [null, this.p2in, this.p3in]; this.solo = [this.player]; this.predIn = { mx:0, ay:0, lock:false, jumpHeld:false, shoot:false, q:{}, take(k) { const v = this.q[k]; this.q[k] = false; return v; } }; this.setAct([true, true, false]); this.duo = false; this.aimIdx = 0; this.aimT = 0; this.net = new Net(this); this.bosses = [new Boss(), new Boss2(), new Boss3(), new Boss4(), new Boss5()]; this.boss = this.bosses[0]; this.input = new Input(this);
+    this.sfx.onInit = () => { if (!this.settings.sound) return; for (const k in this.tracks) { const T = this.tracks[k]; if (T.isle && !this.save.clear.b5 && this.level !== k) continue; if (!T.el) T.load(this.sfx); else T.unlock(); } };
+    this.player = new Player(); this.p2 = new Player(); this.p2in = new NetInput(); this.p3 = new Player(); this.p3in = new NetInput(); this.p2.pal = P2PAL; this.p3.pal = P3PAL; this.wDisp = {}; this.ps = [this.player, this.p2, this.p3]; this.ins = [null, this.p2in, this.p3in]; this.solo = [this.player]; this.predIn = { mx:0, ay:0, lock:false, jumpHeld:false, shoot:false, q:{}, take(k) { const v = this.q[k]; this.q[k] = false; return v; } }; this.setAct([true, true, false]); this.duo = false; this.aimIdx = 0; this.aimT = 0; this.net = new Net(this); this.bosses = [new Boss(), new Boss2(), new Boss3(), new Boss4(), new Boss5(), new Boss6()]; this.boss = this.bosses[0]; this.input = new Input(this);
     this.pb = new Pool(64); this.eb = new Pool(80); this.sup = null; this.timers = [];
     this.vines = []; for (let i = 0; i < 6; i++) this.vines.push({ on:false, x:0, t:0, st:'', warn:1, H:250, h:0 });
     this.pops = []; for (let i = 0; i < 6; i++) this.pops.push({ on:false, s:'', x:0, y:0, t:0 });
@@ -3794,7 +4379,7 @@ class Game {
     this.diffName = this.settings.diff; this.d = DIFF[this.diffName];
     this.mode = RUNS[this.level] ? 'run' : 'boss'; this.R = RUNS[this.level] || RUN;
     this.coinKey = COINKEY[this.level] || 'runCoins'; this.wind = 0;
-    this.stage = { b1:1, b2:2, b3:3, b4:4, b5:5 }[this.level] || 1; this.boss = this.bosses[this.stage - 1]; if (this.stage === 5) this.ensureSea();
+    this.stage = STAGE[this.level] || 1; this.boss = this.bosses[this.stage - 1]; this.ensureWorld();
     const P = this.player, own = this.ownedGuns(); P.reset();
     P.weapon = own.includes(this.settings.weapon | 0) ? this.settings.weapon | 0 : 0;
     const ch = this.save.own[this.save.charm] ? this.save.charm : null;      // the one charm you wear
@@ -3832,6 +4417,8 @@ class Game {
     if (this.level === 'run3' && !(this.toastT > 0)) this.toast('No floor up here! Grey clouds blow away, pink clouds bounce you high.');
     if (this.level === 'b4' && !(this.toastT > 0)) this.toast('Farmer Gloam never stands still. DASH through him to switch sides!');
     if (this.level === 'b5' && !(this.toastT > 0)) this.toast('Under the sea! Your air runs out: jump into bubbles to breathe.');
+    if (this.level === 'run4' && !(this.toastT > 0)) this.toast('Shoot a stone drum: steps rise for a few seconds. Cross before they sink!');
+    if (this.level === 'b6' && !(this.toastT > 0)) this.toast('Stone pillars stop bullets, but they crack. Bombs break them at once!');
     if (!this.parryTip && !(this.toastT > 0)) { this.parryTip = true; this.toast('Tip: DASH into a golden shot to parry it!'); }
   }
   showBoss() {      // Lord Gourdon standing on the title screen
@@ -3840,6 +4427,13 @@ class Game {
   }
   toTitle() { this.sup = null; this.timers = []; for (const q of this.ps) q.wet = false; if (this.player.I && this.player.I.mini) this.player.I = null; this.state = 'title'; this.mode = 'boss'; this.overlay = null; this.eb.clear(); this.pb.clear(); for (const v of this.vines) v.on = false; this.showBoss(); }
   ensureSea() { const k = this.bgK || 1; if (!this.sea || this.sea.k !== k) this.sea = buildSea(k); }
+  ensureJungle() { const k = this.bgK || 1; if (!this.jungle || this.jungle.k !== k) this.jungle = buildJungle(k); return this.jungle; }
+  ensureTemple() { const k = this.bgK || 1; if (!this.temple || this.temple.k !== k) this.temple = buildTemple(k); return this.temple; }
+  ensureWorld() {        // levels whose pictures are only painted when they are played (and dropped again on the next level)
+    if (this.mode === 'boss' && this.stage === 5) this.ensureSea();
+    if (this.mode === 'run' && this.R.jungle) this.ensureJungle(); else this.jungle = null;
+    if (this.mode === 'boss' && this.stage === 6) this.ensureTemple(); else this.temple = null;
+  }
   ensureMap() { const k = clamp(Math.round(this.sc * this.dpr * 4) / 4, 0.5, 1); if (k !== this.mapK) { this.mapK = k; this.mapBase = buildMap(k); } }
   toMap() {
     this.sup = null; this.timers = []; for (const q of this.ps) q.wet = false; if (this.player.I && this.player.I.mini) this.player.I = null;
@@ -3851,8 +4445,12 @@ class Game {
     if (this.skyNews) { this.skyNews = false; this.toast('Old Whirlwick blows a friendly breeze... a balloon by Strawbones Field is ready for the sky!'); }
     if (this.gateNews) { this.gateNews = false; this.toast('The corn folk unlocked the gate to Whirlwick Hill!'); }
     if (this.seaNews) { this.seaNews = false; this.toast('A little brass submarine docked by Cornfield Chase... something HUGE sings under the sea!'); }
+    if (!this.isleTold && this.save.clear.b5 && !this.save.clear.run4) { this.isleTold = true; if (!this.isleNews) { this.isleNews = true; this.isleT = 0; } }      // also for a save from before the isle existed: told once per visit
+    if (this.isleNews) { this.isleNews = false; this.toast('The sea rumbles... a stone bridge rises by Sunken Bay. Drums beat on a far isle!'); }
+    if (this.drumNews) { this.drumNews = false; this.toast('The round temple gate rolled aside. Something big is beating its chest in there...'); }
     const S = this.save;
-    if (!S.allDone && ['run', 'b1', 'b4', 'b2', 'run2', 'b3', 'run3', 'b5'].every(k => S.clear[k])) { S.allDone = true; this.saveGame(); this.toast('Hollowmere Farm is saved! You cleared every level!'); }
+    if (this.cocoNews) { this.cocoNews = false; this.toast('New gun: Coco Popper! Pick it in Equip (pause button) or swap to it in a fight.'); }
+    else if (!S.allDone && LEVELS.every(k => S.clear[k])) { S.allDone = true; this.saveGame(); this.toast('Hollowmere Farm is saved! You cleared every level!'); }
   }
   enter() {
     if (this.state === 'title') { if (this.setup) this.setup = false; else this.toMap(); }
@@ -3880,6 +4478,10 @@ class Game {
     if (this.level === 'run2' && !S.clear.run2) this.gateNews = true;
     if (this.level === 'b3' && !S.clear.b3) this.skyNews = true;
     if (this.level === 'b4' && !S.clear.b4) this.seaNews = true;
+    if (this.level === 'b5' && !S.clear.b5) { this.isleNews = true; this.isleT = 0; }
+    if (this.level === 'run4' && !S.clear.run4) this.drumNews = true;
+    this.gift = '';
+    if (this.level === 'b6' && !S.own.coco) { S.own.coco = true; this.gift = 'coco'; this.cocoNews = true; }      // General Mossjaw's own gun
     const rank = g => G.findIndex(x => x[1] === g);
     if (!S.clear[this.level] || rank(this.grade) < rank(S.clear[this.level])) S.clear[this.level] = this.grade;
     S.coins += gained; this.gained = gained; this.saveGame();
@@ -3939,7 +4541,7 @@ class Game {
     }
     this.near = null; let bd = 75 * 75;
     for (const sp of SPOTS) {
-      if ((sp.id === 'bridge' && this.bridgeOpen()) || (sp.id === 'gate' && this.save.clear.run2)) continue;
+      if ((sp.id === 'bridge' && this.bridgeOpen()) || (sp.id === 'gate' && this.save.clear.run2) || (sp.id === 'tgate' && this.save.clear.run4)) continue;
       const q = MAPN[sp.at], dd = (m.x - q[0]) * (m.x - q[0]) + (m.y - q[1]) * (m.y - q[1]);
       if (dd < bd) { bd = dd; this.near = sp; }
     }
@@ -3978,7 +4580,7 @@ class Game {
   }
   startHp() { return clamp(Math.round(+this.settings.hp) || 3, 1, 9); }
   mySpec() { const id = this.settings.spec, S = this.mySave || this.save; return id === 'blast' || (S.own && S.own[id] && SPECIALS.some(q => q.id === id)) ? id : 'blast'; }
-  freshSave() { return { coins:GOLD_STEPS.includes(+this.settings.gold0) ? +this.settings.gold0 : 0, own:{}, charm:null, items:{}, bring:{}, clear:{}, paid:{}, runCoins:[0, 0, 0, 0, 0], runCoins2:[0, 0, 0, 0, 0], runCoins3:[0, 0, 0, 0, 0], mapCoin:false, mx:300, my:950 }; }
+  freshSave() { return { coins:GOLD_STEPS.includes(+this.settings.gold0) ? +this.settings.gold0 : 0, own:{}, charm:null, items:{}, bring:{}, clear:{}, paid:{}, runCoins:[0, 0, 0, 0, 0], runCoins2:[0, 0, 0, 0, 0], runCoins3:[0, 0, 0, 0, 0], runCoins4:[0, 0, 0, 0, 0], mapCoin:false, mx:300, my:950 }; }
   newGame() {
     this.save = this.freshSave(); this.saveGame(); this.mp = { x:300, y:950, face:1, walk:0, moving:false };
     this.settings.weapon = 0; this.settings.spec = 'blast'; this.saveSettings(); this.eraseArm = 0;
@@ -4134,7 +4736,7 @@ class Game {
       S.coins += w.n;
       pr = w.n ? { ic:w.k, title:'+' + w.n + (w.n > 1 ? ' coins!' : ' coin!'), sub:"Spend them at Bramble's wagon." } : { ic:'c0', title:'No coins...', sub:'Unlucky spin! Win the fair again for another try.' };
     } else if (w.k === 'gun') {
-      const left = []; WEAPONS.forEach((q, j) => { if (j > 0 && !S.own[q.id]) left.push(j); });
+      const left = []; WEAPONS.forEach((q, j) => { if (j > 0 && !S.own[q.id] && !q.gift) left.push(j); });
       if (left.length) { const j = left[(Math.random() * left.length) | 0]; S.own[WEAPONS[j].id] = true;
         pr = { ic:'gun', gun:j, title:'New gun: ' + WEAPONS[j].name + '!', sub:WEAPONS[j].desc.split(': ')[1] + '. Equip it from the map menu.' }; }
       else { S.coins += 3; pr = { ic:'c3', title:'+3 coins!', sub:'You already own every gun, so here are coins instead.' }; }
@@ -4304,8 +4906,12 @@ class Game {
     for (const x of (this.R.hogs || [])) r.ents.push({ type:'hog', x, y:GY, vy:0, vx:0, st:0, hp:4, r:22, on:true, act:false, t:0, flash:0, cd:0, n:0 });
     for (const x of (this.R.crows || [])) r.ents.push({ type:'crow', x, y:150, y0:rand(130, 170), vy:0, hp:2, r:20, on:true, act:false, t:rand(0, 3), flash:0, cd:0.6, n:0 });
     for (const q of this.R.puffs) r.ents.push({ type:'puff', x:q[0], y:q[1], vy:0, hp:1, r:16, on:true, act:true, t:rand(0, 3), flash:0, cd:0, n:0 });
+    for (const q of (this.R.monks || [])) r.ents.push({ type:'monk', x:q[0], y:q[1], y0:q[1], vy:0, hp:4, r:24, on:true, act:false, t:rand(0, 3), flash:0, cd:1.3, n:0 });
+    for (const x of (this.R.totems || [])) r.ents.push({ type:'totem', x, y:GY, vy:0, hp:8, r:30, on:true, act:false, t:0, flash:0, cd:1.4, n:0 });
+    for (const x of (this.R.rocks || [])) r.ents.push({ type:'rock', x, y:GY, vy:0, hp:1, r:36, on:true, act:false, t:0, flash:0, cd:0, n:0 });
+    for (const q of (this.R.drums || [])) r.ents.push({ type:'drum', x:q[0], y:q[1], vy:0, hp:1, r:32, on:true, act:true, t:0, flash:0, cd:0, n:q[2] });
     this.R.coins.forEach((q, i) => r.ents.push({ type:'coin', x:q[0], y:q[1], vy:0, hp:1, r:20, on:true, act:true, t:i, flash:0, cd:0, n:i }));
-    r.ct = 0; r.cl = this.R.plats.map((q, i) => ({ i, x0:q[0], y0:q[1], w:q[2], k:q[3] || 0, a:q[4] || 0, b:q[5] || 3, x:q[0], y:q[1], dx:0, dy:0, st:0, tt:0, sq:0 }));
+    r.ct = 0; r.cl = this.R.plats.map((q, i) => ({ i, x0:q[0], y0:q[1], w:q[2], k:q[3] || 0, a:q[4] || 0, b:q[3] === 'd' ? q[5] | 0 : q[5] || 3, x:q[0], y:q[1], dx:0, dy:0, st:q[3] === 'd' ? 2 : 0, tt:0, sq:0 }));
     for (const c of r.cl) this.cloudPos(c, 0);
     for (const Q of this.ps) { Q.lastSafe = 120; Q.lastSafeY = GY; Q.onCl = null; }
     this.player.x = 120; this.p2.x = 60; this.p3.x = 180;
@@ -4320,6 +4926,12 @@ class Game {
     for (const c of r.cl) {
       if (c.sq > 0) c.sq = Math.max(0, c.sq - dt * 3);
       if (c.k === 'h' || c.k === 'v') this.cloudPos(c, r.ct);
+      else if (c.k === 'd') {                        // stone steps: 2 asleep in the pit, 3 rising, 1 up, 4 sinking
+        if (c.st === 2) continue;
+        const was = c.tt; c.tt -= dt;
+        if (c.st === 1 && was > 1 && c.tt <= 1 && c.b === 0) this.sfx.play('steps');      // about to sink: it starts to shake
+        if (c.tt <= 0) { if (c.st === 3) { c.st = 1; c.tt = (this.diffName === 'easy' ? 5.5 : this.diffName === 'hard' ? 3.7 : 4.4) + c.b * 0.25; } else if (c.st === 1) { c.st = 4; c.tt = 0.45; } else c.st = 2; }
+      }
       else if (c.k === 'c' && c.st) { c.tt -= dt; if (c.tt <= 0) { if (c.st === 1) { c.st = 2; c.tt = 3.2; this.sfx.play('poof'); puff(c.x + c.w / 2, c.y + 10, 8, '#ece6ea', 160, 10, -60); } else c.st = 0; } }
     }
     for (const Q of PS) {
@@ -4329,6 +4941,20 @@ class Game {
         g.st = 1; g.tt = this.diffName === 'hard' ? 0.6 : this.diffName === 'easy' ? 1.1 : 0.8;
       }
     }
+  }
+  wakeDrum(e) {          // a stone drum was hit: its steps rise (or stay up for longer)
+    if (e.cd > 0) return; e.cd = 0.25; e.flash = 0.3;
+    this.sfx.play('sdrum'); ring(e.x, e.y, '#ffe9a8', 50); this.shake = Math.max(this.shake, 3);
+    for (const c of this.run.cl) if (c.k === 'd' && c.a === e.n) {
+      if (c.st === 2) { c.st = 3; c.tt = 0.22 + c.b * 0.1; puff(c.x + c.w / 2, c.y + 40, 5, '#bdbaa8', 150, 8, 500); }
+      else if (c.st === 1) c.tt = Math.max(c.tt, (this.diffName === 'easy' ? 5.5 : this.diffName === 'hard' ? 3.7 : 4.4) + c.b * 0.25);
+      else if (c.st === 4) { c.st = 3; c.tt = 0.2; }
+    }
+  }
+  hitDrums(x, y, r) {    // does a hero's shot (or blast) here hit a drum?
+    if (!this.R.drums) return false;
+    for (const e of this.run.ents) if (e.type === 'drum' && (e.x - x) * (e.x - x) + (e.y - y) * (e.y - y) < (e.r + r) * (e.r + r)) { this.wakeDrum(e); return true; }
+    return false;
   }
   safeAt(x, y) {         // a still place to come back to after a fall: ground or a cloud that does not move or blow away
     if (Math.abs(y - GY) < 1) for (const g of this.R.ground) if (x > g[0] + 40 && x < g[1] - 40) return GY;
@@ -4348,13 +4974,13 @@ class Game {
     this._fp = null;
     if (this.mode !== 'run') return y >= GY ? GY : null;
     const cl = this.run && this.run.cl;
-    if (cl) { for (const q of cl) if (q.st !== 2 && x > q.x - 10 && x < q.x + q.w + 10 && py <= q.y + 2 && y >= q.y) { this._fp = q; return q.y; } }
+    if (cl) { for (const q of cl) if (q.st < 2 && x > q.x - 10 && x < q.x + q.w + 10 && py <= q.y + 2 && y >= q.y) { this._fp = q; return q.y; } }
     else for (const q of this.R.plats) if (x > q[0] - 10 && x < q[0] + q[2] + 10 && py <= q[1] + 2 && y >= q[1]) return q[1];
     if (y >= GY && py <= GY + 2) for (const g of this.R.ground) if (x > g[0] - 8 && x < g[1] + 8) return GY;
     return null;
   }
-  entY(e) { return e.type === 'nut' || e.type === 'hog' ? e.y - 22 : e.type === 'sprout' ? e.y - 58 : e.type === 'log' ? e.y - 28 : e.type === 'thorn' ? e.y - 16 : e.y; }
-  isFoe(e) { return e.type === 'storm' || e.type === 'nut' || e.type === 'bee' || e.type === 'sprout' || e.type === 'moth' || e.type === 'hog' || e.type === 'crow'; }
+  entY(e) { return e.type === 'nut' || e.type === 'hog' ? e.y - 22 : e.type === 'sprout' ? e.y - 58 : e.type === 'log' ? e.y - 28 : e.type === 'thorn' ? e.y - 16 : e.type === 'totem' ? e.y - 44 : e.type === 'rock' ? e.y - 36 : e.y; }
+  isFoe(e) { return e.type === 'storm' || e.type === 'nut' || e.type === 'bee' || e.type === 'sprout' || e.type === 'moth' || e.type === 'hog' || e.type === 'crow' || e.type === 'monk' || e.type === 'totem'; }
   onGround(x) { return this.R.ground.some(g => x > g[0] && x < g[1]); }
   updRun(dt) {
     const r = this.run, d = this.d, P = this.target(), L = this.lead(), PS = this.players();
@@ -4369,7 +4995,8 @@ class Game {
     for (const e of r.ents) {
       if (!e.on) { if (e.type === 'puff') { e.cd -= dt; if (e.cd <= 0) e.on = true; } continue; }
       e.t += dt; e.flash -= dt;
-      if (!e.act) { if (e.x < r.camX + W + 60 + this.ax[1]) e.act = true; else continue; }
+      if (!e.act) { if (e.x < r.camX + W + 60 + this.ax[1]) { e.act = true; if (e.type === 'rock') this.sfx.play('stone'); } else continue; }
+      if (e.type === 'drum') { e.cd -= dt; continue; }
       if (e.type === 'nut') {                           // hopping acorn walkers
         e.x -= 95 * d.spd * dt;
         const onG = this.R.ground.some(g => e.x > g[0] && e.x < g[1]);
@@ -4380,8 +5007,9 @@ class Game {
         e.x -= 150 * d.spd * dt; e.y = e.y0 + Math.sin(e.t * 3) * 45;
       } else if (e.type === 'thorn') {
         // just sits there; touching it hurts (checked below)
-      } else if (e.type === 'log' || e.type === 'hog') {   // things that roll along the ground and can drop into pits
+      } else if (e.type === 'log' || e.type === 'hog' || e.type === 'rock') {   // things that roll along the ground and can drop into pits
         if (e.type === 'log') e.x -= 200 * d.spd * dt;
+        else if (e.type === 'rock') { e.x -= 250 * d.spd * dt; if (Math.random() < 0.25) puff(e.x + 20, GY - 4, 1, '#a9a695', 120, 6, 800); }
         else if (e.st === 0) { e.x -= 55 * d.spd * dt; if (Math.abs(P.x - e.x) < 420 && !P.dead && e.cd <= 0) { e.st = 1; e.cd = 0.7 * d.tel; this.sfx.play('buzz'); } else e.cd -= dt; }
         else if (e.st === 1) { e.cd -= dt; if (e.cd <= 0) { e.st = 2; e.vx = (P.x < e.x ? -1 : 1) * 380 * d.spd; e.cd = 2.2; } }
         else { e.x += e.vx * dt; e.cd -= dt; if (e.cd <= 0) { e.st = 0; e.cd = 1.5; } }
@@ -4411,6 +5039,11 @@ class Game {
         }
       } else if (e.type === 'sprout') {                 // turret plant that lobs seeds
         if (Math.abs(L.x - e.x) < 950 && !L.dead) { e.cd -= dt; if (e.cd <= 0) { e.cd = 2.3 / d.spd; this.runSeed(e); } }
+      } else if (e.type === 'monk') {                   // hangs by its tail and throws coconuts: the arm goes back first
+        e.y = e.y0 + Math.sin(e.t * 1.6) * 8;
+        if (Math.abs(L.x - e.x) < 860 && !L.dead) { const was = e.cd; e.cd -= dt; if (was > 0.5 && e.cd <= 0.5) this.sfx.play('hoot'); if (e.cd <= 0) { e.cd = 2.5 / d.spd; this.coconut(e); } }
+      } else if (e.type === 'totem') {                  // stone statue: the eyes light up and the mouth opens, then it spits a dart along the ground
+        if (Math.abs(L.x - e.x) < 900 && !L.dead) { const was = e.cd; e.cd -= dt; if (was > 0.6 && e.cd <= 0.6) this.sfx.play('grind'); if (e.cd <= 0) { e.cd = 2.7 / d.spd; this.dart(e, P.x < e.x ? -1 : 1); } }
       } else if (e.type === 'puff') {
         for (const Q of PS) if (!Q.dead && !Q._remote && (Q.dashT > 0 || Q.bounceT > 0) && this.hitsPlayer(e.x, e.y, e.r + (Q.feather ? 42 : 26), Q)) { Q.bounce(this, e); e.cd = 3; break; }
         continue;
@@ -4426,6 +5059,17 @@ class Game {
     }
     if (!r.done && !L.dead && L.x >= this.R.gate) { r.done = true; r.doneT = 1.3; for (const Q of PS) Q.inv = 99; this.sfx.play('win'); this.pop('MADE IT!', L.x, L.y - 120); }
     if (r.done) { r.doneT -= dt; if (r.doneT <= 0 && this.state === 'fight') this.onWin(); }
+  }
+  coconut(e) {
+    const p = this.eb.get(); if (!p) return;
+    const P = this.target(), T = 1.05 / this.d.spd, gr = 900, sx = e.x - 20, sy = e.y + 6, tx = P.x + rand(-50, 50);
+    Object.assign(p, { kind:'coconut', x:sx, y:sy, r:15, t:0, tel:0, tel0:0, ang:0, st:'', vx:(tx - sx) / T, vy:(Math.min(GY, P.y) - 14 - sy - 0.5 * gr * T * T) / T, golden:++e.n % goldN(3) === 0 });
+    this.sfx.play('spit');
+  }
+  dart(e, s) {
+    const p = this.eb.get(); if (!p) return;
+    Object.assign(p, { kind:'dart', x:e.x + s * 30, y:GY - 36, r:12, t:0, tel:0, tel0:0, ang:0, st:'', vx:s * 430 * this.d.spd, vy:0, golden:++e.n % goldN(4) === 0 });
+    puff(p.x, p.y, 4, '#d8e6b0', 90, 6); this.sfx.play('dart');
   }
   crowSeed(e) {
     const p = this.eb.get(); if (!p) return;
@@ -4497,8 +5141,9 @@ class Game {
     else if (w.id === 'seek') shot('seek', ang + P.zig * 0.3, 520, 1.25, 10, 2.6);
     else if (w.id === 'lance') { const b = shot('lance', ang, 1500, 4.4, 11, 1.2); if (b) { b.hits = []; b.ang = ang; } }
     else if (w.id === 'rang') { const b = shot('rang', ang, 1300, 2.6, 14, 3); if (b) { b.hits = []; b.ax = P.aimX; b.ay = P.aimY; b.trip = 0; } }
+    else if (w.id === 'coco') { const b = shot('coco', 0, 0, 5.2, 16, 4); if (b) { b.vx = P.aimX * 860; b.vy = P.aimY * 620 - 380; b.hitE = null; } }
     else { const b = shot('coil', 0, 0, 4.2, 15, 3.5); if (b) { b.vx = P.aimX * 640; b.vy = P.aimY * 560 - 420; } }
-    this.sfx.play(w.id === 'coil' ? 'coil' : w.id === 'lance' ? 'lance' : w.id === 'rang' ? 'rang' : 'shoot');
+    this.sfx.play(w.id === 'coil' ? 'coil' : w.id === 'lance' ? 'lance' : w.id === 'rang' ? 'rang' : w.id === 'coco' ? 'coco' : 'shoot');
   }
   addVine(x, delay) {
     const v = this.vines.find(v => !v.on); if (!v) return;
@@ -4602,7 +5247,7 @@ class Game {
   }
   later(t, fn) { this.timers.push({ t, fn }); }
   playMusic(want, dt) {   // the little swing loop everywhere, or a level's own recorded theme once it has loaded
-    const T = this.mode === 'boss' && this.tracks[this.level], fight = this.state === 'fight' || this.state === 'ready';
+    const T = (this.mode === 'boss' || this.mode === 'run') && this.tracks[this.level], fight = this.state === 'fight' || this.state === 'ready';
     const useT = !!(want && fight && T && T.ready && T.unlocked && !T.failed);
     this.sfx.music(want && !useT);
     const key = this.level + ':' + (this.net.guest() ? this.gId : this.startId);
@@ -4711,7 +5356,7 @@ class Game {
       if (b.kind === 'beam' || b.kind === 'flare') { this.updBeam(b, dt); continue; }
       if (b.kind === 'nova') { this.updNova(b, dt); continue; }
       if (b.kind === 'swave') { this.updSwave(b, dt); continue; }
-      if (b.kind === 'coil') b.vy += 1600 * dt;
+      if (b.kind === 'coil') b.vy += 1600 * dt; else if (b.kind === 'coco') b.vy += 1350 * dt;
       if (b.kind === 'rang') {
         const o = b.own || P;
         if (b.trip === 0) { const sp = 1300 - 1500 * b.t; if (sp <= 0) { b.trip = 1; b.hits = []; b.tt = b.t; } else { b.vx = b.ax * sp; b.vy = b.ay * sp; } }
@@ -4725,14 +5370,16 @@ class Game {
       if (b.kind === 'rang' && b.y > GY - 8) b.y = GY - 8;
       if (b.kind !== 'blast' && b.t > b.life) { b.on = false; puff(b.x, b.y, 2, C.plum2, 60, 4); continue; }
       const bx0 = this.mode === 'run' ? this.run.camX : 0;
-      if (b.kind !== 'rang' && (b.x < bx0 - 60 - XM || b.x > bx0 + W + 60 + XM || b.y < (b.kind === 'coil' ? -500 : b.sup && b.vy > 0 ? -1600 : -60))) { b.on = false; continue; }
+      if (b.kind !== 'rang' && (b.x < bx0 - 60 - XM || b.x > bx0 + W + 60 + XM || b.y < (b.kind === 'coil' || b.kind === 'coco' ? -500 : b.sup && b.vy > 0 ? -1600 : -60))) { b.on = false; continue; }
       if (b.y > GY) {
         if (b.kind === 'coil' && b.st !== 'b2') { b.y = GY; b.vy = -Math.abs(b.vy) * 0.62; b.st = b.st === 'b1' ? 'b2' : 'b1'; puff(b.x, GY, 4, '#8a5a3a', 120, 5); continue; }
+        if (b.kind === 'coco' && (this.mode !== 'run' || this.floorHere(b.x))) { b.y = GY - 8; this.cocoPop(b); continue; }
         b.on = false; puff(b.x, GY, 3, C.ink, 90, 5);
         if (b.kind === 'meteor') { ring(b.x, GY - 10, '#ffb36b', 90); puff(b.x, GY - 10, 12, '#ffb36b', 380, 10, 700); this.shake = Math.max(this.shake, 9); }
         continue;
       }
       if (this.mode === 'run') {
+        if (this.R.drums && this.hitDrums(b.x, b.y, b.r) && !b.hits && b.kind !== 'blast') { b.on = false; puff(b.x, b.y, 4, '#ffe9a8', 160, 6); if (b.kind === 'coco') this.cocoPop(b); continue; }
         for (const e of this.run.ents) {
           if (!e.on || !e.act || !this.isFoe(e)) continue;
           const ey = this.entY(e), rr2 = e.r + b.r;
@@ -4741,8 +5388,9 @@ class Game {
           else if (b.hits && (b.kind === 'lance' || b.kind === 'rang')) { if (b.hits.includes(e)) continue; b.hits.push(e); }
           else b.on = false;
           e.hp -= b.dmg; e.flash = 0.06; this.sfx.play('bhit'); puff(b.x, b.y, 3, C.ink, 150, 6);
+          if (b.kind === 'coco') { b.hitE = e; this.cocoPop(b); }
           if (!b.spec) { const o = b.own || P; o.spark = Math.min(500, o.spark + b.dmg * 1.33); }
-          if (e.hp <= 0) { e.on = false; puff(e.x, ey, 7, e.type === 'storm' ? '#8a86a8' : e.type === 'bee' ? C.gold : e.type === 'moth' ? '#d9c8f0' : e.type === 'sprout' ? C.moss : '#9a6332', 280, 9, 900, 'chunk'); ring(e.x, ey, C.cream, 40); }
+          if (e.hp <= 0) { e.on = false; puff(e.x, ey, 7, e.type === 'storm' ? '#8a86a8' : e.type === 'bee' ? C.gold : e.type === 'moth' ? '#d9c8f0' : e.type === 'sprout' ? C.moss : e.type === 'totem' ? '#a9a695' : e.type === 'monk' ? '#c8743a' : '#9a6332', 280, 9, 900, 'chunk'); ring(e.x, ey, C.cream, 40); }
           break;
         }
         continue;
@@ -4767,6 +5415,7 @@ class Game {
     if ((b.tick -= dt) > 0) return; b.tick = 0.08;
     if (this.mode === 'run') {
       for (const e of this.run.ents) {
+        if (e.type === 'drum') { const ux = e.x - b.x, uy = e.y - b.y, al = ux * dx + uy * dy; if (al > 0 && al < 1300 && Math.abs(ux * dy - uy * dx) < e.r + 30) this.wakeDrum(e); continue; }
         if (!e.on || !e.act || !this.isFoe(e)) continue;
         const ey = this.entY(e), ux = e.x - b.x, uy = ey - b.y, along = ux * dx + uy * dy;
         if (along < -20 || along > 1300 + XM || Math.abs(ux * dy - uy * dx) > e.r + (b.kind === 'flare' ? 75 : 30)) continue;
@@ -4835,6 +5484,35 @@ class Game {
         case 'seed': case 'sack':
           p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.ang += dt * (p.kind === 'sack' ? 4 : 8);
           if (p.y > GY - 6) { p.on = false; puff(p.x, GY, p.kind === 'sack' ? 9 : 5, p.golden ? C.gold : p.kind === 'sack' ? '#f7f2e6' : C.seed, 160, p.kind === 'sack' ? 9 : 5, 600); }
+          break;
+        case 'slug':                                  // General Mossjaw's bullets: stopped by the floor and by a standing pillar
+          p.x += p.vx * dt; p.y += p.vy * dt;
+          if (p.y > GY - 4) { p.on = false; puff(p.x, GY - 4, 3, '#cbb486', 150, 5, 600); break; }
+          if (p.x < -60 - XM || p.x > W + 60 + XM) { p.on = false; break; }
+          if (B.blocked) { const w = B.blocked(p); if (w) { p.on = false; B.chip(this, w); } }
+          break;
+        case 'gren':                                  // lands, blinks for a moment, goes off
+          if (p.st !== 'sit') { p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.ang += dt * 9; if (p.y >= GY - 16) { p.y = GY - 16; p.st = 'sit'; p.vx = 0; p.vy = 0; p.hang = 0.34; this.sfx.play('tick'); } }
+          else if ((p.hang -= dt) <= 0) { p.on = false; this.blow(p.x, GY - 30, p.rad || 84); }
+          break;
+        case 'bomb':
+          p.vy += 1100 * dt; p.y += p.vy * dt; p.ang = Math.sin(p.t * 9) * 0.15;
+          if (p.y >= GY - 22) { p.on = false; this.blow(p.x, GY - 34, p.rad || 74); }
+          break;
+        case 'boom': if (p.t > 0.42) p.on = false; continue;      // only the picture of a blast
+        case 'tile':                                  // a glowing floor tile, then a blast straight up
+          if ((p.tel -= dt) <= 0) { p.on = false; this.zone(p.x - p.r, p.x + p.r, GY - 105, 9999); this.boom(p.x, GY - 40, 72); if (B.smash) B.smash(this, p.x, 50); }
+          continue;
+        case 'rwave':
+          p.x += p.vx * dt; if (Math.random() < 0.3) puff(p.x, GY - 8, 1, '#a9a695', 160, 7, 900);
+          if (p.x < -80 - XM) p.on = false;
+          break;
+        case 'coconut':
+          p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.ang += dt * 7;
+          if (p.y > GY - 10 && this.floorHere(p.x)) { p.on = false; puff(p.x, GY - 4, 6, p.golden ? C.gold : '#f3e9d2', 190, 6, 700); } else if (p.y > H + EYB + 40) p.on = false;
+          break;
+        case 'dart':
+          p.x += p.vx * dt; if (p.x < this.run.camX - 80 - XM || p.x > this.run.camX + W + 80 + XM) p.on = false;
           break;
         case 'kern': case 'pseed':
           p.x += p.vx * dt; p.y += p.vy * dt; p.ang += dt * 10;
@@ -4956,6 +5634,21 @@ class Game {
       }
     }
   }
+  floorHere(x) { return this.R.ground.some(q => x > q[0] && x < q[1]); }
+  boom(x, y, r) {        // the picture of a blast (a shot that hurts nobody, so the guests see it too)
+    const p = this.eb.get(); if (p) Object.assign(p, { kind:'boom', x, y, r, t:0, tel:0, tel0:0, ang:rand(0, 6), st:'', vx:0, vy:0, golden:false });
+    this.sfx.play('boom'); this.shake = Math.max(this.shake, 8); puff(x, y, 7, '#8b8876', 300, 8, 800, 'chunk');
+  }
+  blow(x, y, r) { this.zoneC(x, y, r); this.boom(x, y, r); if (this.boss.smash && this.mode === 'boss') this.boss.smash(this, x, r - 14); }
+  cocoPop(b) {           // Coco Popper: the coconut bursts and hits everything close by
+    const R = 92, B = this.boss; b.on = false; this.sfx.play('cocopop');
+    ring(b.x, b.y, '#fff6e0', 66); puff(b.x, b.y, 7, '#f3e9d2', 260, 7, 700); puff(b.x, b.y, 4, '#7a4a30', 260, 8, 800, 'chunk');
+    if (this.mode === 'run') {
+      this.hitDrums(b.x, b.y, 50);
+      for (const e of this.run.ents) { if (!e.on || !e.act || e === b.hitE || !this.isFoe(e)) continue; const ey = this.entY(e); if (Math.hypot(e.x - b.x, ey - b.y) > R + e.r) continue;
+        e.hp -= b.dmg * 0.6; e.flash = 0.06; if (e.hp <= 0) { e.on = false; puff(e.x, ey, 7, '#9a6332', 280, 9, 900, 'chunk'); ring(e.x, ey, C.cream, 40); } }
+    } else if (!b.hitE && B.hitTest(b.x, b.y, R * 0.75) && B.damage(b.dmg * 0.6, this)) { const o = b.own || this.player; o.spark = Math.min(500, o.spark + b.dmg * 0.8); }
+  }
   updVines(dt) {
     const P = this.player;
     for (const v of this.vines) {
@@ -5044,8 +5737,42 @@ class Game {
       for (let i = 0; i < 5; i++) { const y = 260 + i * 60, x = W - ((t * 420 + i * 230) % (W + 200)); X.beginPath(); X.moveTo(x, y); X.lineTo(x + 120, y); X.moveTo(x, y); X.lineTo(x + 18, y - 12); X.moveTo(x, y); X.lineTo(x + 18, y + 12); X.stroke(); }
     }
   }
+  drawIsleThing(p, t) {  // shots and blasts of Drumstone Isle
+    const spark = (r, col) => { circ(0, 0, r + 7 + Math.sin(t * 16) * 2); X.fillStyle = col; X.fill(); };
+    if (p.kind === 'tile') {           // a floor tile with a fire rune: it glows, flickers faster and faster, then blows
+      const k = 1 - p.tel / (p.tel0 || 1), pl = 0.5 + 0.5 * Math.sin(p.t * (8 + 26 * k)), w = p.r;
+      X.fillStyle = 'rgba(255,' + Math.round(190 - 110 * k) + ',60,' + (0.1 + 0.2 * k * (0.5 + 0.5 * pl)) + ')'; X.beginPath(); X.moveTo(p.x - w + 4, GY); X.lineTo(p.x - w * 0.7, GY - 30 - 70 * k); X.lineTo(p.x + w * 0.7, GY - 30 - 70 * k); X.lineTo(p.x + w - 4, GY); X.closePath(); X.fill();
+      rr(p.x - w, GY - 3, w * 2, 29, 5); fs('rgb(255,' + Math.round(196 - 110 * k * pl) + ',' + Math.round(90 - 40 * k) + ')', 5);
+      X.strokeStyle = '#fff6c8'; X.lineWidth = 4; X.beginPath(); X.moveTo(p.x - 24, GY + 18); X.lineTo(p.x - 10, GY + 5); X.lineTo(p.x, GY + 16); X.lineTo(p.x + 10, GY + 5); X.lineTo(p.x + 24, GY + 18); X.stroke();
+      for (let i = 0; i < 4; i++) { const q = (t * 1.8 + i / 4 + p.x * 0.01) % 1; circ(p.x + (i - 1.5) * w * 0.45, GY - 4 - q * (26 + 60 * k), 4 * (1 - q) + 1); X.fillStyle = '#ffd66b'; X.fill(); }
+      return;
+    }
+    if (p.kind === 'gren' || p.kind === 'bomb') {      // where it will land: a shadow that tightens as it comes down
+      const gr = p.kind === 'gren' ? 900 : 1100, h = GY - 18 - p.y, T = h > 2 ? (-p.vy + Math.sqrt(Math.max(0, p.vy * p.vy + 2 * gr * h))) / gr : 0, lx = p.x + p.vx * T, a = clamp(1.15 - T, 0.2, 1), R = 84 - 20 * a;
+      X.fillStyle = 'rgba(20,10,18,' + 0.45 * a + ')'; X.beginPath(); X.ellipse(lx, GY + 4, R * 0.6, 8, 0, 0, TAU); X.fill();
+      X.setLineDash([10, 9]); X.lineDashOffset = -t * 60; X.lineWidth = 3.5; X.strokeStyle = 'rgba(255,' + Math.round(220 - 110 * a) + ',110,' + (0.45 + 0.5 * a) + ')'; X.beginPath(); X.ellipse(lx, GY + 4, R, 12, 0, 0, TAU); X.stroke(); X.setLineDash([]);
+    }
+    X.save(); X.translate(p.x, p.y);
+    if (p.golden) spark(p.r, 'rgba(255,217,92,0.55)');
+    if (p.kind === 'slug') {
+      X.rotate(Math.atan2(p.vy, p.vx) || 0); X.fillStyle = 'rgba(255,214,107,0.35)'; X.beginPath(); X.moveTo(6, -8); X.lineTo(-52, 0); X.lineTo(6, 8); X.closePath(); X.fill();
+      X.beginPath(); X.moveTo(-13, -7); X.lineTo(4, -7); X.quadraticCurveTo(17, -5, 19, 0); X.quadraticCurveTo(17, 5, 4, 7); X.lineTo(-13, 7); X.closePath(); fs('#ffb43c', 3.5); X.fillStyle = '#fff3c0'; X.fillRect(-9, -4, 15, 3.5); X.fillStyle = '#b5763c'; X.fillRect(-12, -5.5, 4, 11);
+    } else if (p.kind === 'gren') { X.rotate(p.st === 'sit' ? 0.5 : p.ang); if (p.st === 'sit') spark(20, 'rgba(255,90,60,' + (0.25 + 0.25 * Math.sin(t * 50)) + ')'); grenShape(1.2, p.golden ? 2 : p.st === 'sit' && Math.sin(t * 50) > 0 ? 1 : 0); }
+    else if (p.kind === 'bomb') { X.rotate(p.ang); bombShape(23, t); }
+    else if (p.kind === 'boom') {      // a cartoon blast: star, ring, smoke
+      const k = clamp(p.t / 0.42, 0, 1), R = p.r * (0.55 + 0.55 * Math.sqrt(k)); X.globalAlpha = 1 - k * k;
+      for (let i = 0; i < 7; i++) { const a = p.ang + i * TAU / 7; circ(Math.cos(a) * R * 0.8, Math.sin(a) * R * 0.7 - k * 20, R * 0.3 * (1 - k * 0.4)); fs('#8a8090', 3); }
+      X.beginPath(); for (let i = 0; i < 18; i++) { const a = p.ang + i / 18 * TAU, q = R * (i % 2 ? 0.62 : 1.02); X.lineTo(Math.cos(a) * q, Math.sin(a) * q); } X.closePath(); fs('#ff8a3a', 5); circ(0, 0, R * 0.52 * (1 - k * 0.5)); X.fillStyle = '#ffe08a'; X.fill(); circ(0, 0, R * 0.28 * (1 - k)); X.fillStyle = '#ffffff'; X.fill();
+    } else if (p.kind === 'rwave') {   // rock shards running along the floor
+      const s = Math.sin(p.t * 26) * 4; for (const [x, h, w] of [[26, 30, 15], [0, 62 + s, 20], [-24, 40 - s, 16]]) { X.beginPath(); X.moveTo(x - w, 28); X.lineTo(x - w * 0.3 - 8, 28 - h); X.lineTo(x + w * 0.5, 28 - h * 0.6); X.lineTo(x + w, 28); X.closePath(); fs(x ? '#a9a695' : '#bdbaa8', 4.5); }
+      X.fillStyle = '#6bb05a'; X.fillRect(-16, 20, 30, 6);
+    } else if (p.kind === 'coconut') { X.rotate(p.ang); circ(0, 0, p.r + 5); X.fillStyle = p.golden ? 'rgba(255,217,92,0.5)' : 'rgba(216,67,58,0.4)'; X.fill(); circ(0, 0, 16); fs(p.golden ? C.gold : '#7a4a30', 4); for (const [x, y] of [[-5, -2], [5, -2], [0, 6]]) { circ(x, y, 2.8); X.fillStyle = C.ink; X.fill(); } }
+    else if (p.kind === 'dart') { X.scale(p.vx < 0 ? 1.15 : -1.15, 1.15); X.fillStyle = p.golden ? 'rgba(255,217,92,0.5)' : 'rgba(216,67,58,0.35)'; X.beginPath(); X.ellipse(0, 0, 32, 14, 0, 0, TAU); X.fill(); X.beginPath(); X.moveTo(-30, 0); X.lineTo(-12, -8); X.lineTo(-12, 8); X.closePath(); fs(p.golden ? C.gold : '#a9a695', 3.5); rr(-14, -3, 30, 6, 2); fs('#b5763c', 3); for (const s of [-1, 1]) { X.beginPath(); X.moveTo(8, 0); X.lineTo(22, s * 11); X.lineTo(28, s * 10); X.lineTo(20, 0); X.closePath(); fs('#d8433a', 2.5); } }
+    X.restore();
+  }
   drawEnemy(p, t) {
     if (SEAK.has(p.kind)) { this.drawSeaThing(p, t); return; }
+    if (ISK.has(p.kind)) { this.drawIsleThing(p, t); return; }
     if (FALL.has(p.kind) && p.tel > 0) {     // falling warning shadow
       const k = 1 - p.tel / p.tel0, pl = 0.5 + 0.5 * Math.sin(t * 22);
       if ((p.kind === 'acorn' || p.kind === 'needle' || p.kind === 'flour' || p.kind === 'junk') && !this.settings.warn) {
@@ -5324,6 +6051,10 @@ class Game {
       for (let k = 0; k < 3; k++) { X.beginPath(); X.arc(0, 0, b.r + 8, k * TAU / 3, k * TAU / 3 + 1.3); X.stroke(); }
       X.rotate(-t * 21); X.lineWidth = 3; X.strokeStyle = '#fff3a8';
       for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + Math.sin(t * 13 + k) * 0.3; X.beginPath(); X.moveTo(Math.cos(a) * b.r * 0.6, Math.sin(a) * b.r * 0.6); X.lineTo(Math.cos(a + 0.2) * b.r * 0.95, Math.sin(a + 0.2) * b.r * 0.95); X.lineTo(Math.cos(a - 0.1) * b.r * 1.3, Math.sin(a - 0.1) * b.r * 1.3); X.stroke(); }
+    } else if (b.kind === 'coco') {    // Coco Popper: a coconut with a little face
+      circ(0, 0, 20); X.lineWidth = 3; X.strokeStyle = 'rgba(255,255,255,0.95)'; X.stroke(); X.rotate(t * 11); circ(0, 0, 16); fs('#8a5a3a', 3.5);
+      X.strokeStyle = 'rgba(28,16,24,0.45)'; X.lineWidth = 2; for (const q of [-7, 2, 10]) { X.beginPath(); X.moveTo(q, -12); X.quadraticCurveTo(q + 3, -8, q + 1, -3); X.stroke(); }
+      for (const q of [-5, 5]) { circ(q, 1, 3); X.fillStyle = C.ink; X.fill(); } circ(0, 8, 3.4); X.fill();
     } else if (b.kind === 'meteor') {  // SUPER: a blazing meteor with a fire tail
       const l = Math.hypot(b.vx, b.vy) || 1, ux = -b.vx / l, uy = -b.vy / l;
       for (let k = 6; k >= 1; k--) { circ(ux * k * 16, uy * k * 16, b.r * (1.05 - k * 0.12)); X.fillStyle = k > 3 ? 'rgba(255,120,60,' + (0.5 - k * 0.05) + ')' : 'rgba(255,214,106,' + (0.85 - k * 0.12) + ')'; X.fill(); }
@@ -5543,7 +6274,7 @@ class Game {
     const P = this.player, B = this.boss;
     const cam = (P.x - 420) / W;
     const bi = this.bosses.indexOf(this.boss), sfx = bi === 1 ? '2' : bi === 2 ? '3' : bi === 3 ? '4' : '', bg = this.bg;
-    if (bi === 4) this.drawSea(t, B, cam);
+    if (bi === 4) this.drawSea(t, B, cam); else if (bi === 5) this.drawTemple(t, B, cam);
     else {
     X.drawImage(bg['sky' + sfx], 0, 0, W, H);
     if (bi === 1) { X.fillStyle = '#fff6d8'; for (let i = 0; i < 14; i++) { const x = (i * 331 + 60) % W, y = 30 + (i * 71) % 260; if ((i + Math.floor(t * 2.5)) % 5 === 0) { circ(x, y, 2.8); X.fill(); } } }   // twinkling stars
@@ -5576,6 +6307,7 @@ class Game {
   }
   drawRunWorld(t) {
     if (this.R.sky) { this.drawSkyWorld(t); return; }
+    if (this.R.jungle) { this.drawJungleWorld(t); return; }
     const r = this.run, cx = r.camX;
     X.drawImage(this.bg.sky, 0, 0, W, H);
     const night = this.R.night;
@@ -5662,6 +6394,84 @@ class Game {
     for (const e of r.ents) if (e.on && (e.act || e.x < cx + W + EXR + 80)) this.drawEnt(e, t);
     this.drawActors(t);
     X.restore();
+  }
+  drawTemple(t, B, cam) {  // Drumstone Temple: a sunset yard that falls apart in phase 3
+    const bg = this.ensureTemple(), w = B.wreck || 0;
+    X.drawImage(bg.sky, 0, 0, W, H);
+    if (w > 0) { X.fillStyle = 'rgba(200,50,40,' + 0.3 * w + ')'; fillAll(); }
+    X.drawImage(bg.far, -60 - cam * 30, 0, W + 120, H);
+    X.save(); if (w > 0 && !B.dead) X.translate(Math.sin(t * 37) * 1.2 * w, 0); X.drawImage(bg.mid, -60 - cam * 70, 0, W + 120, H);
+    const mx = -cam * 70, f = 0.85 + 0.15 * Math.sin(t * 12) * Math.sin(t * 5);
+    for (const x of [250, 574, 940, 1140]) {        // torches on the wall
+      const y = x > 800 ? 420 : 470; rr(mx + x - 5, y, 10, 46, 3); fs('#5e4a3a', 3); circ(mx + x, y - 18, 58 * f); X.fillStyle = 'rgba(255,190,90,0.16)'; X.fill();
+      X.beginPath(); X.moveTo(mx + x - 11, y); X.quadraticCurveTo(mx + x - 15, y - 22 * f, mx + x + Math.sin(t * 9 + x) * 3, y - 42 * f); X.quadraticCurveTo(mx + x + 15, y - 22 * f, mx + x + 11, y); X.closePath(); fs('#f2803a', 3);
+    }
+    if (w > 0) {                                    // the wall splits, light and dust pour in
+      X.strokeStyle = C.ink; X.lineJoin = 'round';
+      for (const [x, y, s] of [[150, 440, 1], [520, 430, -1], [760, 440, 1], [880, 256, 1], [1200, 262, -1], [1080, 250, 1]]) { X.lineWidth = 7 * w; X.beginPath(); X.moveTo(mx + x, y); for (const [a, b] of [[16, 34], [-4, 58], [22, 96], [6, 128], [30, 168]]) if (b < 190 * w) X.lineTo(mx + x + a * s, y + b); X.stroke(); }
+      for (const [x, r] of [[330, 0.16], [690, -0.1], [1010, 0.12]]) { X.save(); X.translate(mx + x, -40); X.rotate(r); const g = 0.13 * w * (0.8 + 0.2 * Math.sin(t * 2 + x)); X.fillStyle = 'rgba(255,220,150,' + g + ')'; X.beginPath(); X.moveTo(-26, 0); X.lineTo(34, 0); X.lineTo(110, GY + 60); X.lineTo(-90, GY + 60); X.closePath(); X.fill(); X.restore(); }
+    }
+    X.restore();
+    X.drawImage(bg.ground, 0, GY - 10, W, H - GY + 10);
+  }
+  drawJungleWorld(t) {   // Ruin Rumble: jungle and sunken ruins
+    const r = this.run, cx = r.camX, bg = this.ensureJungle(), x0 = cx - EXL, x1 = cx + W + EXR, seen = (a, b) => b > x0 - 40 && a < x1 + 40;
+    X.drawImage(bg.sky, 0, 0, W, H);
+    for (const [img, f] of [[bg.far, 0.15], [bg.mid, 0.45]]) { const o = -((cx * f) % W); X.drawImage(img, o, 0, W, H); X.drawImage(img, o + W, 0, W, H); }
+    X.fillStyle = 'rgba(18,48,58,0.2)'; fillAll();                                  // push the background back
+    const zk = clamp((cx + W / 2 - this.R.zone) / 900, 0, 1) * clamp((9900 - cx - W / 2) / 700, 0, 1);      // the sunken halls: dusky and torch-lit
+    if (zk > 0) { X.fillStyle = 'rgba(30,26,70,' + 0.42 * zk + ')'; fillAll(); }
+    this.edgeFill();
+    X.save(); X.translate(-cx, 0);
+    this.drawProps(t, cx);
+    X.fillStyle = '#10313a'; X.fillRect(x0, GY + 44, x1 - x0, H - GY + EYB);              // dark water deep in the pits
+    X.strokeStyle = 'rgba(150,230,220,0.35)'; X.lineWidth = 3;
+    for (let x = Math.floor(x0 / 90) * 90; x < x1; x += 90) { const w = Math.sin(t * 1.5 + x) * 8; X.beginPath(); X.moveTo(x + w, GY + 62 + (x % 4) * 6); X.lineTo(x + 34 + w, GY + 62 + (x % 4) * 6); X.stroke(); }
+    for (const c of r.cl) if (c.k === 'd' && seen(c.x, c.x + c.w)) this.drawStep(c, t);
+    for (let i = 0; i < this.R.ground.length; i++) {
+      const g0 = this.R.ground[i], a0 = i ? g0[0] : Math.min(g0[0], x0 - 40), b0 = g0[1]; if (!seen(a0, b0)) continue;
+      const a = Math.max(a0, x0 - 60), b = Math.min(b0, x1 + 60);
+      X.fillStyle = '#77735f'; X.fillRect(a, GY, b - a, H - GY + EYB);
+      X.strokeStyle = 'rgba(28,16,24,0.4)'; X.lineWidth = 3;                              // rows of old stone blocks
+      for (let k = 0; k < 3; k++) { const y = GY + 18 + k * 36; X.beginPath(); X.moveTo(a, y); X.lineTo(b, y); X.stroke();
+        for (let x = Math.ceil((a - (k % 2) * 46) / 92) * 92 + (k % 2) * 46; x < b; x += 92) { X.beginPath(); X.moveTo(x, y); X.lineTo(x, y + 36); X.stroke(); if (k < 2 && (x / 46) % 5 === 0) { rr(x + 20, y + 8, 50, 21, 4); X.fillStyle = 'rgba(28,16,24,0.16)'; X.fill(); circ(x + 45, y + 18, 6); X.stroke(); } } }
+      X.fillStyle = '#5f9a4a'; X.fillRect(a, GY, b - a, 15); X.fillStyle = '#86c060'; X.fillRect(a, GY, b - a, 5);
+      X.beginPath(); X.moveTo(a0, H + EYB); X.lineTo(a0, GY); X.lineTo(b0, GY); X.lineTo(b0, H + EYB); X.lineWidth = 5; X.strokeStyle = C.ink; X.stroke();
+      for (let x = Math.ceil((a + 10) / 58) * 58; x < b - 22; x += 58) { X.beginPath(); X.moveTo(x, GY + 3); X.quadraticCurveTo(x - 6, GY - 12, x - 13, GY - 15); X.quadraticCurveTo(x - 1, GY - 13, x + 4, GY - 2); X.quadraticCurveTo(x + 7, GY - 15, x + 17, GY - 18); X.quadraticCurveTo(x + 10, GY - 8, x + 12, GY + 3); X.closePath(); fs('#5f9a4a', 3); }
+      for (const ex of [a0 + 6, b0 - 6]) if (i || ex !== a0 + 6) { X.beginPath(); X.moveTo(ex, GY + 8); X.quadraticCurveTo(ex + 8, GY + 50, ex - 3, GY + 92); X.lineWidth = 8; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 4; X.strokeStyle = '#6bb05a'; X.stroke(); }
+      if (i + 1 < this.R.ground.length) {                                                 // carved stone before each pit: a jumping figure, or a drum
+        const sx = b0 - 74; if (!seen(sx - 40, sx + 40)) continue;
+        const drum = (this.R.drums || []).some(q => q[0] > b0 && q[0] < this.R.ground[i + 1][0]);
+        rr(sx - 36, GY - 84, 72, 86, 10); fs('#bdbaa8', 4); blob(sx - 20, GY - 84, 18, 7, 0.12, sx, 9); fs('#6bb05a', 2.5);
+        if (drum) { X.save(); X.translate(sx, GY - 54); drumShape(20, 0); X.restore(); txt('SHOOT', sx, GY - 18, 17, C.ink); }
+        else txt('JUMP', sx, GY - 42, 21, C.ink);
+      }
+    }
+    for (const c of r.cl) if (c.k !== 'd' && seen(c.x, c.x + c.w)) this.drawSlab(c.x, c.y, c.w, c.i);
+    this.drawFinish(cx);
+    for (const e of r.ents) if (e.on && (e.act || e.x < x1 + 80) && (e.type !== 'drum' || seen(e.x - 60, e.x + 60))) this.drawEnt(e, t);
+    this.drawActors(t);
+    X.restore();
+    for (let i = 0; i < 9; i++) { const x = ((i * 181 + Math.sin(t * 0.6 + i) * 50 - cx * 0.7) % (W + 80) + W + 80) % (W + 80) - 40, y = 170 + (i * 97) % 330 + Math.sin(t * 1.1 + i * 2) * 22, a = 0.35 + 0.35 * Math.sin(t * 2.4 + i * 1.9);   // drifting fireflies
+      circ(x, y, 3.4); X.fillStyle = 'rgba(226,255,140,' + a + ')'; X.fill(); }
+  }
+  drawSlab(x, y, w, s) { // a mossy stone slab to stand on
+    X.fillStyle = 'rgba(16,30,34,0.3)'; X.beginPath(); X.ellipse(x + w / 2, y + 42, w * 0.4, 7, 0, 0, TAU); X.fill();
+    rr(x, y, w, 30, 6); fs('#a9a695', 5.5); X.fillStyle = '#c9c6b4'; X.fillRect(x + 6, y + 5, w - 12, 5);
+    X.strokeStyle = 'rgba(28,16,24,0.45)'; X.lineWidth = 2.5; for (let k = x + 40; k < x + w - 12; k += 44) { X.beginPath(); X.moveTo(k, y + 11); X.lineTo(k - 3, y + 27); X.stroke(); }
+    blob(x + 12, y + 2, 20, 8, 0.1, s, 9); fs('#6bb05a', 3); blob(x + w - 16, y + 2, 16, 7, 0.1, s + 3, 9); fs('#5a9a4c', 3);
+    for (const vx of [x + 10, x + w - 20]) { X.beginPath(); X.moveTo(vx, y + 26); X.quadraticCurveTo(vx + 6, y + 40, vx - 1, y + 52 + (s % 3) * 7); X.lineWidth = 6; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 3; X.strokeStyle = '#6bb05a'; X.stroke(); }
+  }
+  drawStep(c, t) {       // a stone step on its pillar: rises when its drum is hit, shakes before it sinks again
+    const k = c.st === 1 ? 1 : c.st === 3 ? 1 - clamp(c.tt / 0.3, 0, 1) : c.st === 4 ? clamp(c.tt / 0.45, 0, 1) : 0, deep = GY + 46 - c.y;
+    const e = k * k * (3 - 2 * k), y = c.y + (1 - e) * deep, late = c.st === 1 && c.tt < 1, jx = late ? Math.sin(t * 62 + c.i) * 3 * (1.2 - c.tt) : 0;
+    X.save(); X.beginPath(); X.rect(c.x - 30, -EYT - 60, c.w + 60, GY + 50 + EYT + 60); X.clip();          // it comes up out of the water
+    X.translate(jx, 0); rr(c.x + c.w * 0.22, y + 20, c.w * 0.56, GY + 70 - y, 4); fs('#8b8876', 5);
+    X.strokeStyle = 'rgba(28,16,24,0.4)'; X.lineWidth = 2.5; for (let q = y + 52; q < GY + 50; q += 34) { X.beginPath(); X.moveTo(c.x + c.w * 0.24, q); X.lineTo(c.x + c.w * 0.76, q); X.stroke(); }
+    rr(c.x, y, c.w, 30, 6); fs(late && Math.sin(t * 24) > 0 ? '#f0d9a0' : '#d8c9a0', 5.5); X.fillStyle = '#efe4c4'; X.fillRect(c.x + 6, y + 5, c.w - 12, 5);
+    for (let i = 0; i < 3; i++) { circ(c.x + c.w * (0.25 + i * 0.25), y + 19, 5); X.lineWidth = 2.5; X.strokeStyle = 'rgba(192,87,58,0.9)'; X.stroke(); }
+    X.restore();
+    if (c.st !== 1 || late) { X.fillStyle = 'rgba(210,245,240,0.6)'; for (let i = 0; i < 3; i++) { const q = (t * 2 + i / 3) % 1; circ(c.x + c.w * (0.3 + i * 0.2), GY + 44 - q * 16, 4 * (1 - q) + 1); if (c.st !== 2 || i === 1) X.fill(); } }
   }
   drawCloudPlat(c, t) {  // a cloud you can stand on (pre-drawn picture, so it is cheap)
     let al = 1, jx = 0;
@@ -5754,6 +6564,20 @@ class Game {
         X.beginPath(); X.moveTo(-60, -168); X.lineTo(60, -168); X.lineTo(40, -90); X.lineTo(-40, -90); X.closePath(); fs('#4a5a8a', 4);
         circ(0, -192, 26); fs('#e3c07a', 4); X.beginPath(); X.moveTo(-40, -208); X.lineTo(40, -208); X.lineTo(14, -250); X.lineTo(-14, -250); X.closePath(); fs('#3a2a30', 4);
         X.fillStyle = C.ink; circ(-9, -194, 4); X.fill(); circ(9, -194, 4); X.fill();
+      } else if (k === 'palm') {
+        X.translate(0, 0); palm(0, 0, 250, (x * 0.37) % 1);
+      } else if (k === 'column') {                  // broken column with moss
+        const h = 150 + (x * 7) % 90; rr(-34, -h, 68, h, 6); fs('#8f8c7c', 4.5); X.strokeStyle = 'rgba(28,16,24,0.35)'; X.lineWidth = 3; for (const q of [-14, 6, 22]) { X.beginPath(); X.moveTo(q, -h + 14); X.lineTo(q, -14); X.stroke(); }
+        rr(-46, -18, 92, 20, 5); fs('#a19e8d', 4); X.beginPath(); X.moveTo(-42, -h + 6); X.lineTo(-38, -h - 20); X.lineTo(-8, -h - 8); X.lineTo(14, -h - 26); X.lineTo(42, -h - 4); X.lineTo(42, -h + 8); X.closePath(); fs('#a19e8d', 4);
+        blob(-16, -h - 10, 26, 9, 0.1, x, 9); fs('#5a9a4c', 3); X.beginPath(); X.moveTo(30, -h); X.quadraticCurveTo(44, -h + 50, 30, -h + 90); X.lineWidth = 7; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 3.5; X.strokeStyle = '#6bb05a'; X.stroke();
+      } else if (k === 'idol') {                    // big sleepy stone face, half sunk in the ground
+        X.beginPath(); X.moveTo(-84, 0); X.quadraticCurveTo(-96, -130, -40, -168); X.quadraticCurveTo(0, -188, 40, -168); X.quadraticCurveTo(96, -130, 84, 0); X.closePath(); fs('#8f8c7c', 5);
+        X.strokeStyle = C.ink; X.lineWidth = 5; for (const s of [-1, 1]) { X.beginPath(); X.moveTo(s * 58, -104); X.quadraticCurveTo(s * 36, -88, s * 16, -102); X.stroke(); }
+        rr(-15, -96, 30, 44, 9); fs('#a19e8d', 4); rr(-44, -38, 88, 15, 6); fs('#4d4a44', 4); blob(-34, -164, 36, 12, 0.1, x, 9); fs('#5a9a4c', 3); circ(0, -142, 11); X.lineWidth = 4; X.stroke();
+      } else if (k === 'torch') {
+        rr(-7, -150, 14, 150, 3); fs('#5e4a3a', 3.5); X.beginPath(); X.moveTo(-20, -164); X.lineTo(20, -164); X.lineTo(11, -142); X.lineTo(-11, -142); X.closePath(); fs('#8f8c7c', 3.5);
+        const f = 1 + Math.sin(t * 13 + x) * 0.15; circ(0, -182, 74 * f); X.fillStyle = 'rgba(255,170,70,0.16)'; X.fill();
+        X.beginPath(); X.moveTo(-14, -164); X.quadraticCurveTo(-20, -190 * f, 0, -214 * f); X.quadraticCurveTo(20, -190 * f, 14, -164); X.closePath(); fs('#f2803a', 3); X.beginPath(); X.moveTo(-7, -164); X.quadraticCurveTo(-8, -180, 0, -194 * f); X.quadraticCurveTo(8, -180, 7, -164); X.closePath(); X.fillStyle = '#ffe08a'; X.fill();
       } else if (k === 'well') {
         rr(-60, -70, 120, 70, 8); fs('#8a8a96', 5); for (const s of [-1, 1]) { rr(s * 50 - 6, -160, 12, 92, 3); fs('#6b4630', 3); }
         X.beginPath(); X.moveTo(-74, -150); X.lineTo(0, -196); X.lineTo(74, -150); X.closePath(); fs('#5a2f55', 4);
@@ -5763,8 +6587,8 @@ class Game {
         for (const wx of [-90, 50]) { rr(wx, -130, 44, 44, 4); X.fillStyle = 'rgba(255,210,110,' + (0.8 + Math.sin(t * 2 + wx) * 0.15) + ')'; X.fill(); X.lineWidth = 4; X.strokeStyle = C.ink; X.stroke(); }
         rr(-24, -90, 48, 90, 6); fs('#3a2a30', 4);
       } else if (k === 'arch') {        // the sign at the start of the new area
-        for (const sx of [-110, 110]) { rr(sx - 10, -250, 20, 250, 5); fs('#7a4a30', 4); }
-        rr(-150, -290, 300, 64, 12); fs(night ? '#3a2a50' : C.gold, 5);
+        for (const sx of [-110, 110]) { rr(sx - 10, -250, 20, 250, 5); fs(this.R.jungle ? '#8f8c7c' : '#7a4a30', 4); }
+        rr(-150, -290, 300, 64, 12); fs(this.R.jungle ? '#d8c9a0' : night ? '#3a2a50' : C.gold, 5);
         txt(this.R.zoneName || '', 0, -257, 30, night ? '#ffd679' : C.ink, 'center', night ? 4 : 0);
       }
       X.restore();
@@ -5806,6 +6630,38 @@ class Game {
         X.beginPath(); X.moveTo(s2 * 24, -18); X.lineTo(s2 * 5, -11); X.lineWidth = 4; X.strokeStyle = C.ink; X.stroke(); }
       X.beginPath(); X.moveTo(-10, 14); X.lineTo(-4, 10); X.lineTo(2, 15); X.lineTo(8, 10); X.lineTo(12, 14); X.lineWidth = 3; X.stroke();
       if (!ch && e.st === 0) { X.beginPath(); X.moveTo(4, 26); X.lineTo(-4, 38); X.lineTo(3, 38); X.lineTo(-3, 50); X.lineWidth = 3; X.strokeStyle = '#ffe07a'; X.stroke(); }
+    } else if (e.type === 'drum') {                  // stone drum on a pillar (or on a rope, high up): shoot it
+      const hit = clamp(e.flash / 0.3, 0, 1) || (e.flash > 0 ? 1 : 0), pl = 0.5 + 0.5 * Math.sin(t * 4), low = e.y > 500;
+      if (low) { rr(-17, 20, 34, H - e.y, 4); fs('#8b8876', 5); rr(-28, 24, 56, 14, 4); fs('#a9a695', 4); }
+      else { X.lineWidth = 7; X.strokeStyle = C.ink; X.beginPath(); X.moveTo(-18, -24); X.lineTo(-10, -EYT - e.y - 20); X.moveTo(18, -24); X.lineTo(10, -EYT - e.y - 20); X.stroke(); X.lineWidth = 3.5; X.strokeStyle = '#a87a4a'; X.stroke(); X.rotate(Math.sin(t * 1.5) * 0.04 + hit * Math.sin(t * 50) * 0.08); }
+      circ(0, 0, 42 + pl * 6); X.fillStyle = 'rgba(255,224,130,' + (0.16 + 0.14 * pl) + ')'; X.fill();
+      X.scale(1 + hit * 0.16, 1 + hit * 0.16); drumShape(32, hit);
+    } else if (e.type === 'monk') {                  // little jungle monkey in a leaf cap, hanging by its tail
+      const wind = e.cd < 0.5 && e.cd > 0 ? 1 - e.cd / 0.5 : 0, sw = Math.sin(t * 1.6 + e.x) * 0.1, fur = col('#c8743a'), skin = col('#f0c79a');
+      X.beginPath(); X.moveTo(20, -EYT - e.y - 30); X.quadraticCurveTo(26, -90, 14, -52); X.lineWidth = 8; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 4; X.strokeStyle = '#5f9a4a'; X.stroke();      // vine
+      X.rotate(sw);
+      X.beginPath(); X.moveTo(6, 14); X.bezierCurveTo(44, 12, 36, -40, 14, -46); X.lineWidth = 9; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 5; X.strokeStyle = fur; X.stroke();      // tail round the vine
+      limb(-4, 16, -14, 30, -8, 38, 6, fur); limb(8, 16, 12, 30, 20, 34, 6, fur);
+      X.beginPath(); X.ellipse(2, 8, 15, 18, 0, 0, TAU); fs(fur, 4); X.beginPath(); X.ellipse(-2, 10, 8, 12, 0, 0, TAU); X.fillStyle = skin; X.fill();
+      limb(12, 2, 26, 4, 20, 18, 6, fur);
+      const hx = -22 + wind * 48, hy = 4 - wind * 40; limb(-8, 0, -20 + wind * 20, -8 - wind * 10, hx, hy, 6, fur); circ(hx, hy - 6, 11); fs(e.cd < 1.6 ? '#7a4a30' : fur, 3); if (e.cd < 1.6) { X.fillStyle = '#d9b48a'; circ(hx - 3, hy - 9, 2); X.fill(); circ(hx + 3, hy - 9, 2); X.fill(); }
+      for (const s of [-1, 1]) { circ(-2 + s * 19, -20, 7); fs(skin, 3); }
+      circ(-2, -20, 18); fs(fur, 4); X.beginPath(); X.ellipse(-6, -15, 13, 11, 0, 0, TAU); X.fillStyle = skin; X.fill();
+      for (const s of [-1, 1]) { circ(-6 + s * 6, -22, 4.5); X.fillStyle = '#fff'; X.fill(); circ(-7 + s * 6, -21, 2.3); X.fillStyle = C.ink; X.fill(); }
+      X.beginPath(); if (wind) X.ellipse(-8, -9, 5, 4 + wind * 2, 0, 0, TAU); else X.arc(-8, -14, 7, 0.4, 2.6); X.lineWidth = 2.5; X.strokeStyle = C.ink; X.stroke();
+      X.beginPath(); X.moveTo(-20, -32); X.quadraticCurveTo(0, -52, 18, -32); X.quadraticCurveTo(0, -38, -20, -32); X.closePath(); fs(col('#6bb05a'), 3);
+    } else if (e.type === 'totem') {                 // stone statue that spits darts
+      const op = e.cd < 0.6 && e.cd > -0.1 ? 1 - Math.max(0, e.cd) / 0.6 : 0, sh = op ? Math.sin(t * 50) * 1.5 * op : 0, me = this.me(), fc = me && me.x > e.x ? -1 : 1;
+      X.translate(sh, 0); X.scale(fc, 1);
+      rr(-34, -18, 68, 20, 4); fs(col('#8b8876'), 4.5); rr(-29, -86, 58, 70, 10); fs(col('#a9a695'), 5); X.beginPath(); X.moveTo(-36, -82); X.lineTo(-24, -106); X.lineTo(0, -96); X.lineTo(24, -106); X.lineTo(36, -82); X.closePath(); fs(col('#bdbaa8'), 4.5);
+      for (const s of [-1, 1]) { rr(s * 13 - 9, -74, 18, 13, 4); fs('#2a1a2e', 3); circ(s * 13, -67, 3 + op * 2); X.fillStyle = op ? 'rgba(255,' + Math.round(190 - 90 * op) + ',60,1)' : '#8a7a4a'; X.fill(); }
+      const mo = 6 + op * 16; rr(-21, -48, 36, mo + 6, 7); fs('#2a1a2e', 3.5); if (op > 0.3) { rr(-20, -44, 16, 9, 3); fs('#d8c9a0', 2.5); }
+      blob(-18, -92, 15, 6, 0.1, e.x, 8); fs('#6bb05a', 2.5); blob(22, -20, 13, 6, 0.1, e.x + 2, 8); fs('#6bb05a', 2.5);
+    } else if (e.type === 'rock') {                  // rolling boulder: can't be shot
+      X.translate(0, -36); X.rotate(-e.x / 36);
+      blob(0, 0, 37, 36, 0.05, 3, 12); fs('#8f8c7c', 5); circ(0, 0, 20); X.lineWidth = 4; X.strokeStyle = 'rgba(28,16,24,0.55)'; X.stroke(); circ(0, 0, 8); X.stroke();
+      for (let k = 0; k < 4; k++) { const a = k * TAU / 4; X.beginPath(); X.moveTo(Math.cos(a) * 20, Math.sin(a) * 20); X.lineTo(Math.cos(a) * 30, Math.sin(a) * 30); X.stroke(); }
+      blob(-14, -24, 13, 7, 0.12, 5, 8); fs('#6bb05a', 2.5);
     } else if (e.type === 'moth') {
       if (e.st === 1) { circ(0, 0, 30 + Math.sin(t * 30) * 6); X.fillStyle = 'rgba(255,90,60,0.45)'; X.fill(); }
       if (e.st === 2) X.rotate(Math.atan2(e.vy, e.vx) + Math.PI);
@@ -5890,7 +6746,7 @@ class Game {
     X.save(); X.translate(-cx, -cy);
     X.strokeStyle = 'rgba(230,245,250,0.55)'; X.lineWidth = 3;             // river shimmer
     for (let i = 0; i < 14; i++) { const y = ((i * 97 + t * 40) % 1300) - 20, x = 1350 + (y / 1270) * 150 + Math.sin(i) * 20; X.beginPath(); X.moveTo(x - 12, y); X.lineTo(x + 12, y); X.stroke(); }
-    this.drawHollow(t); this.drawSkyport(t); this.drawDock(t); this.drawFair(t); this.drawBridge(t);
+    this.drawHollow(t); this.drawSkyport(t); this.drawStoneBridge(t); this.drawDock(t); this.drawFair(t); this.drawBridge(t); this.drawIsle(t);
     const label = (s, x, y) => txt(s, x, y, 22, C.cream, 'center', 5);
     // cottage with a clock on the gable
     X.save(); X.translate(250, 880);
@@ -6074,7 +6930,7 @@ class Game {
       X.restore();
       circ(b[0], b[1], 54); X.fillStyle = C.ink; X.fill(); circ(b[0], b[1], 49); X.fillStyle = '#a0694e'; X.fill();
       X.strokeStyle = 'rgba(28,16,24,0.45)'; X.lineWidth = 3; for (let i = -2; i <= 2; i++) { X.beginPath(); X.moveTo(b[0] + i * 18, b[1] - 46); X.lineTo(b[0] + i * 18, b[1] + 46); X.stroke(); }
-      const sx = b[0] + 92, sy = b[1] + 30 + Math.sin(t * 1.8) * 4;               // the submarine, bobbing
+      const up = !!this.save.clear.b5, sx = b[0] + (up ? -122 : 92), sy = b[1] + (up ? 52 : 30) + Math.sin(t * 1.8) * 4;   // the submarine, bobbing (it makes room for the stone bridge)
       for (let i = 0; i < 2; i++) { const r = 40 + ((t * 30 + i * 30) % 60); X.beginPath(); X.ellipse(sx, sy + 18, r, r * 0.3, 0, 0, TAU); X.lineWidth = 3; X.strokeStyle = 'rgba(230,245,250,' + (0.6 - r / 140) + ')'; X.stroke(); }
       X.save(); X.translate(sx, sy); X.rotate(Math.sin(t * 1.3) * 0.05);
       rr(-8, -44, 8, 22, 3); fs('#8a6a3a', 3); rr(-8, -46, 20, 7, 3); fs('#8a6a3a', 3);
@@ -6089,6 +6945,49 @@ class Game {
       X.fillStyle = C.cream; X.fillRect(b[0] - 8, by - 12, 16, 7);
     }
     txt('Sunken Bay', b[0], b[1] + 70, 22, C.cream, 'center', 5);
+  }
+  drawStoneBridge(t) {  // Sunken Bay -> Drumstone Isle: a stone bridge that came up out of the sea once Mawrick was beaten
+    const a = MAPN.b5, b = MAPN.ib, ang = Math.atan2(b[1] - a[1], b[0] - a[0]), len = Math.hypot(b[0] - a[0], b[1] - a[1]), open = !!this.save.clear.b5, n = 9;
+    if (this.isleT !== undefined && this.isleT < 4 && open) this.isleT += 1 / 60;       // rises stone by stone the first time you see it
+    const T = this.isleT === undefined ? 9 : this.isleT;
+    X.save(); X.translate(a[0], a[1]); X.rotate(ang);
+    for (let i = 0; i < n; i++) {
+      const w = (len - 70) / n, x = 44 + i * w, k = open ? clamp((T - 0.5 - i * 0.22) * 2.2, 0, 1) : 0;
+      if (k <= 0) { if (i % 2) { X.beginPath(); X.ellipse(x + w / 2, 8, 13, 6, 0, 0, TAU); X.fillStyle = 'rgba(20,50,60,0.5)'; X.fill(); blob(x + w / 2, 0, 10, 7, 0.14, i, 9); fs('#8b8a7c', 2.5); } continue; }
+      const dy = (1 - k) * 26; X.globalAlpha = Math.min(1, k * 1.6);
+      X.beginPath(); X.ellipse(x + w / 2, 30 + dy * 0.3, w * 0.6, 10, 0, 0, TAU); X.fillStyle = 'rgba(16,40,52,0.35)'; X.fill();
+      rr(x, -29 + dy, w + 2, 62, 5); fs('#8f8c7e', 4.5); rr(x, -29 + dy, w + 2, 50, 5); fs('#bdbaa8', 4);
+      X.strokeStyle = 'rgba(28,16,24,0.35)'; X.lineWidth = 2.5; X.beginPath(); X.moveTo(x + w * 0.5, -26 + dy); X.lineTo(x + w * 0.5, -6 + dy); X.moveTo(x + 3, -6 + dy); X.lineTo(x + w - 2, -6 + dy); X.stroke();
+      if (i % 3 === 0) { blob(x + 8, -26 + dy, 13, 6, 0.12, i, 8); fs('#6bb05a', 2.5); }
+      if (k < 1) { circ(x + w / 2 - 14, 30, 7 * (1 - k) + 3); X.fillStyle = 'rgba(235,250,255,0.8)'; X.fill(); circ(x + w / 2 + 12, 34, 6 * (1 - k) + 3); X.fill(); }
+      X.globalAlpha = 1;
+    }
+    X.restore();
+  }
+  drawIsle(t) {         // Drumstone Isle: a drum arch for Ruin Rumble, the round temple gate and the temple; mist until the bridge is up
+    const open = !!this.save.clear.b5, gate = !!this.save.clear.run4, [rx, ry] = MAPN.run4, [bx, by] = MAPN.b6, [gx, gy] = MAPN.tg;
+    X.save(); X.translate(rx, ry + 92);                 // Ruin Rumble: two broken columns, a beam and a hanging drum
+    for (const s of [-1, 1]) { rr(s * 52 - 11, -96 + (s > 0 ? 12 : 0), 22, 98 - (s > 0 ? 12 : 0), 4); fs('#a9a695', 4); rr(s * 52 - 16, -4, 32, 12, 3); fs('#bdbaa8', 3.5); }
+    X.save(); X.rotate(0.06); rr(-72, -112, 144, 18, 5); fs('#bdbaa8', 4); X.restore();
+    for (const [x, l] of [[-34, 26], [30, 34], [58, 20]]) { X.beginPath(); X.moveTo(x, -96); X.quadraticCurveTo(x + 5, -96 + l * 0.5, x + Math.sin(t * 1.4 + x) * 4, -96 + l); X.lineWidth = 5; X.strokeStyle = C.ink; X.stroke(); X.lineWidth = 2.5; X.strokeStyle = '#6bb05a'; X.stroke(); }
+    const bt = Math.max(0, Math.sin(t * 5)) ** 6; X.save(); X.translate(-2, -62); X.scale(1 + bt * 0.06, 1 + bt * 0.06); drumShape(24, bt); X.restore();
+    X.restore(); txt('Ruin Rumble', rx, ry + 118, 22, C.cream, 'center', 5);
+    X.save(); X.translate(bx, by - 46);                 // the stepped temple with a stone ape mask over the door
+    for (let i = 0; i < 4; i++) { const w = 124 - i * 26, y = -i * 34; rr(-w, y - 34, w * 2, 36, 4); fs(i % 2 ? '#b2af9d' : '#a19e8d', 4.5); X.fillStyle = 'rgba(107,176,90,0.9)'; X.fillRect(-w + 6, y - 34, w * 0.5, 5); X.fillRect(w * 0.35, y - 34, w * 0.4, 5); }
+    X.beginPath(); X.moveTo(-26, 2); X.lineTo(-20, -98); X.lineTo(20, -98); X.lineTo(26, 2); X.closePath(); fs('#c9c6b4', 4);
+    X.strokeStyle = 'rgba(28,16,24,0.35)'; X.lineWidth = 2.5; for (let i = 1; i < 8; i++) { X.beginPath(); X.moveTo(-26 + i * 0.7, 2 - i * 12); X.lineTo(26 - i * 0.7, 2 - i * 12); X.stroke(); }
+    X.beginPath(); X.arc(0, -128, 30, 0, TAU); fs('#8f8c7e', 4.5); const gl = 0.6 + 0.4 * Math.sin(t * 3);
+    for (const s of [-1, 1]) { X.beginPath(); X.ellipse(s * 11, -134, 6, 5, s * 0.3, 0, TAU); fs('#2a1a2e', 2.5); if (!this.save.clear.b6) { circ(s * 11, -134, 2.6); X.fillStyle = 'rgba(255,190,70,' + gl + ')'; X.fill(); } }
+    rr(-13, -120, 26, 10, 4); fs('#2a1a2e', 2.5);
+    for (const s of [-1, 1]) { X.fillStyle = C.ink; X.fillRect(s * 98 - 3, -78, 6, 44); const f = 9 + Math.sin(t * 11 + s) * 2.5; X.beginPath(); X.moveTo(s * 98 - 8, -78); X.quadraticCurveTo(s * 98 - 10, -78 - f, s * 98, -82 - f * 1.6); X.quadraticCurveTo(s * 98 + 10, -78 - f, s * 98 + 8, -78); X.closePath(); fs('#ffb04a', 2.5); }
+    X.restore(); txt('Drumstone Temple', bx + 26, by + 84, 22, C.cream, 'center', 5);
+    { const ang = Math.atan2(by - gy, bx - gx); X.save(); X.translate(gx + Math.cos(ang) * 64, gy + Math.sin(ang) * 64 - 8);      // the round gate: rolled aside once Ruin Rumble is cleared
+      for (const s of [-1, 1]) { rr(s * 42 - 9, -52, 18, 64, 4); fs('#a9a695', 4); rr(s * 42 - 12, -60, 24, 11, 3); fs('#bdbaa8', 3.5); }
+      X.save(); if (gate) { X.translate(-66, -6); X.rotate(-1.9); X.scale(0.9, 0.9); } else X.rotate(Math.sin(t * 20) * 0.02 * Math.max(0, Math.sin(t * 1.5))); X.translate(0, -18); drumShape(30, 0); X.restore();
+      X.restore(); }
+    if (!open) for (let i = 0; i < 16; i++) {             // mist over the isle until the bridge is up
+      const a = i * 2.4, r = 0.25 + (i % 5) * 0.17, x = ISLE[0] + Math.cos(a) * ISLE[2] * r + Math.sin(t * 0.5 + i) * 18, y = ISLE[1] + Math.sin(a) * ISLE[3] * r + Math.cos(t * 0.4 + i) * 10;
+      X.globalAlpha = 0.5; const g = 190 + (i % 3) * 30; X.drawImage(superGlow('#dcecec'), x - g, y - g * 0.62, g * 2, g * 1.24); X.globalAlpha = 1; }
   }
   drawBridge(t) {
     const a = MAPN.bw, b = MAPN.be, ang = Math.atan2(b[1] - a[1], b[0] - a[0]), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -6252,6 +7151,7 @@ class Game {
     const id = WEAPONS[i].id;
     if (id === 'lance') { X.scale(1.3, 1.3); this.drawBullet({ kind:'lance', x:0, y:0, vx:1, vy:-0.35 }, t); }
     else if (id === 'rang') { X.scale(1.4, 1.4); this.drawBullet({ kind:'rang', x:0, y:0, vx:0, vy:0 }, t * 0.25); }
+    else if (id === 'coco') { X.scale(1.5, 1.5); this.drawBullet({ kind:'coco', x:0, y:0, vx:0, vy:0 }, t * 0.3); }
     else orb(22, WEAPONS[i].col);
   }
   drawSpecIcon(id, t) {    // little icons for each special move (drawn around 0,0)
@@ -6315,7 +7215,7 @@ class Game {
     this.panel(120, 20, 1040, 680);
     txt('EQUIP', W / 2, 66, 48, C.pump, 'center', 8);
     txt('Starting gun (you can still swap in a fight)', W / 2, 110, 24, C.ink);
-    row(WEAPONS.map((w, i) => { const own = i === 0 || S.own[w.id]; return [own ? w.name : 'Locked', () => { if (own) { st.weapon = i; this.saveSettings(); } else this.toast('Buy it at Bramble\'s wagon first.'); }, own && (st.weapon | 0) === i]; }), 128, 60, WEAPONS.length > 4 ? 22 : 28);
+    row(WEAPONS.map((w, i) => { const own = i === 0 || S.own[w.id]; return [own ? w.name : 'Locked', () => { if (own) { st.weapon = i; this.saveSettings(); } else this.toast(w.gift ? 'Only ' + w.gift + ' gives this gun. Beat him to get it!' : 'Buy it at Bramble\'s wagon first.'); }, own && (st.weapon | 0) === i]; }), 128, 60, WEAPONS.length > 4 ? 22 : 28);
     txt('Special move', W / 2, 222, 24, C.ink);
     const spec = this.mySpec();
     row(SPECIALS.map(q => { const own = q.id === 'blast' || S.own[q.id]; return [own ? q.name : 'Locked', () => { if (own) { st.spec = q.id; this.saveSettings(); } else this.toast('Buy it at Bramble\'s wagon first.'); }, own && spec === q.id]; }), 240, 60, SPECIALS.length > 4 ? 24 : 28);
@@ -6497,7 +7397,7 @@ class Game {
       s.q = []; this.pb.a.forEach((b, i) => { if (b.on) s.q.push([b.kind, Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), rnd2(b.t), b.r, i]); });
       s.po = this.pops.filter(q => q.on).map(q => [q.s, Math.round(q.x), Math.round(q.y), rnd2(q.t)]);
       if (this.mode === 'run') {
-        const r = this.run, c = r.camX; s.r = [Math.round(c), r.got.map(v => v ? 1 : 0), r.done ? 1 : 0, [], rnd2(r.ct || 0), (r.cl || []).filter(q => q.st).map(q => [q.i, q.st, rnd2(q.tt)])];
+        const r = this.run, c = r.camX; s.r = [Math.round(c), r.got.map(v => v ? 1 : 0), r.done ? 1 : 0, [], rnd2(r.ct || 0), (r.cl || []).filter(q => q.k === 'd' ? q.st !== 2 : q.st).map(q => [q.i, q.st, rnd2(q.tt)])];
         r.ents.forEach((e, i) => { if (e.act && e.x > c - 200 - XM && e.x < c + W + 200 + XM) s.r[3].push([i, e.on ? 1 : 0, Math.round(e.x), Math.round(e.y), e.st || 0, e.flash > 0 ? 1 : 0, rnd2(e.cd), rnd2(e.t)]); });
       }
     }
@@ -6552,7 +7452,7 @@ class Game {
   guestSetup(level, diff) {     // build the same level locally so the snapshot has something to fill in
     this.level = level; this.diffName = DIFF[diff] ? diff : 'normal'; this.d = DIFF[this.diffName];
     this.mode = RUNS[level] ? 'run' : 'boss'; this.R = RUNS[level] || RUN; this.coinKey = COINKEY[level] || 'runCoins'; this.sup = null;
-    this.stage = { b1:1, b2:2, b3:3, b4:4, b5:5 }[level] || 1; this.boss = this.bosses[this.stage - 1]; this.boss.reset(this.d); if (this.stage === 5) this.ensureSea();
+    this.stage = STAGE[level] || 1; this.boss = this.bosses[this.stage - 1]; this.boss.reset(this.d); this.gift = ''; this.ensureWorld();
     for (const q of this.ps) { q.reset(); q._snap = true; q._tx = undefined; } this.p2.pal = P2PAL; this.p3.pal = P3PAL; this.boss._tx = undefined; this.eb.clear(); this.pb.clear(); for (const v of this.vines) v.on = false;
     if (this.mode === 'run') this.initRun();
   }
@@ -6603,7 +7503,8 @@ class Game {
     const safe = () => q.inv > 0 || q.shield > 0 || q.supT > 0 || (q.ghost && (q.dashT > 0 || q.ghostT > 0));
     if (zs) { for (const z of zs) if (!safe() && this.inZone(z, q)) this.gHurt(q, -1, '', null); zs.length = 0; }
     for (const p of this.eb.a) {
-      if (!p.on || p.tel > 0 || p.kind === 'bubble') continue;
+      if (!p.on || p.tel > 0 || p.kind === 'bubble' || p.kind === 'boom' || p.kind === 'tile') continue;
+      if (p.kind === 'slug' && this.boss.blocked && this.boss.blocked(p)) { p.on = false; continue; }      // a pillar already stopped it
       if (p.kind === 'eel' || p.kind === 'geyser') {
         const eel = p.kind === 'eel', T = eel ? 1.3 : 0.75, up = eel ? 0.2 : 0.12, dn = eel ? 0.25 : 0.3;
         const h = p.t < up ? p.t / up : p.t < T ? 1 : Math.max(0, 1 - (p.t - T) / dn);
@@ -6614,7 +7515,7 @@ class Game {
       if (!safe() && this.hitsPlayer(p.x, p.y, p.r * 0.8, q)) this.gHurt(q, PIERCE.has(p.kind) ? -1 : p.id, p.kind, p);
     }
     if (this.mode === 'run' && this.run) this.run.ents.forEach((e, i) => {
-      if (!e.on || !e.act || e.type === 'coin') return;
+      if (!e.on || !e.act || e.type === 'coin' || e.type === 'drum') return;
       if (e.type === 'puff') { if ((q.dashT > 0 || q.bounceT > 0) && this.hitsPlayer(e.x, e.y, e.r + (q.feather ? 42 : 26), q)) this.gParry(q, e, -2 - i, 'puff'); return; }
       if (safe()) return;
       if (e.type === 'storm' && e.st === 2 && Math.abs(q.x - e.x) < 34 && q.y > e.y + 20) { this.gHurt(q, -1, '', null); return; }
@@ -6758,6 +7659,7 @@ class Game {
     if (Array.isArray(s.w)) {
       this.grade = str(s.w[0]); this.score = num(s.w[1]); this.gained = num(s.w[2]); this.newBest = !!s.w[3];
       const M = this.mySave;      // the team won: the guest gets the same coins in its own save
+      if (this.state === 'win' && this.level === 'b6' && M && this.act[this.net.slot] && !(M.own && M.own.coco)) { (M.own = M.own || {}).coco = true; this.gift = 'coco'; store.set('tikko-save', M); }      // ...and the General's gun
       if (this.state === 'win' && num(s.id) !== this.gPaid && M) { this.gPaid = num(s.id); if (this.gained > 0 && this.act[this.net.slot]) { M.coins = (M.coins | 0) + this.gained; store.set('tikko-save', M); this.toast('You got ' + this.gained + ' coin' + (this.gained > 1 ? 's' : '') + ' too!'); } }
     }
     if (Array.isArray(s.m)) {
@@ -6772,7 +7674,7 @@ class Game {
       }
       return;
     }
-    const lv = ['run', 'run2', 'run3', 'b1', 'b2', 'b3', 'b4', 'b5'].includes(s.lv) ? s.lv : 'b1';
+    const lv = LEVELS.includes(s.lv) ? s.lv : 'b1';
     if (num(s.id) !== this.gId || lv !== this.level || this.mode === 'map') { this.gId = num(s.id); this.guestSetup(lv, str(s.d)); }
     this.gAX = Array.isArray(s.ax) ? [Math.max(0, num(s.ax[0])), Math.max(0, num(s.ax[1]))] : [0, 0];
     this.duo = !!s.du; const du = s.du | 0; this.setAct([true, du === 1 || !!(du & 2), !!(du & 4)]);
@@ -6814,7 +7716,7 @@ class Game {
       const r = this.run; r.camX = r._cx0 = num(s.r[0]); if (Array.isArray(s.r[1])) r.got = r.got.map((v, i) => !!s.r[1][i]); r.done = !!s.r[2];
       if (r.cl && typeof s.r[4] === 'number' && Math.abs(r.ct - s.r[4]) > 0.4) r.ct = s.r[4];       // cloud clock (kept smooth unless way off)
       if (r.cl && Array.isArray(s.r[5])) { const m = new Map(); for (const a of s.r[5]) if (Array.isArray(a)) m.set(num(a[0]), a);
-        for (const c of r.cl) { if (c.k !== 'c') continue; const a = m.get(c.i); if (a) { c.st = num(a[1]) | 0; c.tt = num(a[2]); } else if (c.st === 2) c.st = 0; } }
+        for (const c of r.cl) { if (c.k === 'd') { const a = m.get(c.i); if (a) { c.st = num(a[1]) | 0; c.tt = num(a[2]); } else if (c.st !== 2) { c.st = 2; c.tt = 0; } continue; } if (c.k !== 'c') continue; const a = m.get(c.i); if (a) { c.st = num(a[1]) | 0; c.tt = num(a[2]); } else if (c.st === 2) c.st = 0; } }
       for (const e of r.ents) e.act = false;
       if (Array.isArray(s.r[3])) for (const a of s.r[3]) { const e = Array.isArray(a) && r.ents[num(a[0])]; if (!e) continue;
         e.act = true; e.on = !!a[1]; e.x = e._x0 = num(a[2]); e.y = e._y0 = num(a[3]); e.st = num(a[4]); e.flash = a[5] ? 0.05 : 0; e.cd = num(a[6]); e.t = num(a[7]); }
@@ -6848,8 +7750,8 @@ class Game {
     this.button(650, 360, 300, 88, 'Mode: ' + (MODE_NAME[S.diff] || 'Normal'), () => { S.diff = nextMode(S.diff); this.saveSettings(); this.showBoss(); if (S.diff === 'hard') this.toast('Hard: faster, more shots, fewer golden shots to parry, weaker specials, and every boss learns a new move!'); }, S.diff === 'hard', 32);
     this.button(490, 560, 300, 80, this.net.host() ? 'Co-op: ' + this.net.gs.map(k => PNAME[k]).join('+') + ' here' : SRV_OK ? 'Co-op (online)' : 'Co-op (2 phones)', () => { this.state = 'coop'; this.typed = ''; this.joining = false; }, this.net.host(), 30);
     this.button(24, 24, 206, 64, 'Setup', () => { this.setup = true; this.eraseArm = 0; }, false, 28);
-    const done = ['run', 'b1', 'b4', 'b2', 'run2', 'b3', 'run3', 'b5'].filter(k => SV.clear[k]).length;
-    txt('Coins: ' + SV.coins + '   ·   Levels cleared: ' + done + ' / 8', W / 2, 490, 32, C.gold, 'center', 7);
+    const done = LEVELS.filter(k => SV.clear[k]).length;
+    txt('Coins: ' + SV.coins + '   ·   Levels cleared: ' + done + ' / ' + LEVELS.length, W / 2, 490, 32, C.gold, 'center', 7);
     this.button(1050, 24, 206, 64, this.eraseArm > this.t ? 'Tap again!' : 'New game', () => {
       if (this.eraseArm > this.t) this.newGame();
       else { this.eraseArm = this.t + 3; this.toast('Tap "New game" again to erase your progress.'); }
@@ -6905,7 +7807,7 @@ class Game {
     X.fillStyle = 'rgba(28,16,24,0.45)'; fillAll();
     this.panel(190, 60, 900, 600);
     const run = this.mode === 'run';
-    txt(run ? (this.level === 'run3' ? 'SKY CLEARED!' : this.level === 'run2' ? 'FIELD CLEARED!' : 'LANE CLEARED!') : this.boss.koText, W / 2, 130, 72, C.gold, 'center', 12);
+    txt(run ? (this.level === 'run4' ? 'RUINS CLEARED!' : this.level === 'run3' ? 'SKY CLEARED!' : this.level === 'run2' ? 'FIELD CLEARED!' : 'LANE CLEARED!') : this.boss.koText, W / 2, 130, 72, C.gold, 'center', 12);
     const P = this.player, mode = ['Mode', MODE_NAME[this.diffName] || 'Normal'];
     const rows = run ? [['Time', this.fmt(this.fightTime)], ['Coins found', this.run.got.filter(Boolean).length + ' / 5'], ['Damage taken', String(P.hits)], ['Parries', String(P.bounces)], mode]
                      : [['Time', this.fmt(this.fightTime)], ['Damage taken', String(P.hits)], ['Parries', String(P.bounces)], ['Specials used', String(P.specials)], mode];
@@ -6913,6 +7815,7 @@ class Game {
     circ(890, 310, 100); fs(C.gold, 7); txt(this.grade, 890, 316, 92, C.cream, 'center', 12);
     if (this.newBest) txt('New best!', 890, 438, 32, C.pump, 'center', 6);
     if (this.gained > 0) { this.coinIcon(850, 486, 18); txt('+' + this.gained + ' coin' + (this.gained > 1 ? 's' : ''), 920, 488, 32, C.ink); }
+    if (this.gift === 'coco') { X.save(); X.translate(300, 506); X.scale(0.8, 0.8); this.drawGunIcon(WEAPONS.findIndex(w => w.id === 'coco'), this.t); X.restore(); txt('New gun: Coco Popper!', 340, 508, 32, C.pump, 'left', 6); }
     this.button(260, 540, 360, 88, 'Back to map', () => this.toMap(), true);
     this.button(660, 540, 360, 88, 'Play again', () => this.start());
   }
@@ -6928,11 +7831,12 @@ class Game {
     circ(x0 + bw, y, 26); fs(C.pump3, 5); circ(x0 + bw, y - 26, 6); fs(C.moss2, 3);
     circ(x0 + bw * prog, y, 22); fs(C.plum2, 5); circ(x0 + bw * prog, y, 14); fs(C.cream, 3);
     txt(Math.round(prog * 100) + (run ? '% of the way down the lane!' : '% of the way to the harvest!'), W / 2, 380, 40, C.plum2);
-    const tips = run ? (this.level === 'run3' ? ['No floor up here: a fall costs 1 HP. Grey clouds blow away soon after you land.', 'Pink clouds bounce you sky-high. Storm clouds flash red, then drop lightning. Step aside!']
+    const tips = run ? (this.level === 'run4' ? ['Stone statues open their mouths before they spit a dart. Jump it!', 'Steps shake before they sink. Shoot the drum again to keep them up.'] : this.level === 'run3' ? ['No floor up here: a fall costs 1 HP. Grey clouds blow away soon after you land.', 'Pink clouds bounce you sky-high. Storm clouds flash red, then drop lightning. Step aside!']
         : this.level === 'run2' ? ['Moths and hedgehogs flash red before they come at you. Shoot them early.', 'Wide gaps: jump, then double jump at the top. Falling costs 1 HP.']
         : ['Look for JUMP signs: a pit is coming. Double jump over long gaps.', 'Rolling logs can\'t be shot. Jump over them, and over the bramble bushes.'])
       : this.stage === 3 ? ['Millstones roll along the ground: jump over them.', 'In the gale, walk against the wind and keep shooting.']
       : this.stage === 4 ? ['Walking into Farmer Gloam hurts, but you can DASH right through him!', 'Red band low: jump the scythe. Red band high: stay on the ground.']
+      : this.stage === 6 ? ['He kneels: jump! He stands tall with his gun level: stay on the ground.', 'Floor tiles glow before they blow up. Stand on a dark one!']
       : this.stage === 5 ? ['Watch the water in your helmet: grab a bubble before it fills up, or you jump low!', 'A red zone over the sea means he will RAM: run left, fast!']
       : this.stage === 1
       ? ['Puffed cheeks mean seeds are coming. Keep moving!', 'Watch the dirt shake before vines pop up.']

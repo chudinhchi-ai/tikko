@@ -24,11 +24,11 @@
 5. Prize wheel with every shop gun owned: it must not hand out Coco Popper.
 
 ## Tasks
-- [ ] 1. Shared lists: `LEVELS`, `STAGE` used by `start`, `guestSetup`, `guestApply`, `toMap`, title. Check: old levels still start, guest accepts `run4`/`b6`.
-- [ ] 2. Map: `MAPW`, nodes `ib, run4, tg, b6`, roads with locks `b5` and `run4`, `SPOTS`, static isle in `buildMap`, live parts in `drawIsle`. Check: walkable only after the right level; screenshots locked/open.
-- [ ] 3. `RUN4`: platform kind `'d'` (st 1 up, 2 sunk, 3 rising, 4 sinking), entities `drum, monk, totem, rock`, shots `coconut, dart`, `buildJungle`, `drawJungleWorld`. Check: a scripted player finishes the level; co-op guest sees steps rise and sink.
-- [ ] 4. `Boss6`: states from the spec, pillars (`cover`, `chip`, `smash`), shots `slug, gren, bomb, boom, tile, rwave`, `buildTemple`, `WARN[6]`, `TELLS[6]`, sounds. Check: all states reached in all modes without `pageerror`; each move dodged by a scripted hero.
-- [ ] 5. Coco Popper: `WEAPONS[6]`, `fireWeapon`, `updBullets`, drawing, gift in `onWin` and for guests. Check: granted once, never in shop or wheel.
-- [ ] 6. Music: two tracks, `TRACKS`, loaded only when the isle is open, `playMusic` also for run levels. Check: loudness close to `ballroom-brawl.mp3`, loop points on the beat.
-- [ ] 7. Texts: toasts, win/lose, tips, `CLAUDE.md`, `README.md`.
+- [x] 1. Shared lists: `LEVELS`, `STAGE` used by `start`, `guestSetup`, `guestApply`, `toMap`, title. Check: old levels still start, guest accepts `run4`/`b6`.
+- [x] 2. Map: `MAPW`, nodes `ib, run4, tg, b6`, roads with locks `b5` and `run4`, `SPOTS`, static isle in `buildMap`, live parts in `drawIsle`. Check: walkable only after the right level; screenshots locked/open.
+- [x] 3. `RUN4`: platform kind `'d'` (st 1 up, 2 sunk, 3 rising, 4 sinking), entities `drum, monk, totem, rock`, shots `coconut, dart`, `buildJungle`, `drawJungleWorld`. Check: a scripted player finishes the level; co-op guest sees steps rise and sink.
+- [x] 4. `Boss6`: states from the spec, pillars (`cover`, `chip`, `smash`), shots `slug, gren, bomb, boom, tile, rwave`, `buildTemple`, `WARN[6]`, `TELLS[6]`, sounds. Check: all states reached in all modes without `pageerror`; each move dodged by a scripted hero.
+- [x] 5. Coco Popper: `WEAPONS[6]`, `fireWeapon`, `updBullets`, drawing, gift in `onWin` and for guests. Check: granted once, never in shop or wheel.
+- [x] 6. Music: two tracks, `TRACKS`, loaded only when the isle is open, `playMusic` also for run levels. Check: loudness close to `ballroom-brawl.mp3`, loop points on the beat.
+- [x] 7. Texts: toasts, win/lose, tips, `CLAUDE.md`, `README.md`.
 - [ ] 8. Full test pass from `CLAUDE.md`, `CACHE` bump, push to `main` and `redesign`, check Pages, republish the artifact.

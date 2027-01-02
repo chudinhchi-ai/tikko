@@ -18,7 +18,7 @@ The game world is 1280x720 and is scaled to fit the screen. It is made for phone
    - shop stock, prices and the rest of the economy
    - co-op behaviour
 3. **Saves must keep working.** Do not rename the keys in `this.save`:
-   `coins, own, charm, items, bring, clear, paid, runCoins*, mapCoin, mx, my, allDone, fairBest`.
+   `coins, own, charm, items, bring, clear, paid, runCoins* (runCoins, runCoins2, runCoins3, runCoins4), mapCoin, mx, my, allDone, fairBest`.
    Do not rename the localStorage keys either: `tikko-save`, `tikko-best`, `tikko-settings`, `tikko-autoq`.
    If the map is redrawn with new node positions, a saved `mx/my` that is no longer walkable is already reset to the cottage by `toMap()`.
 4. **Co-op sync depends on field names.** These lists are sent over the network, so their names and order must stay in step between host and guest:
@@ -38,7 +38,7 @@ The game world is 1280x720 and is scaled to fit the screen. It is made for phone
    - Heroes may walk into the bars: `g.ax` (from `ownArena()`, inside the notch area). In co-op P1 takes the narrowest of all phones and sends it to guests as `s.ax`.
    - Full-screen tints use `fillAll()`, not `fillRect(0, 0, W, H)`. Clips use the wide rect. Shots are dropped only `XM` past the 16:9 area.
 
-7. **Bosses show their moves through animation, not signs.** A boss stage listed in `TELLS` (all five bosses; a new boss must join it) draws each wind-up in its own body and scenery, and plays its own sound. Its "!" sign, red screen frame and red lanes (`drawWarn`) show only when the player turns Extra warnings on (`settings.warn`, in the Pause menu).
+7. **Bosses show their moves through animation, not signs.** A boss stage listed in `TELLS` (all six bosses; a new boss must join it) draws each wind-up in its own body and scenery, and plays its own sound. Its "!" sign, red screen frame and red lanes (`drawWarn`) show only when the player turns Extra warnings on (`settings.warn`, in the Pause menu).
    - The wind-up's progress 0..1 is `1 - B.t / B.t0`. `t0` is in the boss's `reset()`, so guests get it too.
    - Keep each wind-up as long as before: change how a move is told, not its timing.
    - To move another boss over, add its stage to `TELLS` and draw its wind-ups.
@@ -51,14 +51,14 @@ Search for these names rather than trusting line numbers.
 |---|---|
 | Palette, font, sizes | `const C = {` (ink outline colour, plum, pumpkin…), `FONT`, `W, H, GY` (GY = ground line 612) |
 | Drawing helpers | `blob` (wobbly "boiling" outline shape), `fs` (fill + ink stroke), `circ`, `rr`, `txt`, `hose`, `limb`, `orb`, `puff`, `ring` |
-| Game data | `WEAPONS`, `SHOP`, `SPECIALS`, `DIFF`, `RUN`/`RUN2`/`RUN3` (run levels), `WARN` (attack warning bands) |
+| Game data | `WEAPONS`, `SHOP`, `SPECIALS`, `DIFF`, `RUN`/`RUN2`/`RUN3`/`RUN4` (run levels), `LEVELS`/`STAGE`/`RUNS`/`COINKEY` (the one list of levels: add a new level here), `WARN` (attack warning bands) |
 | World map data | `MAPW/MAPH`, `MAPN` (node positions), `MAPE` (roads + locks), `SPOTS` (what each place is), `RIVER` |
 | Hero | `class Player`: `update` (physics) and `drawBody`/`draw` (looks) |
-| Bosses | `class Boss` (Lord Gourdon, pumpkin), `Boss2` (Baron Strawbones, scarecrow), `Boss3` (Old Whirlwick, windmill), `Boss4` (Farmer Gloam, ghost farmer with keyframe poses `GPOSE`/`gloamPaint`), `Boss5` (Mawrick the Deep, whale; `whalePaint`, `drawHeart`). Each has `update` (logic) and `draw…` methods (looks). |
-| Backgrounds | `buildBG` (bosses 1–4 and run levels), `buildSea` (boss 5), `buildFair` (mini-game), `buildMap` (static map), plus live parts in `drawBossWorld`, `drawRunWorld`, `drawSkyWorld`, `drawSea`, `drawMini`, `drawMap` (and `drawHollow`, `drawSkyport`, `drawDock`, `drawFair`, `drawBridge`) |
+| Bosses | `class Boss` (Lord Gourdon, pumpkin), `Boss2` (Baron Strawbones, scarecrow), `Boss3` (Old Whirlwick, windmill), `Boss4` (Farmer Gloam, ghost farmer with keyframe poses `GPOSE`/`gloamPaint`), `Boss5` (Mawrick the Deep, whale; `whalePaint`, `drawHeart`), `Boss6` (General Mossjaw, stone-masked ape; `pose`, `paint`, `drawPillars`). Each has `update` (logic) and `draw…` methods (looks). |
+| Backgrounds | `buildBG` (bosses 1–4 and run levels), `buildSea` (boss 5), `buildJungle` (`run4`), `buildTemple` (boss 6), `buildFair` (mini-game), `buildMap` (static map), plus live parts in `drawBossWorld`, `drawRunWorld`, `drawSkyWorld`, `drawJungleWorld`, `drawTemple`, `drawSea`, `drawMini`, `drawMap` (and `drawHollow`, `drawSkyport`, `drawDock`, `drawFair`, `drawBridge`) |
 | Shots and enemies | `drawBullet` (hero shots), `drawEnemy` / `drawSeaThing` (boss shots), `drawEnt` (run-level foes) |
 | UI | `drawHUD`, `drawWeaponCard`, `drawUI`, `drawMapUI`, `drawShop`, `drawEquip`, `drawTitle`, `drawSetup`, `drawPause`, `drawWin`, `drawLose`, `drawCoop`, `panel`, `button`, `Input.draw` (touch buttons) |
-| Music | `Sound.music` (the small synth swing loop used everywhere) and `TRACKS` / `class Track` / `playMusic` (recorded themes in `music/`, one per level key; Lord Gourdon uses `music/ballroom-brawl.mp3`, written by the game's author) |
+| Music | `Sound.music` (the small synth swing loop used everywhere) and `TRACKS` / `class Track` / `playMusic` (recorded themes in `music/`, one per level key; Lord Gourdon uses `music/ballroom-brawl.mp3`, written by the game's author) `music/ruin-rumble.mp3` and `music/temple-topple.mp3` were made for this game by the scripts in `tools/music/`; `isle: true` tracks are only fetched once the isle is open. |
 | Effects | `drawSuper`/`drawSuperBanner` (5-card SUPER cinematic), `drawParryFx`, `drawWarn`, `drawFilm` (grain), `drawLeaves` |
 | Flow | `Game.start(level)`, `toMap`, `onWin`, `update`, `render` |
 | Mini-game | `startMini`, `updMini`, `drawMini`, `updWheel`, `miniPrize` (Fruit Fair + prize wheel) |
@@ -70,9 +70,16 @@ Levels in play order:
 3. Farmer Gloam (`b4`), Baron Strawbones (`b2`) and Cornfield Chase (`run2`), across the bridge
 4. Old Whirlwick (`b3`). Cornfield Chase opens the mill gate.
 5. Cloudhop Heights (`run3`), after Whirlwick
-6. Mawrick the Deep (`b5`), after Gloam
+6. Mawrick the Deep (`b5`), after Gloam. Beating him raises the stone bridge to Drumstone Isle.
+7. Ruin Rumble (`run4`), on the isle. Clearing it opens the temple gate (`tg`).
+8. General Mossjaw (`b6`). The first win gives the Coco Popper (`save.own.coco`).
 
 The Fruit Fair mini-game (`level 'mini'`) is always open.
+
+Drumstone Isle notes:
+- Stone steps are platforms of kind `'d'` in `run.cl` (`st` 1 up, 2 sunk, 3 rising, 4 sinking). Shooting a drum calls `wakeDrum`; `stepClouds` moves them, and the cloud sync sends `st` to guests.
+- The temple's two pillars live in the boss (`p1/p2` HP, `r1/r2` how far risen, `h1/h2` hit flash), so `bossKeys()` syncs them. `blocked()` stops shots, and `guestJudge` uses it too.
+- A gun with `gift` in `WEAPONS` is never in the shop or on the prize wheel: only that boss gives it.
 
 ## Testing
 
@@ -88,7 +95,7 @@ The Fruit Fair mini-game (`level 'mini'`) is always open.
 - `index.html` line 38 is one huge minified library line. Exclude it from greps (`grep -v "^38:"`).
 - Before any release:
   - run `node --check` on each extracted `<script>`
-  - play every boss through all 3 phases, the 3 run levels and the mini-game, watching for `pageerror`
+  - play every boss through all 3 phases, the 4 run levels and the mini-game, watching for `pageerror`
   - check the map, a co-op host+guest session, and a phone viewport (for example `devices['Pixel 7 landscape']`)
   - after visual changes, compare render time per frame against the old version
 
